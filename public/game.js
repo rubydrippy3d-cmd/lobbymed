@@ -6292,6 +6292,10 @@ function openAccountModalV19() {
   document.getElementById('modal-player-auth').classList.remove('hidden')
   const isIn = Boolean(playerAccount)
   document.getElementById('pauth-logged-out').classList.toggle('hidden', isIn)
+  if (!isIn) {
+    const _pu = document.getElementById('pauth-user'); const _pp = document.getElementById('pauth-pass')
+    if (_pu) _pu.value = ''; if (_pp) _pp.value = ''
+  }
   document.getElementById('pauth-logged-in').classList.toggle('hidden', !isIn)
   if (isIn) {
     document.getElementById('pauth-summary').innerHTML = `

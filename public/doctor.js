@@ -1279,7 +1279,7 @@ document.getElementById('form-auth-setup').addEventListener('submit', async (e) 
   const res = await fetch('/api/auth/setup', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, displayName, password }),
+    body: JSON.stringify({ username, displayName, password, setupKey: (document.getElementById('setup-key')?.value || '').trim() }),
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
@@ -1443,7 +1443,7 @@ async function syncDoctorWorld() {
     if (currentStaffUser) {
       await fetch('/api/lobby/heartbeat', {
         method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        headers: headers(),
         body: JSON.stringify({
           playerId: getMyPlayerId(),
           role: getMyLobbyRole(),
@@ -2503,7 +2503,7 @@ function executeBossHighFiveV254(staffId, staffName) {
   showAvatarShout(dirMe, `🙌 High-five ${staffName}!!`, '', 3000)
   fetch('/api/muse/staff-highfive', {
     method: 'POST',
-    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    headers: headers(),
     body: JSON.stringify({ staffId, staffName, bossName: bossLbl, bossX: dirMe.group.position.x, bossZ: dirMe.group.position.z }),
   }).catch(() => {})
 }

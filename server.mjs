@@ -1522,6 +1522,29 @@ function hashPassword(password, saltHex = null) {
   const hash = scryptSync(String(password), salt, 64).toString('hex')
   return { salt, hash }
 }
+function ensureEnvAdminUser() {
+  const uName = String(process.env.ADMIN_USERNAME || '').trim().toLowerCase()
+  const uPass = String(process.env.ADMIN_PASSWORD || '')
+  if (!uName || uPass.length < 6) return
+  const users = readUsers()
+  if (users.some((u) => u.role === 'admin' && u.active !== false)) return
+  const { salt, hash } = hashPassword(uPass)
+  users.push({
+    id: 'usr-admin-env',
+    username: uName,
+    role: 'admin',
+    displayName: String(process.env.ADMIN_DISPLAY_NAME || 'Boss Sunny').trim().slice(0, 30),
+    deskId: 'desk-1',
+    active: true,
+    doctorXp: 0,
+    passwordSalt: salt,
+    passwordHash: hash,
+    createdAt: new Date().toISOString(),
+  })
+  writeUsers(users)
+}
+ensureEnvAdminUser()
+
 function verifyPassword(password, user) {
   if (!user?.passwordSalt || !user?.passwordHash) return false
   const { hash } = hashPassword(password, user.passwordSalt)
@@ -1978,11 +2001,16 @@ const server = createServer(async (req, res) => {
     }
 
     if (path === '/api/auth/setup' && req.method === 'POST') {
+      ensureEnvAdminUser()
       const users = readUsers()
       if (users.some((u) => u.role === 'admin' && u.active !== false)) {
         return sendJson(res, 409, { error: 'Tài khoản Viện Trưởng (Admin) đã tồn tại. Vui lòng đăng nhập.' })
       }
       const body = await readBody(req)
+      const suppliedKey = String(body.setupKey || req.headers['x-muse-key'] || '').trim()
+      if (!safeTokenEqual(suppliedKey, MUSE_KEY)) {
+        return sendJson(res, 403, { error: 'Cần đúng Mã Bí Mật Chủ Sở Hữu (MUSE_KEY) để khởi tạo Admin.' })
+      }
       const username = String(body.username || '').trim().toLowerCase()
       const password = String(body.password || '')
       const displayName = String(body.displayName || 'Viện Trưởng').trim().slice(0, 30)
