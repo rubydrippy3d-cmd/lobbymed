@@ -1,0 +1,7 @@
+node_modules/
+data/
+backups/
+.DS_Store
+upgrade_*.mjs
+fix_*.mjs
+*.log

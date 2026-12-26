@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SunnyCare Hospital — Phòng Viện Trưởng 3D (Supervise &amp; AI Doctor)</title>
+  <link rel="stylesheet" href="/styles.css?v=254c" />
+  <style>
+    .doc-left {
+      position: fixed;
+      top: 72px;
+      left: 14px;
+      bottom: 84px;
+      width: 288px;
+      z-index: 16;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1.5px solid var(--line);
+      border-radius: 20px;
+      padding: 13px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+    .doc-right {
+      position: fixed;
+      top: 72px;
+      right: 14px;
+      bottom: 84px;
+      width: min(455px, calc(100vw - 330px));
+      z-index: 16;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid var(--line);
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      overflow-y: auto;
+    }
+    .supervise-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: #1f2421;
+      color: #f6f2eb;
+    }
+    .supervise-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ai-status-pill {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(42, 157, 143, 0.22);
+      color: #8ce9d8;
+      border: 1px solid rgba(42, 157, 143, 0.55);
+    }
+    .ai-status-pill.paused {
+      background: rgba(232, 93, 86, 0.24);
+      color: #ffb3ae;
+      border-color: rgba(232, 93, 86, 0.6);
+    }
+    .ai-status-pill.thinking {
+      background: rgba(244, 162, 97, 0.24);
+      color: #ffd6a5;
+      border-color: rgba(244, 162, 97, 0.6);
+    }
+    .notif-dot {
+      display: inline-block;
+      min-width: 18px;
+      height: 18px;
+      line-height: 18px;
+      text-align: center;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #e85d56;
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 800;
+      margin-left: 3px;
+    }
+    .q-card {
+      position: relative;
+      padding: 10px 32px 10px 11px;
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .q-card.active { border-color: var(--teal); background: #eef9f7; }
+    .q-card.is-left { opacity: 0.72; background: #f8f6f2; }
+    .q-close {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+    .q-close:hover { background: #fdecea; color: #c0392b; border-color: #f5b7b1; }
+    .st-badge { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #eee6da; }
+    .st-waiting { background: #fdebd0; color: #9c5700; }
+    .st-called { background: #d4efdf; color: #196f3d; }
+    .st-in_consult { background: #d6eaf8; color: #1b4f72; }
+    .st-awaiting_labs { background: #ebdef0; color: #5b2c6f; }
+    .st-report_ready { background: #d1f2eb; color: #117864; }
+    .st-left { background: #e5e7eb; color: #4b5563; }
+    .st-completed { background: #dcfce7; color: #15803d; }
+    .chair-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+    .chair-slot {
+      border: 1.5px dashed var(--line);
+      border-radius: 11px;
+      padding: 6px 4px;
+      font-size: 10.5px;
+      text-align: center;
+      background: #faf7f2;
+      color: var(--muted);
+      cursor: default;
+    }
+    .chair-slot.occupied { border-style: solid; border-color: #f4a261; background: #fff8eb; color: var(--ink); cursor: pointer; }
+    .chair-slot.active-chair { border-color: var(--teal); background: #eef9f7; }
+    .doc-timer-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 11px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      background: #eef9f7;
+      border: 1.5px solid #bfe6df;
+    }
+    .step-box {
+      background: #faf7f2;
+      border: 1.5px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .step-box textarea, .step-box input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--line);
+      font: inherit;
+      font-size: 13px;
+      background: #fff;
+    }
+    .intel-drawer {
+      position: fixed;
+      top: 72px;
+      left: 312px;
+      bottom: 84px;
+      width: min(480px, calc(100vw - 800px));
+      min-width: 340px;
+      z-index: 25;
+      background: #1b1918;
+      color: #f6f2eb;
+      border-radius: 20px;
+      padding: 15px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      overflow-y: auto;
+    }
+    .intel-card { background: #292523; border: 1px solid #3f3936; border-radius: 12px; padding: 10px; font-size: 12px; line-height: 1.45; }
+    .breadth-bar { background: #252c2b; border: 1px solid #2a9d8f; border-radius: 12px; padding: 9px 11px; font-size: 12px; color: #d9f3ef; line-height: 1.45; }
+    .email-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .email-pre { background: #1b1918; color: #f6f2eb; padding: 11px; border-radius: 12px; font-size: 11.5px; white-space: pre-wrap; max-height: 210px; overflow-y: auto; margin: 0; }
+    .next-toast {
+      position: fixed;
+      top: 72px;
+      right: 14px;
+      z-index: 24;
+      width: 340px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1.5px solid #bfe6df;
+      border-radius: 18px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+    }
+    .acct-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: #faf7f2;
+      border: 1.5px solid var(--line);
+      font-size: 12.5px;
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="toast-banner" class="toast-banner hidden"></div>
+  <div id="shout-feed" class="shout-feed" style="left:312px;"></div>
+
+  <!-- TOP HUD (V25.1 CLEAN 5-BUTTON DIRECTOR BAR — HIDDEN IN ARCHITECT MODE) -->
+  <header id="doc-hud-top" class="hud-top hidden">
+    <div class="pill-card" style="gap:8px;padding:6px 11px;">
+      <div class="brand-dot" id="staff-role-icon" style="background:var(--teal-dark);width:30px;height:30px;font-size:15px;">👑</div>
+      <div>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <div class="brand-title" id="staff-brand-title" style="font-size:13px;">Chế Độ Viện Trưởng 3D</div>
+          <button id="btn-edit-staff-name" type="button" class="btn" style="padding:1px 6px;font-size:10px;" title="Đổi tên hiển thị Viện Trưởng">✏️</button>
+        </div>
+        <div class="brand-sub" id="staff-brand-sub" style="font-size:10.5px;">AI Doctor trực bàn chính · Viện Trưởng điều hành</div>
+      </div>
+      <span class="led-chip" id="doc-led" style="padding:3px 7px;font-size:11px;">#A000</span>
+      <span class="xp-chip" id="doc-level-chip" style="display:none;">👑 Lv.MAX · ∞ 🪙</span>
+      <button id="doc-stats-chip" type="button" class="xp-chip" style="cursor:pointer;background:#fff8eb;color:#8a4f00;border-color:#f4d29c;font-size:11px;padding:3px 8px;" title="Xem thống kê người chơi">👥 0 online · 0 khách</button>
+    </div>
+
+    <div class="pill-card" style="gap:6px;padding:5px 9px;position:relative;">
+      <button id="btn-toggle-queue" class="btn" style="padding:5px 10px;font-size:12px;">📋 Hàng Đợi (<span id="q-count-top">0</span>)<span id="q-notif-dot" class="notif-dot hidden">0</span></button>
+      <button id="btn-dir-edit-mode" class="btn btn-amber" style="padding:5px 10px;font-size:12px;">🏗️ Edit Hospital</button>
+      <button id="btn-dir-mapview" class="btn" style="padding:5px 9px;font-size:12px;background:#e0f2fe;color:#0369a1;border-color:#0284c7;">🗺️ Map</button>
+      <button id="btn-dir-floor" class="btn" style="padding:5px 9px;font-size:12px;">🏢 1F</button>
+      <button id="btn-dir-more-menu" type="button" class="btn btn-primary" style="padding:5px 11px;font-size:12px;">☰ Quản Lý</button>
+
+      <div id="dir-more-dropdown" class="hidden" style="position:absolute;top:calc(100% + 8px);right:0;z-index:60;background:#ffffff;border:1.5px solid #cbd5e1;border-radius:14px;padding:8px;box-shadow:0 16px 36px rgba(15,23,42,0.22);display:grid;grid-template-columns:1fr 1fr;gap:6px;width:270px;">
+        <button id="btn-open-5rooms" class="btn btn-teal" style="padding:7px 8px;font-size:11.5px;text-align:left;">🖥️ 5 Phòng Live</button>
+        <button id="btn-toggle-supervise" class="btn btn-primary" style="padding:7px 8px;font-size:11.5px;text-align:left;">🩺 Giám Sát AI</button>
+        <button id="btn-sit-desk" class="btn btn-amber" style="padding:7px 8px;font-size:11.5px;text-align:left;">🪑 Office / Gym</button>
+        <button id="btn-go-lobby" class="btn" style="padding:7px 8px;font-size:11.5px;text-align:left;">🚶 Đi Dạo Sảnh</button>
+        <button id="btn-dir-npc-mgr" class="btn btn-teal" style="padding:7px 8px;font-size:11.5px;text-align:left;">🤖 Quản lý NPC</button>
+        <button id="btn-dir-gift-open" class="btn" style="padding:7px 8px;font-size:11.5px;text-align:left;background:#fce7f3;color:#be185d;border-color:#f472b6;">🎁 Tặng Quà</button>
+        <button id="btn-toggle-intel" class="btn" style="padding:7px 8px;font-size:11.5px;text-align:left;">🧠 Tra Y Khoa</button>
+        <button id="btn-accounts" class="btn" style="padding:7px 8px;font-size:11.5px;text-align:left;">👥 Tài Khoản</button>
+        <button id="btn-logout" class="btn btn-danger" style="grid-column:1 / -1;padding:7px 8px;font-size:11.5px;text-align:center;">🚪 Đăng Xuất &amp; Ẩn Avatar</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- COLLAPSIBLE LEFT QUEUE & 3 CHAIRS PANEL -->
+  <aside id="doc-left" class="doc-left hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div style="font-size:12px;font-weight:800;">🪑 3 Ghế Chờ Trong Phòng (<span id="chair-count">0</span>/3)</div>
+      <button id="btn-hide-queue" class="btn" style="padding:2px 9px;font-size:11.5px;" title="Thu gọn để nhìn rộng 3D">✕</button>
+    </div>
+    <div id="side-chairs-strip" class="chair-strip"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px dashed var(--line);">
+      <strong style="font-size:13.5px;">🏥 Danh Sách Bệnh Nhân (<span id="q-count">0</span>)</strong>
+      <button id="btn-refresh" class="btn" style="padding:3px 9px;font-size:11px;">Làm mới</button>
+    </div>
+    <div id="queue-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </aside>
+
+  <!-- NEXT PATIENT PICKER -->
+  <div id="next-patient-picker" class="next-toast hidden"></div>
+
+  <!-- HIDDEN RESEARCH DRAWER -->
+  <section id="intel-drawer" class="intel-drawer hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:14px;color:#f4a261;">🧠 Nghiên cứu nội bộ (Med Snack)</strong>
+      <button id="btn-close-intel" class="btn" style="padding:4px 10px;font-size:11.5px;">Đóng</button>
+    </div>
+    <input id="intel-kw" type="text" placeholder="vd: bleed when poo poo / đau lưng..." style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid #4d4642;background:#292523;color:#fff;font-size:13px;" />
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button id="btn-ai-norm" class="btn btn-amber" style="padding:6px 10px;font-size:11.5px;">✨ Chuẩn hóa câu văn nói (AI)</button>
+      <button id="btn-run-intel" class="btn btn-teal" style="padding:6px 10px;font-size:11.5px;">⚡ Dò &amp; Quét nhanh (0đ)</button>
+      <button id="btn-ai-draft-q" class="btn hidden" style="padding:6px 10px;font-size:11.5px;">🩺 AI Soạn 3 câu hỏi</button>
+    </div>
+    <div id="intel-breadth" class="breadth-bar hidden"></div>
+    <div id="intel-results" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <div id="intel-fulltext" class="intel-card hidden" style="background:#12100f;border-color:#f4a261;"></div>
+  </section>
+
+  <!-- RIGHT SUPERVISE & LIVE CHAT PANEL (STAYS OPEN EVEN WHILE WALKING IN LOBBY!) -->
+  <section id="doc-right" class="doc-right hidden">
+    <!-- ALWAYS-ON DESK #1 LIVE SUPERVISE HEADER -->
+    <div class="supervise-bar">
+      <div class="supervise-top">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <strong style="font-size:13px;">🩺 Bàn #1 · AI Doctor (Muse)</strong>
+          <span id="ai-live-pill" class="ai-status-pill">🟢 Đang trực 24/7</span>
+        </div>
+        <button id="btn-close-chat" class="btn" style="padding:2px 9px;font-size:11px;background:#2f3632;color:#f6f2eb;border-color:#49534d;" title="Ẩn tạm khung giám sát">✕ Ẩn</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span id="ai-live-desc" style="font-size:11.5px;color:#cbd5d0;">Tự động chẩn đoán 24/7 · Bạn có thể đi dạo mà vẫn theo dõi live</span>
+        <button id="btn-toggle-ai-global" type="button" class="btn btn-amber" style="padding:4px 10px;font-size:11.5px;">⏸️ Tạm dừng Muse</button>
+      </div>
+      <div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.2);display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;">
+        <span id="muse-wake-status" style="color:#ffd166;font-weight:700;">⚡ Đánh thức Muse: 0/5 ghế</span>
+        <div style="display:flex;gap:5px;align-items:center;">
+          <select id="muse-wake-threshold" style="padding:3px 6px;border-radius:8px;border:1px solid #49534d;background:#292f2b;color:#fff;font-size:11px;">
+            <option value="5">Đủ 5 ghế</option>
+            <option value="3" selected>Đủ 3 ghế (Mặc định)</option>
+            <option value="2">Đủ 2 ghế</option>
+            <option value="1">1 ghế gọi ngay</option>
+          </select>
+          <button id="btn-wake-muse-now" type="button" class="btn btn-teal" style="padding:3px 9px;font-size:11px;" title="Copy lệnh khám ngay để dán gửi Muse">📋 Copy "khám ngay"</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- EMPTY STATE WHEN NO PATIENT SELECTED -->
+    <div id="ws-empty" style="padding:18px 14px;border-radius:14px;background:#faf7f2;border:1.5px dashed var(--line);text-align:center;color:var(--muted);font-size:12.5px;line-height:1.5;">
+      <div style="font-size:24px;margin-bottom:4px;">🩺</div>
+      <strong>Chưa chọn bệnh nhân cụ thể</strong><br/>
+      Chọn 1 bệnh nhân ở danh sách bên trái để xem chat live với Bác Sĩ AI hoặc tiếp quản tư vấn. Khi có khách mới check-in, hệ thống sẽ tự rung chuông báo ngay!
+    </div>
+
+    <!-- ACTIVE CASE WORKSPACE -->
+    <div id="ws-active-wrap" class="hidden" style="display:flex;flex-direction:column;gap:9px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div>
+          <strong id="ws-title" style="font-size:15.5px;"></strong>
+          <div id="ws-email" style="font-size:11.5px;color:var(--muted);"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          <span id="ws-badge" class="st-badge"></span>
+          <button id="btn-toggle-ai-case" type="button" class="btn" style="padding:3px 9px;font-size:11px;">🤖 Ca này: Auto</button>
+        </div>
+      </div>
+
+      <div id="ws-timer-bar" class="doc-timer-bar hidden">
+        <span id="ws-timer-text">⏱️ Phiên trả lời: 03:00</span>
+        <button id="btn-resume-chair" class="btn btn-teal hidden" style="padding:4px 10px;font-size:11.5px;">↩️ Mời lại bàn khám</button>
+      </div>
+
+      <div id="ws-chat" class="chat-box" style="max-height:215px;min-height:110px;"></div>
+      <div id="ws-labs" class="hidden" style="background:#fff9ec;border:1.5px solid #f4d29c;border-radius:14px;padding:10px;font-size:12.5px;"></div>
+
+      <!-- MUSE KEYWORD TRANSPARENCY LOG (COLLOQUIAL -> MEDICAL TERMS!) -->
+      <div id="ws-muse-log" class="hidden" style="background:#1f2421;color:#f6f2eb;border-radius:14px;padding:10px 12px;font-size:12px;display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="color:#f4a261;font-size:12px;">🔬 Từ Khóa Muse Tra Med Snack (Học Chuyên Môn)</strong>
+          <span id="ws-muse-log-count" style="font-size:10.5px;color:#8ce9d8;font-weight:700;"></span>
+        </div>
+        <div id="ws-muse-log-body" style="display:flex;flex-direction:column;gap:6px;max-height:145px;overflow-y:auto;"></div>
+      </div>
+
+      <div id="box-invite" class="step-box hidden">
+        <strong style="font-size:13px;">Bước 1 · Tiếp nhận đơn Check-in</strong>
+        <textarea id="in-invite-msg" rows="2"></textarea>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btn-invite" class="btn btn-teal">🚪 OK — Mời vào phòng</button>
+          <button id="btn-open-intel-quick" class="btn">🧠 Tra Med Snack</button>
+          <button id="btn-reject-step1" class="btn btn-amber" style="font-size:11.5px;">⚠️ Từ chối điền lại (<span id="rej-cnt-1">0</span>/3)</button>
+          <button id="btn-kick-step1" class="btn btn-danger" style="font-size:11.5px;">🚫 Kick / Cấm</button>
+        </div>
+      </div>
+
+      <div id="box-consult" class="step-box hidden">
+        <strong style="font-size:13px;">Bước 2 · Giám sát &amp; Điều khiển Bác Sĩ AI</strong>
+        <textarea id="in-questions" rows="3" placeholder="Nhắn thay AI Doctor hoặc can thiệp trực tiếp với tư cách Viện Trưởng..."></textarea>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btn-send-q" class="btn btn-primary">🩺 Gửi (AI Doctor)</button>
+          <button id="btn-send-director" class="btn btn-teal">👑 Nhắn (Viện Trưởng)</button>
+          <button id="btn-open-intel-step2" class="btn">🧠 Kho Y Khoa</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btn-ping-patient" class="btn" style="font-size:11.5px;">🔔 Ping check</button>
+          <button id="btn-side-chair" class="btn" style="font-size:11.5px;">🪑 Ghế chờ (im &gt;3p)</button>
+          <button id="btn-send-lobby" class="btn" style="font-size:11.5px;">🏠 Mời ra sảnh</button>
+          <button id="btn-transfer-ward" class="btn btn-teal" style="font-size:11.5px;">🛏️ Chuyển Cấp Cứu (Theo dõi)</button>
+          <button id="btn-reject-step2" class="btn btn-amber" style="font-size:11.5px;">⚠️ Từ chối (<span id="rej-cnt-2">0</span>/3)</button>
+          <button id="btn-kick-patient" class="btn btn-danger" style="font-size:11.5px;">🚫 Kick</button>
+        </div>
+        <hr style="border:none;border-top:1px dashed var(--line);margin:4px 0;" />
+        <button id="btn-open-discharge" class="btn btn-amber" style="width:100%;padding:10px 14px;">📋 Chốt Ca &amp; Kê Đề Xuất Xét Nghiệm →</button>
+      </div>
+
+      <div id="box-lab-review" class="step-box hidden">
+        <strong style="font-size:13px;">Bước 3 · Trả Phân Tích Xét Nghiệm &amp; Lưu Hồ Sơ Med Snack</strong>
+        <textarea id="in-free-sum" rows="2" placeholder="Tóm tắt Miễn Phí (hiện trên game &amp; Email 1)..."></textarea>
+        <textarea id="in-full-guide" rows="3" placeholder="Phân tích chi tiết từng chỉ số (Email 2 sau khi khách thanh toán $1.99 PayPal)..."></textarea>
+        <input id="in-paypal" type="url" placeholder="Link PayPal Business $1.99" />
+        <button id="btn-finish-lab" class="btn btn-teal">💊 Trả Kết Quả, Lưu Hồ Sơ Ẩn Danh &amp; Sinh 3 Email</button>
+      </div>
+
+      <div id="box-emails" class="step-box hidden">
+        <strong style="font-size:13px;">📧 3 Chuỗi Email Sẵn Sàng Gửi (Copy 1 chạm)</strong>
+        <div class="email-tabs">
+          <button class="btn" id="tab-e1" style="padding:5px 10px;font-size:11.5px;">1. Free + $1.99 PayPal</button>
+          <button class="btn" id="tab-e2" style="padding:5px 10px;font-size:11.5px;">2. Đã mua → Med Snack</button>
+          <button class="btn" id="tab-e3" style="padding:5px 10px;font-size:11.5px;">3. Chưa mua → Med Snack</button>
+        </div>
+        <pre id="email-preview" class="email-pre"></pre>
+        <button id="btn-copy-email" class="btn btn-primary" style="align-self:flex-start;padding:6px 12px;font-size:12px;">📋 Copy Email Này</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DIRECTOR 3-SECOND PUBLIC SHOUT BAR (HIDDEN UNTIL LOGGED IN) -->
+  <div id="doc-shout-bar" class="shout-bar hidden" style="padding:7px 11px;">
+    <div id="doc-shout-img-preview" class="hidden" style="display:flex;align-items:center;gap:8px;padding:4px 8px;background:#faf7f2;border-radius:12px;font-size:12px;">
+      <img id="doc-shout-thumb" alt="preview" style="height:36px;border-radius:8px;border:1px solid var(--line);" />
+      <span style="flex:1;color:var(--muted);">Ảnh sẵn sàng (pop-up 3s · không lưu)</span>
+      <button id="btn-doc-clear-img" class="btn" style="padding:2px 8px;font-size:11px;">×</button>
+    </div>
+    <div class="shout-row">
+      <input id="doc-shout-input" type="text" maxlength="180" placeholder="👑 Nói chuyện công khai với bệnh nhân trong sảnh / phòng (hiện 3s · hỗ trợ dán ảnh)..." />
+      <input id="doc-shout-file" type="file" accept="image/*" class="sr-file-input" />
+      <button id="btn-doc-img" type="button" class="btn" style="padding:6px 10px;">📷</button>
+      <button id="btn-doc-shout" type="button" class="btn btn-teal" style="padding:6px 14px;">Nói</button>
+    </div>
+    <div class="ctrl-hints" style="justify-content:center;">
+      <span><span class="kbd">WASD</span> Đi bộ</span>
+      <span><span class="kbd">Drag</span> Xoay camera</span>
+      <span><span class="kbd">Scroll</span> Zoom xa/gần</span>
+      <span><span class="kbd">Space</span> Nhảy</span>
+      <span><span class="kbd">Click sàn</span> Đi tới</span>
+    </div>
+  </div>
+
+  <!-- AUTH OVERLAY (FIRST-TIME ADMIN SETUP / LOGIN) -->
+  <div id="modal-auth" class="modal-backdrop" style="z-index:80;">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head">
+        <h2 id="auth-title">🔐 Đăng Nhập Viện Trưởng / Bác Sĩ</h2>
+      </div>
+      <p id="auth-sub" class="subtext">
+        Khi chưa đăng nhập, avatar Viện Trưởng sẽ ẩn hoàn toàn — chỉ còn <strong>Bác Sĩ AI (Muse)</strong> trực khám bệnh 24/7 trong phòng.
+      </p>
+
+      <!-- Setup First Admin Form -->
+      <form id="form-auth-setup" class="hidden">
+        <div class="field">
+          <label>Tên đăng nhập Viện Trưởng (Admin)</label>
+          <input id="setup-user" type="text" required minlength="3" maxlength="24" placeholder="vd: vientruong, admin..." autocomplete="username" />
+        </div>
+        <div class="field">
+          <label>Tên hiển thị</label>
+          <input id="setup-name" type="text" maxlength="30" value="Viện Trưởng" />
+        </div>
+        <div class="field">
+          <label>Tạo mật khẩu (tối thiểu 6 ký tự)</label>
+          <input id="setup-pass" type="password" required minlength="6" placeholder="Nhập mật khẩu bảo mật..." autocomplete="new-password" />
+        </div>
+        <div class="field">
+          <label>Nhập lại mật khẩu</label>
+          <input id="setup-pass2" type="password" required minlength="6" placeholder="Xác nhận mật khẩu..." autocomplete="new-password" />
+        </div>
+        <div id="setup-err" class="err hidden"></div>
+        <button id="btn-auth-setup" type="submit" class="btn btn-teal" style="width:100%;padding:11px 14px;">👑 Tạo Tài Khoản Admin &amp; Vào Phòng →</button>
+      </form>
+
+      <!-- Standard Login Form -->
+      <form id="form-auth-login" class="hidden">
+        <div class="field">
+          <label>Tên đăng nhập</label>
+          <input id="login-user" type="text" required placeholder="Tên đăng nhập Admin hoặc Bác Sĩ..." autocomplete="username" />
+        </div>
+        <div class="field">
+          <label>Mật khẩu</label>
+          <input id="login-pass" type="password" required placeholder="Mật khẩu..." autocomplete="current-password" />
+        </div>
+        <div id="login-err" class="err hidden"></div>
+        <button id="btn-auth-login" type="submit" class="btn btn-primary" style="width:100%;padding:11px 14px;">🔐 Đăng Nhập &amp; Ngồi Vào Bàn →</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- STAFF ACCOUNT MANAGEMENT & CHANGE PASSWORD MODAL -->
+  <div id="modal-accounts" class="modal-backdrop hidden" style="z-index:75;">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-head">
+        <h2>👥 Quản Lý Tài Khoản &amp; Mật Khẩu</h2>
+        <button id="btn-close-accounts" class="btn">Đóng</button>
+      </div>
+
+      <!-- Admin-only Create & Manage Doctor Accounts -->
+      <div id="admin-accounts-section" class="hidden" style="margin-bottom:14px;">
+        <div class="step-box" style="margin-bottom:10px;">
+          <strong style="font-size:13px;">➕ Tạo Tài Khoản Bác Sĩ / Admin Mới</strong>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="new-u-username" type="text" placeholder="Username (vd: dr.linh)" />
+            <input id="new-u-name" type="text" placeholder="Tên hiển thị (vd: BS. Linh)" />
+            <input id="new-u-pass" type="password" placeholder="Mật khẩu (>= 6 ký tự)" />
+            <select id="new-u-role" style="padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);font:inherit;font-size:13px;background:#fff;">
+              <option value="doctor">🩺 Bác Sĩ (Doctor)</option>
+              <option value="admin">👑 Viện Trưởng (Admin)</option>
+            </select>
+          </div>
+          <div id="acct-create-err" class="err hidden"></div>
+          <button id="btn-create-user" type="button" class="btn btn-teal" style="align-self:flex-start;">+ Tạo Tài Khoản</button>
+        </div>
+
+        <strong style="font-size:12.5px;display:block;margin-bottom:6px;">Danh sách tài khoản hiện có</strong>
+        <div id="accounts-list" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;"></div>
+      </div>
+
+      <!-- Change Own Password (Available for Admin & Doctor) -->
+      <div class="step-box">
+        <strong style="font-size:13px;">🔑 Đổi Mật Khẩu Tài Khoản Của Tôi</strong>
+        <input id="cp-current" type="password" placeholder="Mật khẩu hiện tại" />
+        <input id="cp-new" type="password" placeholder="Mật khẩu mới (tối thiểu 6 ký tự)" />
+        <div id="cp-err" class="err hidden"></div>
+        <button id="btn-change-pass" type="button" class="btn btn-primary" style="align-self:flex-start;">Lưu Mật Khẩu Mới</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SPACIOUS DISCHARGE MODAL -->
+  <div id="modal-discharge" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:590px;">
+      <div class="modal-head">
+        <h2>📋 Phiếu Chốt Ca &amp; Đề Xuất Xét Nghiệm</h2>
+        <button id="btn-close-discharge" class="btn">Đóng</button>
+      </div>
+      <p class="subtext">Gửi phiếu sẽ hiện <strong>Consultation Summary</strong> cho bệnh nhân, dán icon băng cá nhân 🩹 3D lên đúng vùng bệnh, tự đưa họ ra sảnh (Mission 4) và giải phóng bàn khám chính.</p>
+      <div class="field">
+        <label>🩺 Chẩn đoán sơ bộ &amp; hướng cần loại trừ</label>
+        <textarea id="dis-dx" rows="4" placeholder="vd: Nghi ngờ Trĩ nội / Nứt kẽ hậu môn dựa trên máu đỏ tươi..."></textarea>
+      </div>
+      <div class="field">
+        <label>🧪 Chọn nhanh xét nghiệm đề xuất ngoài đời</label>
+        <div id="dis-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;"></div>
+        <div style="display:flex;gap:6px;">
+          <input id="dis-test-custom" type="text" placeholder="Nhập thêm xét nghiệm khác rồi bấm + Thêm..." style="flex:1;" />
+          <button id="btn-add-test" type="button" class="btn">+ Thêm</button>
+        </div>
+        <div id="dis-selected-tests" style="display:flex;flex-direction:column;gap:5px;margin-top:8px;"></div>
+      </div>
+      <div class="field">
+        <label>🩹 Vị trí dán icon băng cá nhân 3D trên nhân vật</label>
+        <select id="dis-bandage">
+          <option value="auto">✨ Tự động nhận diện từ chẩn đoán</option>
+          <option value="bottom">🍑 Mông / Hậu môn (Trĩ, nứt kẽ...)</option>
+          <option value="head">🤕 Đầu / Mắt (Đau đầu, chóng mặt, xoang...)</option>
+          <option value="throat">🗣️ Cổ / Họng (Viêm họng, ho, tuyến giáp...)</option>
+          <option value="chest">🫀 Ngực / Tim phổi</option>
+          <option value="stomach">🤢 Bụng / Dạ dày / Gan</option>
+          <option value="back">🦴 Lưng / Cột sống / Thận</option>
+          <option value="limb">💪 Tay / Chân / Khớp / Da</option>
+          <option value="none">Không dán băng cá nhân</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>⚠️ Mức độ ưu tiên đi khám thực tế</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary dis-urg" data-urg="routine" style="font-size:12px;">🟢 Khám thường quy</button>
+          <button type="button" class="btn dis-urg" data-urg="soon" style="font-size:12px;">🟡 Khám trong 24–48h</button>
+          <button type="button" class="btn dis-urg" data-urg="urgent" style="font-size:12px;">🔴 Cấp cứu nếu có cờ đỏ</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+        <button id="btn-submit-discharge" class="btn btn-teal" style="padding:10px 16px;">✓ Gửi Phiếu &amp; Kết Thúc Phiên Khám</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- 5-DOCTOR UNIFIED MULTI-ROOM MONITOR MODAL (MANAGE ALL 5 NPC DOCTORS AT ONCE!) -->
+  <div id="modal-5rooms" class="modal-backdrop hidden" style="z-index:82;">
+    <div class="modal-card" style="max-width:1180px;width:96vw;max-height:90vh;">
+      <div class="modal-head">
+        <div>
+          <h2 style="margin:0;">🖥️ Bàn Giám Sát 5 Phòng Chẩn Đoán (Quản Lý Đồng Thời)</h2>
+          <div id="five-rooms-sub" style="font-size:12px;color:var(--muted);margin-top:2px;">Theo dõi &amp; nhắn trực tiếp cho cả 5 chuyên khoa · Chuyển ca nặng xuống 10 Giường Cấp Cứu</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="btn-5rooms-wake" type="button" class="btn btn-amber" style="padding:6px 12px;font-size:12px;">📋 Copy "khám ngay" Gửi Muse</button>
+          <button id="btn-close-5rooms" type="button" class="btn" style="padding:6px 12px;">Đóng</button>
+        </div>
+      </div>
+      <div id="five-rooms-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px;margin-top:10px;"></div>
+    </div>
+  </div>
+
+
+  <!-- V24 DIRECTOR ARCHITECT MODE FLOATING TOOLBAR -->
+  <div id="dir-architect-dock" class="hidden" style="position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:42;background:rgba(15,23,42,0.96);color:#f8fafc;border:1.8px solid #38bdf8;border-radius:18px;padding:10px 14px;box-shadow:0 14px 36px rgba(0,0,0,0.45);width:min(940px,96vw);display:flex;flex-direction:column;gap:8px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+      <strong style="font-size:13px;color:#7dd3fc;">🏗️ Architect Mode · 🤏 Pinch = Zoom · ✌️ Vuốt 2 ngón = Kéo không gian (Pan) · 👆 Kéo trống = Xoay · 📏 Phóng to/Thu nhỏ đồ vật</strong>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+        <button id="btn-arch-flt-all" type="button" class="btn btn-teal" style="padding:4px 8px;font-size:11.5px;">🌐 Tất cả</button>
+        <button id="btn-arch-flt-zones" type="button" class="btn" style="padding:4px 8px;font-size:11.5px;">🏢 Khu vực</button>
+        <button id="btn-arch-flt-objs" type="button" class="btn" style="padding:4px 8px;font-size:11.5px;">🪑 Đồ vật</button>
+        <button id="btn-arch-topdown" type="button" class="btn" style="padding:4px 8px;font-size:11.5px;background:#334155;color:#fff;">📐 Nhìn Thẳng</button>
+        <button id="btn-arch-cam-l" type="button" class="btn" style="padding:4px 7px;font-size:11.5px;" title="Xoay góc nhìn trái (Q)">⟲</button>
+        <button id="btn-arch-cam-r" type="button" class="btn" style="padding:4px 7px;font-size:11.5px;" title="Xoay góc nhìn phải (E)">⟳</button>
+        <button id="btn-arch-zoom-in" type="button" class="btn" style="padding:4px 8px;font-size:11.5px;" title="Phóng to">＋</button>
+        <button id="btn-arch-zoom-out" type="button" class="btn" style="padding:4px 8px;font-size:11.5px;" title="Thu nhỏ">－</button>
+        <button id="btn-arch-undo" type="button" class="btn" style="padding:4px 8px;font-size:11.5px;">↶ Undo</button>
+        <button id="btn-arch-save" type="button" class="btn btn-amber" style="padding:5px 11px;font-size:12px;">💾 Lưu &amp; Đồng Bộ</button>
+        <button id="btn-arch-reset" type="button" class="btn btn-danger" style="padding:5px 10px;font-size:12px;">↩️ Reset Gốc</button>
+        <button id="btn-arch-close" type="button" class="btn" style="padding:5px 10px;font-size:12px;">✕ Thoát Edit</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+      <select id="arch-wing-select" style="padding:6px 10px;border-radius:10px;font-weight:700;font-size:12px;background:#1e293b;color:#fff;border:1px solid #475569;"></select>
+      <button id="btn-arch-rotate" type="button" class="btn btn-amber" style="padding:5px 10px;font-size:12px;" title="Phím tắt: R">↻ Xoay 90°</button>
+      <button id="btn-arch-sc-minus" type="button" class="btn" style="padding:5px 8px;font-size:11.5px;" title="Thu nhỏ đồ vật">🔍−</button>
+      <button id="btn-arch-sc-reset" type="button" class="btn" style="padding:5px 7px;font-size:11.5px;" title="Kích thước 1×">1×</button>
+      <button id="btn-arch-sc-plus" type="button" class="btn btn-teal" style="padding:5px 8px;font-size:11.5px;" title="Phóng to đồ vật / TV 3D">🔍+</button>
+      <button id="btn-arch-dup" type="button" class="btn btn-teal" style="padding:5px 10px;font-size:12px;">⧉ Nhân Đôi Thật</button>
+      <button id="btn-arch-add-corr" type="button" class="btn" style="padding:5px 10px;font-size:12px;background:#0284c7;color:#fff;">➕ Hành Lang</button>
+      <button id="btn-arch-add-door" type="button" class="btn" style="padding:5px 10px;font-size:12px;background:#7c3aed;color:#fff;">🚪 Dán Cửa</button>
+      <button id="btn-arch-add-blank" type="button" class="btn" style="padding:5px 10px;font-size:12px;background:#0d9488;color:#fff;">➕ Phòng Trống</button>
+      <span id="arch-resize-wrap" class="hidden" style="display:none;gap:4px;align-items:center;">
+        <button id="btn-arch-w-minus" type="button" class="btn" style="padding:4px 7px;font-size:11.5px;">↔ Rộng-</button>
+        <button id="btn-arch-w-plus" type="button" class="btn" style="padding:4px 7px;font-size:11.5px;">↔ Rộng+</button>
+        <button id="btn-arch-d-minus" type="button" class="btn" style="padding:4px 7px;font-size:11.5px;">↕ Dài-</button>
+        <button id="btn-arch-d-plus" type="button" class="btn" style="padding:4px 7px;font-size:11.5px;">↕ Dài+</button>
+      </span>
+      <button id="btn-arch-del-custom" type="button" class="btn btn-danger hidden" style="padding:5px 9px;font-size:12px;">🗑️ Xóa</button>
+      <span style="margin-left:auto;display:inline-flex;gap:4px;">
+        <button id="btn-arch-left" type="button" class="btn" style="padding:4px 7px;font-size:11px;">⬅️</button>
+        <button id="btn-arch-right" type="button" class="btn" style="padding:4px 7px;font-size:11px;">➡️</button>
+        <button id="btn-arch-up" type="button" class="btn" style="padding:4px 7px;font-size:11px;">⬆️</button>
+        <button id="btn-arch-down" type="button" class="btn" style="padding:4px 7px;font-size:11px;">⬇️</button>
+      </span>
+    </div>
+    <div id="arch-hint-bar" style="font-size:11.5px;color:#cbd5e1;">✋ Click giữ trực tiếp lên bất kỳ Khu vực / Hành Lang / Đồ vật 3D nào để kéo rê real-time (tự hút khít viền vuông góc 🧲).</div>
+  </div>
+
+  <!-- V24 DIRECTOR UNLIMITED GIFT MODAL -->
+  <div id="modal-dir-gift" class="modal-backdrop hidden" style="z-index:88;">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head">
+        <h2 style="margin:0;">🎁 Viện Trưởng Tặng Quà (∞ Resources)</h2>
+        <button id="btn-close-dir-gift" type="button" class="btn" style="padding:4px 10px;">Đóng</button>
+      </div>
+      <div class="field" style="margin-top:8px;">
+        <label style="font-weight:700;font-size:12px;">Chọn người chơi đang Online:</label>
+        <select id="dir-gift-player-sel" style="width:100%;padding:8px;border-radius:10px;border:1.5px solid var(--line);font-weight:700;"></select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+        <button type="button" class="btn btn-amber dir-gift-btn" data-gift="random">🎁 Hộp Quà Random!</button>
+        <button type="button" class="btn btn-teal dir-gift-btn" data-gift="coins_150">🪙 +150 Sunny Coins</button>
+        <button type="button" class="btn btn-teal dir-gift-btn" data-gift="coins_500">💰 +500 Sunny Coins</button>
+        <button type="button" class="btn btn-primary dir-gift-btn" data-gift="xp_60">⭐ +60 XP &amp; +40 🪙</button>
+        <button type="button" class="btn dir-gift-btn" data-gift="candy_5">🍬 5x Kẹo Trái Cây</button>
+        <button type="button" class="btn dir-gift-btn" data-gift="pet_treats">🐟🦴 Pate &amp; Xương 4F</button>
+        <button type="button" class="btn dir-gift-btn" data-gift="cinema_pass">🎟️ 2x Vé Cinema VIP</button>
+        <button type="button" class="btn dir-gift-btn" data-gift="recovery_soup">🥣 3x Súp Hồi Phục</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V24 DIRECTOR NPC SPAWNER & TASK ASSIGNER MODAL -->
+  <div id="modal-dir-npc" class="modal-backdrop hidden" style="z-index:88;">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="modal-head">
+        <h2 style="margin:0;">🤖 Rải Thêm NPC &amp; Giao Nhiệm Vụ</h2>
+        <button id="btn-close-dir-npc" type="button" class="btn" style="padding:4px 10px;">Đóng</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+        <div><label style="font-size:11.5px;font-weight:700;">Tên NPC</label><input id="npc-spawn-name" type="text" value="Nurse Mia" style="width:100%;padding:7px;border-radius:9px;border:1.5px solid var(--line);" /></div>
+        <div><label style="font-size:11.5px;font-weight:700;">Vai trò</label>
+          <select id="npc-spawn-role" style="width:100%;padding:7px;border-radius:9px;border:1.5px solid var(--line);">
+            <option value="nurse">👩‍⚕️ Y tá (Nurse)</option>
+            <option value="doctor">👨‍⚕️ Bác sĩ (Doctor)</option>
+            <option value="janitor">🧹 Tạp vụ (Janitor)</option>
+            <option value="server">🍽️ Phục vụ (Server)</option>
+            <option value="host">🎤 Hoạt náo (Host)</option>
+            <option value="resident">🚶 Cư dân phố (Resident)</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:8px;">
+        <label style="font-size:11.5px;font-weight:700;">Nhiệm vụ tự động</label>
+        <select id="npc-spawn-task" style="width:100%;padding:7px;border-radius:9px;border:1.5px solid var(--line);">
+          <option value="er_patrol">🛏️ Tuần tra &amp; Chăm giường ER Ward</option>
+          <option value="lobby_greet">👋 Đón khách &amp; Chào hỏi ở Sảnh Lobby</option>
+          <option value="maternity_help">👶 Hỗ trợ Phòng Hộ Sinh (Maternity)</option>
+          <option value="spa_massage">💆 Trực Massage Trị Liệu ở Spa</option>
+          <option value="wc_clean">🧹 Dọn dẹp &amp; Giữ sạch WC</option>
+          <option value="canteen_serve">🍽️ Phục vụ đồ ăn mẫu ở Canteen</option>
+          <option value="karaoke_dance">🎤 Hát &amp; Nhảy khuấy động Karaoke</option>
+          <option value="city_stroll">🏡 Đi dạo khu phố 4150 Meadowview Ln</option>
+        </select>
+      </div>
+      <button id="btn-npc-spawn-add" type="button" class="btn btn-teal" style="width:100%;margin-top:10px;padding:9px;font-size:13px;">➕ Rải NPC Này Vào Bệnh Viện &amp; Lưu</button>
+      <div id="dir-npc-list" style="margin-top:10px;max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/doctor.js?v=254c"></script>
+</body>
+</html>

@@ -1,0 +1,1163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
+  <link rel="stylesheet" href="/styles.css?v=254c" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+    }
+  }
+  </script>
+  <style id="v253-clean-hud">
+    /* V25.4 ULTRA-CLEAN 4-CORNER HUD (DESKTOP + 390px MOBILE ZERO OVERFLOW!) */
+    .hud-top {
+      display: flex !important;
+      justify-content: space-between !important;
+      align-items: center !important;
+      gap: 6px !important;
+      padding: 8px 10px !important;
+      max-width: 100vw !important;
+      box-sizing: border-box !important;
+      flex-wrap: nowrap !important;
+    }
+    .hud-top .pill-card {
+      gap: 5px !important;
+      padding: 5px 8px !important;
+      min-width: 0 !important;
+      flex-shrink: 1 !important;
+    }
+    .urgent-banner {
+      max-width: min(520px, calc(100vw - 24px)) !important;
+      padding: 7px 12px !important;
+      top: 56px !important;
+      border-radius: 14px !important;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12) !important;
+    }
+    .toast-banner {
+      top: auto !important;
+      bottom: 84px !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      max-width: min(460px, calc(100vw - 24px)) !important;
+      z-index: 65 !important;
+      pointer-events: none !important;
+    }
+    .nurse-next-pill {
+      display: none !important;
+    }
+    #minimap-wrap {
+      top: 58px !important;
+      right: 10px !important;
+    }
+    @media (max-width: 680px) {
+      .hud-top { padding: 6px 6px !important; }
+      .hud-top .pill-card { padding: 4px 6px !important; gap: 4px !important; }
+      #hud-online, #btn-hud-uniform-quick, #btn-toggle-pov, #btn-open-account, #btn-call-nurse, #btn-exit-game {
+        display: none !important;
+      }
+      #hud-level, #hud-coins, #btn-open-notifs, #btn-open-market, #btn-floor-chip, #btn-toggle-manual {
+        min-height: 36px !important;
+        padding: 4px 8px !important;
+        font-size: 11.5px !important;
+      }
+      .urgent-banner {
+        top: 52px !important;
+        padding: 6px 10px !important;
+        font-size: 11.5px !important;
+      }
+      #minimap-wrap {
+        width: 108px !important;
+        top: auto !important;
+        bottom: 132px !important;
+        right: 8px !important;
+      }
+      #minimap-canvas { width: 100% !important; height: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="toast-banner" class="toast-banner hidden"></div>
+  <div id="shout-feed" class="shout-feed"></div>
+
+  <!-- ULTRA-CLEAN MINIMAL TOP HUD (V11 — ZERO OVERLAP, MAX 3D VIEW!) -->
+  <header class="hud-top">
+    <div class="pill-card">
+      <div class="brand-dot" style="background:#f4a261;">☀️</div>
+      <div class="desktop-only">
+        <div class="brand-title">SunnyCare</div>
+        <div class="brand-sub" data-i18n="appSub">SunnyCare General Hospital 3D · V25.4</div>
+      </div>
+      <span class="xp-chip" id="hud-online">🟢 1</span>
+      <button type="button" class="xp-chip" id="hud-level" style="cursor:pointer;" title="Level & XP Guide">⭐ Lv.1 · 0/120 XP</button>
+      <button type="button" class="coins-chip" id="hud-coins" title="SunnyCare Market">🪙 40</button>
+      <button type="button" class="btn" id="btn-hud-uniform-quick" style="padding:4px 8px;font-size:12px;" title="Đổi Đồng Phục Bệnh Nhân / Đồ Gốc">👕</button>
+        <button type="button" class="btn" id="btn-open-notifs" style="padding:4px 9px;font-size:12px;" title="Notifications">🔔<span id="notif-badge-dot" class="nav-badge-dot hidden">0</span></button>
+    </div>
+
+    <div class="pill-card">
+      <span class="led-chip desktop-only" id="hud-led">🏥 Lobby Open</span>
+      <span id="hud-my-ticket" class="desktop-only hidden" style="font-size:11.5px;font-weight:800;color:var(--teal-dark);white-space:nowrap;"></span>
+      <button id="btn-toggle-pov" type="button" class="btn" style="padding:5px 11px;font-size:12px;" title="Toggle 1st-Person POV (Key V)" data-i18n="povOff">👁️ POV: Off</button>
+      <button id="btn-open-market" type="button" class="btn btn-amber" style="padding:5px 9px;font-size:12px;" title="SunnyCare Market">🏪 Shop</button>
+      <button id="btn-open-account" type="button" class="btn" style="padding:5px 9px;font-size:12px;" title="Login & Medical History">👤 Guest</button>
+      <button id="btn-floor-chip" type="button" class="floor-chip" title="Elevator (1F · 2F · 3F · 4F)">🛗 1F</button>
+      <button id="btn-call-nurse" type="button" class="btn" style="padding:5px 10px;font-size:12px;background:#fdf2f8;border-color:#f472b6;color:#9d174d;" data-i18n="nurseBtn">👩‍⚕️ Nurse</button>
+      <button id="btn-toggle-manual" type="button" class="btn btn-primary" style="padding:5px 9px;font-size:12px;" title="Menu &amp; Settings">☰<span id="manual-badge-dot" class="nav-badge-dot hidden">0</span></button>
+      <button id="btn-exit-game" type="button" class="btn btn-danger" style="padding:5px 9px;font-size:12px;" title="Exit Game" data-i18n="exitGameBtn">🚪 Exit</button>
+      <button id="btn-back-lobby" class="btn btn-danger hidden" style="padding:5px 10px;font-size:12px;" data-i18n-title="tipEndConsult" title="Walk around the hospital first &amp; check in again later" data-i18n="backLobbyEnd">🚶 Walk Around First</button>
+      <button id="btn-mobile-menu" class="btn hidden" style="display:none;">☰</button>
+    </div>
+  </header>
+
+  <!-- LEGACY HIDDEN ALIAS FOR MOBILE MENU -->
+  <div id="mobile-menu-pop" class="hidden">
+    <button id="btn-close-mob-menu" type="button"></button>
+    <div id="mob-level-line"></div>
+  </div>
+
+  <!-- SLIM CONTINUOUS TASK GUIDANCE & MISSION BANNER -->
+  <section id="urgent-banner" class="urgent-banner">
+    <div style="flex:1;min-width:170px;">
+      <div id="mission-label" class="mission-label">SUNNYCARE · QUEUE TV</div>
+      <div id="mission-text" class="mission-text" style="margin-top:2px;">Connecting to SunnyCare...</div>
+      <div id="xp-guide-sub" class="xp-guide-sub">🎯 Loading level roadmap...</div>
+    </div>
+    <div id="mission-cta" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"></div>
+  </section>
+
+  <!-- POV CENTER RETICLE (VISIBLE ONLY WHEN POV = ON) -->
+  <div id="pov-reticle" class="pov-reticle hidden"></div>
+
+  <!-- ROBLOX-STYLE IN-FRONT-OF-EYES POV INTERACTION HUD (TAP OR TOUCH-DRAG!) -->
+  <div id="pov-action-hud" class="pov-action-hud hidden">
+    <div id="pov-act-head" class="pov-act-head">👤 Player</div>
+    <div id="pov-act-sub" class="pov-act-sub"></div>
+    <div id="pov-act-grid" class="pov-act-grid"></div>
+    <div id="pov-drag-hint" class="pov-drag-hint" data-i18n="povDragHint">Chạm hoặc bấm rê ngón tay vào hành động</div>
+  </div>
+
+  <!-- REAL-TIME SOCIAL NOTIFICATION STACK (SAY HI & MUTUAL FRIEND REQUESTS!) -->
+  <div id="social-notif-stack" class="social-notif-stack"></div>
+
+  <!-- COLLAPSIBLE UNIFIED TASK GUIDANCE & HOSPITAL MANUAL DRAWER -->
+  <aside id="manual-drawer" class="manual-drawer hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <strong style="font-size:15px;" data-i18n="manualTitle">📘 SunnyCare Guide &amp; Menu</strong>
+      <button id="btn-close-manual" type="button" class="btn" style="padding:5px 12px;font-size:12px;flex-shrink:0;" data-i18n="close">Close</button>
+    </div>
+
+    <div style="display:flex;gap:5px;flex-wrap:wrap;padding:6px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+        <button type="button" class="btn" style="flex:1;min-width:74px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-open-market')?.click()">🏪 Shop</button>
+        <button type="button" class="btn" style="flex:1;min-width:74px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-open-account')?.click()">👤 Account</button>
+        <button type="button" class="btn" style="flex:1;min-width:64px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-toggle-pov')?.click()">👁️ POV</button>
+        <button type="button" class="btn" style="flex:1;min-width:74px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-hud-uniform-quick')?.click()">👕 Uniform</button>
+        <button type="button" class="btn btn-danger" style="flex:1;min-width:64px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-exit-game')?.click()">🚪 Exit</button>
+      </div>
+      <div class="manual-tabs">
+      <button type="button" class="manual-tab-btn active" data-mtab="guide" data-i18n="tabGuide">🎯 Level Up</button>
+      <button type="button" class="manual-tab-btn" data-mtab="map" data-i18n="tabMap">🗺️ Map &amp; Menu</button>
+      <button type="button" class="manual-tab-btn" data-mtab="friends"><span data-i18n="tabFriends">🤝 Friends</span><span id="tab-friend-badge" class="nav-badge-dot hidden">0</span></button>
+    </div>
+
+    <!-- TAB 1: LIVE STEP-BY-STEP TASK GUIDANCE -->
+    <div id="mtab-guide" class="manual-body">
+      <div class="xp-roadmap-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;">
+          <span id="guide-lvl-title">⭐ Lv.1 · New Patient</span>
+          <span id="guide-xp-nums">0 / 50 XP</span>
+        </div>
+        <div class="xp-bar-track"><div id="guide-xp-fill" class="xp-bar-fill" style="width:0%;"></div></div>
+        <div id="guide-next-goal" style="font-size:11.5px;color:#d9f3ef;line-height:1.4;">Next goal: Reach 50 XP for Lv.2 → 150 XP to unlock Canteen!</div>
+      </div>
+      <button id="btn-replay-story" type="button" class="btn btn-amber" style="width:100%;padding:8px 10px;font-size:12.5px;" data-i18n="replayStoryBtn">📖 Replay Nurse Intro &amp; Mission</button>
+      <div style="font-size:11.5px;font-weight:800;color:var(--teal-dark);margin-top:2px;" data-i18n="storyboardHead">📖 YOUR SUNNYCARE STORYBOARD</div>
+      <div id="guide-storyboard-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <div id="guide-steps-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div style="font-size:11.5px;font-weight:800;color:var(--accent);margin-top:6px;" data-i18n="leaderboardHead">🏆 TOP VOLUNTEERS LEADERBOARD</div>
+      <div id="guide-leaderboard-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+    </div>
+
+    <!-- TAB 2: 4-WING TELEPORT MAP + ALL HOSPITAL UTILITIES -->
+    <div id="mtab-map" class="manual-body hidden">
+      <div style="font-size:12px;font-weight:800;color:var(--muted);" data-i18n="mapSectionTitle">🗺️ QUICK TELEPORT</div>
+      <div class="manual-warp-grid">
+        <button id="warp-lobby" type="button" class="btn" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpLobby">🏥 Sảnh Chính</button>
+        <button id="warp-ward" type="button" class="btn" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpWard">🛏️ Cấp Cứu (10 Giường)</button>
+        <button id="warp-canteen" type="button" class="btn" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpCanteen">🔒 Căn Tin (Lv.3)</button>
+        <button id="warp-gym" type="button" class="btn" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpGym">🏋️ Gym Viện Trưởng</button>
+        <button id="warp-floor2" type="button" class="btn btn-teal" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpFloor2Btn">📸 2F · Lab &amp; X-Ray</button>
+        <button id="warp-floor3" type="button" class="btn btn-amber" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpFloor3Btn">🙏 3F · Prayer Chapel (24h)</button>
+        <button id="warp-floor4" type="button" class="btn btn-teal" style="grid-column:1 / -1;padding:9px 8px;font-size:12px;text-align:center;" data-i18n="warpFloor4Btn">🐾 4F · Rooftop Rescue Pets (Lv.4 Adopt!)</button>
+      </div>
+
+      <div style="font-size:12px;font-weight:800;color:var(--muted);margin-top:6px;" data-i18n="utilSectionTitle">🧰 UTILITIES &amp; SETTINGS</div>
+      <div id="settings-controls-card" style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:9px 10px;margin:4px 0 6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+          <strong id="controls-title-v254" style="font-size:12px;color:#0f172a;">🎮 Controls</strong>
+          <div style="display:flex;gap:4px;">
+            <button id="btn-ctrl-tab-desk" type="button" class="btn btn-teal" style="padding:3px 7px;font-size:10.5px;">💻 Desktop</button>
+            <button id="btn-ctrl-tab-mob" type="button" class="btn" style="padding:3px 7px;font-size:10.5px;">📱 Mobile</button>
+          </div>
+        </div>
+        <div id="ctrl-guide-body" style="font-size:11.5px;line-height:1.55;color:#334155;"></div>
+      </div>
+      <button id="btn-invite-friends" type="button" class="btn btn-teal" style="width:100%;" data-i18n="copyInvite">📋 Rủ Bạn Bè (Copy Link)</button>
+      <button id="btn-open-vending" type="button" class="btn btn-amber" style="width:100%;" data-i18n="snackBar">🧃 Quầy Nước Ủng Hộ AI</button>
+      <button id="btn-open-rules" type="button" class="btn" style="width:100%;" data-i18n="infoRules">🖼️ Quy Định &amp; Nội Quy</button>
+      <button id="mob-btn-edit-id" type="button" class="btn" style="width:100%;" data-i18n="editIdBtn">✏️ Edit Name / Avatar Color</button>
+      <div style="display:flex;gap:8px;"><button id="btn-menu-pov" type="button" class="btn" style="flex:1;" data-i18n="povBtnMenu">👁️ Toggle POV</button><button id="btn-menu-exit" type="button" class="btn btn-danger" style="flex:1;" data-i18n="exitBtnMenu">🚪 Exit Hospital</button></div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="btn-setting-nurse-v17" type="button" class="btn btn-teal" style="width:100%;padding:8px 10px;font-size:12px;margin-bottom:6px;">👩‍⚕️ 1-on-1 Nurse Mei: OFF</button>
+        <button id="btn-setting-uniform-v23" type="button" class="btn" style="width:100%;padding:8px 10px;font-size:12px;margin-bottom:6px;">👕 Outfit: Original Avatar</button>
+      <button id="btn-sound-toggle" type="button" class="btn" style="flex:1;">🔊 Sound: On</button>
+        <select id="hud-lang" class="lang-select" style="flex:1;padding:6px 10px;" aria-label="Language">
+          <option value="en">🌐 English</option>
+          <option value="vi">🇻🇳 Tiếng Việt</option>
+          <option value="fr">🇫🇷 Français</option>
+          <option value="es">🇪🇸 Español</option>
+          <option value="ja">🇯🇵 日本語</option>
+          <option value="ko">🇰🇷 한국어</option>
+        </select>
+      </div>
+      <div class="hidden">
+        <select id="mob-lang"><option value="vi">VI</option><option value="en">EN</option></select>
+        <button id="mob-btn-invite" type="button"></button>
+        <button id="mob-btn-vending" type="button"></button>
+        <button id="mob-btn-rules" type="button"></button>
+        <button id="mob-btn-sound" type="button"></button>
+        <button id="btn-open-friends" type="button"></button>
+      </div>
+    </div>
+
+    <!-- TAB 3: FRIENDS & PENDING FRIEND REQUESTS (MUTUAL APPROVAL!) -->
+    <div id="mtab-friends" class="manual-body hidden">
+      <div style="font-size:12px;font-weight:800;color:#d97706;" data-i18n="notifSectionHead">🔔 RECENT NOTIFICATIONS</div>
+      <div id="manual-notifs-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <div style="font-size:12px;font-weight:800;color:var(--accent);margin-top:6px;" data-i18n="reqInHead">📩 INCOMING REQUESTS</div>
+      <div id="manual-req-in-list" style="display:flex;flex-direction:column;gap:7px;"></div>
+      <div style="font-size:12px;font-weight:800;color:var(--muted);margin-top:6px;" data-i18n="reqOutHead">⏳ SENT REQUESTS</div>
+      <div id="manual-req-out-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <div style="font-size:12px;font-weight:800;color:var(--teal-dark);margin-top:6px;" data-i18n="friendsHead">💚 FRIENDS LIST</div>
+      <div id="manual-friends-list" style="display:flex;flex-direction:column;gap:7px;"></div>
+    </div>
+  </aside>
+
+  <!-- DESKTOP FLOATING INTERACT HINT -->
+  <div id="interact-hint" class="interact-hint hidden">Click to interact</div>
+
+  <!-- MOBILE VIRTUAL JOYSTICK + TOUCH ACTION BUTTONS -->
+  <div id="mobile-controls" class="mobile-controls">
+    <div id="joy-base" class="joy-base">
+      <div id="joy-knob" class="joy-knob"></div>
+    </div>
+    <div class="mob-actions">
+      <button id="mob-interact-btn" type="button" class="mob-btn big-interact hidden">✋ <span id="mob-interact-label">Open</span></button>
+      <div class="mob-action-row">
+        <button id="mob-chat-toggle" type="button" class="mob-btn teal">💬<span data-i18n="mobileChat">Chat</span></button>
+        <button id="mob-jump-btn" type="button" class="mob-btn amber">⬆️<span data-i18n="mobileJump">Jump</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRO CONSULTATION PANEL (FULL-SCREEN ON MOBILE, SPACIOUS + EXPANDABLE ON DESKTOP) -->
+  <aside id="consult-panel" class="consult-panel hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+        <strong id="room-dept-title" style="font-size:15px;" data-i18n="consultTitle">🩺 Clinic Room</strong>
+        <span id="room-ticket-code" style="font-size:12px;font-weight:800;color:var(--teal);">#A000</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span id="room-badge" style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#eef9f7;color:#1d4e4a;">With AI Doctor</span>
+        <button id="btn-expand-chat" class="btn desktop-only" style="padding:3px 9px;font-size:11.5px;" data-i18n-title="tipExpandChat" title="Expand / Collapse Chat">⤢</button>
+        <button id="btn-min-consult" class="btn" style="padding:4px 10px;font-size:12px;" data-i18n="hideChat">✕ Ẩn Chat</button>
+      </div>
+    </div>
+
+    <!-- PROMINENT FOCUS COUNTDOWN PROGRESS BAR -->
+    <div id="reply-timer-bar" class="focus-timer-wrap hidden">
+      <div class="focus-timer-top">
+        <span id="reply-timer-text">⏱️ Stay focused</span>
+        <span id="reply-timer-clock" class="focus-timer-clock">03:00</span>
+      </div>
+      <div class="focus-progress-track">
+        <div id="reply-timer-fill" class="focus-progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- BIRTH YEAR INPUT BAR INSIDE EXAM ROOM (NOT AT RECEPTION!) -->
+    <div id="birth-bar" class="birth-bar hidden">
+      <span data-i18n="birthBarLabel">🎂 Năm sinh (để lập bệnh án):</span>
+      <input id="room-birthyear" type="number" min="1900" max="2026" placeholder="1998" inputmode="numeric" />
+      <button id="btn-save-birthyear" type="button" class="btn btn-teal" style="padding:5px 12px;font-size:12px;" data-i18n="birthBarSave">Lưu</button>
+    </div>
+
+    <div id="side-chair-banner" class="hidden" style="padding:9px 11px;border-radius:12px;background:#fff8eb;border:1.5px solid #f4d29c;font-size:12.5px;line-height:1.4;">
+      <strong id="side-chair-title">🪑 Waiting Chair #1</strong>
+      <div id="side-chair-sub" style="color:var(--muted);margin-top:2px;"></div>
+    </div>
+
+    <div id="ping-alert-box" class="hidden" style="padding:10px 12px;border-radius:14px;background:#fdecea;border:1.5px solid #f5b7b1;font-size:12.5px;display:flex;flex-direction:column;gap:7px;">
+      <div style="font-weight:800;color:#922b21;" data-i18n="pingAlert">🔔 Bạn vẫn còn ở đây chứ? Có cần thêm thời gian trả lời không?</div>
+      <button id="btn-need-time" class="btn btn-amber" style="align-self:flex-start;padding:5px 12px;font-size:12px;" data-i18n="needTimeBtn">🙋 Mình vẫn ở đây! (+2 phút)</button>
+    </div>
+
+    <div id="chat-box" class="chat-box"></div>
+
+    <div id="doc-activity-pill" class="hidden" style="padding:6px 11px;border-radius:999px;background:#eef9f7;border:1px solid #bfe6df;font-size:12px;font-weight:700;color:#1d4e4a;align-self:flex-start;"></div>
+
+    <!-- INTERACTIVE MULTIPLE-CHOICE QUICK ANSWERS FOR DOCTOR'S 1. 2. 3. QUESTIONS -->
+    <div id="quick-ans-box" class="quick-ans-box hidden"></div>
+
+    <!-- MULTI-LINE AUTO-GROWING CHAT TEXTAREA (NEWLINES + 16px ANTI-ZOOM!) -->
+    <div class="chat-input-row">
+      <textarea id="chat-input" class="chat-textarea" rows="1" data-i18n-ph="chatPlaceholder" placeholder="Trả lời Bác Sĩ... (Shift+Enter xuống dòng)"></textarea>
+      <button id="btn-send-chat" class="btn btn-primary" style="padding:11px 16px;font-size:13.5px;" data-i18n="send">Gửi</button>
+    </div>
+
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button id="btn-start-urine-quest" type="button" class="btn btn-amber hidden" style="flex:1;padding:8px 10px;font-size:12px;" data-i18n="urineQuestBtn">🧪 NV Lấy Mẫu Nước Tiểu (30s · +20 XP)</button>
+      <button id="btn-end-consult-session" type="button" class="btn btn-danger" style="padding:8px 10px;font-size:12px;" title="Kết thúc phiên khám sớm sẽ khóa check-in 12 tiếng!">🚪 Kết Thúc (Khóa 12h)</button>
+    </div>
+    <button id="btn-open-lab" class="btn btn-teal hidden" style="width:100%;padding:9px 12px;" data-i18n="btnHaveLabs">📄 Mình đã có sẵn kết quả xét nghiệm cần phân tích</button>
+  </aside>
+
+  <div id="reopen-controls" class="reopen-controls hidden">
+    <button id="btn-sit-back" class="btn btn-amber" data-i18n="btnSitBack">🪑 Ngồi Lại Ghế</button>
+    <button id="btn-reopen-consult" class="btn btn-teal" data-i18n="btnOpenChat">💬 Mở Khung Chat</button>
+  </div>
+
+  <!-- COMPACT 1-LINE PUBLIC SHOUT BAR + QUICK EMOTES POPOVER (V12) -->
+  <div id="shout-bar" class="shout-bar mobile-collapsed">
+    <div id="shout-emotes-pop" class="shout-emotes-pop hidden">
+      <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;">
+        <button class="emote-btn" data-emote-key="emote1Text" data-i18n="emote1Label">👋 Chào</button>
+        <button class="emote-btn" data-emote-key="emote2Text" data-i18n="emote2Label">🩹 Khỏe không?</button>
+        <button class="emote-btn" data-emote-key="emote3Text" data-i18n="emote3Label">☕ Mua nước</button>
+        <button class="emote-btn" data-emote-key="emote4Text" data-i18n="emote4Label">😊 Mau khỏe</button>
+      </div>
+      <div class="ctrl-hints" style="justify-content:center;">
+        <span><span class="kbd">WASD</span> Move</span>
+        <span><span class="kbd">V</span> POV</span>
+        <span><span class="kbd">Space</span> Jump</span>
+        <span><span class="kbd">E</span> Interact</span>
+      </div>
+    </div>
+    <div id="shout-img-preview" class="hidden" style="display:flex;align-items:center;gap:8px;padding:4px 8px;background:#faf7f2;border-radius:12px;font-size:12px;">
+      <img id="shout-thumb" alt="preview" style="height:34px;border-radius:8px;border:1px solid var(--line);" />
+      <span style="flex:1;color:var(--muted);" data-i18n="imgReady">Ảnh sẵn sàng (hiện 3s)</span>
+      <button id="btn-clear-shout-img" class="btn" style="padding:2px 8px;font-size:11px;">×</button>
+    </div>
+    <div class="shout-row">
+      <input id="shout-input" type="text" maxlength="180" data-i18n-ph="shoutPlaceholder" placeholder="💬 Say something or paste image (3s)..." style="padding:6px 12px;" />
+      <input id="shout-file" type="file" accept="image/*" class="sr-file-input" />
+      <button id="btn-toggle-emotes" type="button" class="btn" style="padding:5px 9px;" data-i18n-title="tipToggleEmotes" title="Quick Emotes &amp; Shortcuts">😊</button>
+      <button id="btn-shout-img" type="button" class="btn" style="padding:5px 9px;" data-i18n-title="tipSharePhoto" title="Share Photo (3s)">📷</button>
+      <button id="btn-shout-send" type="button" class="btn btn-primary" style="padding:5px 13px;" data-i18n="say">Say</button>
+      <button id="btn-shout-close-mob" type="button" class="btn" style="padding:5px 9px;display:none;">✕</button>
+    </div>
+  </div>
+
+  <!-- INSTANT WELCOME ID MODAL (STEP 0 — 3 SECONDS SO FRIENDS RECOGNIZE EACH OTHER!) -->
+  <div id="modal-welcome" class="modal-backdrop hidden" style="z-index:70;">
+    <div class="modal-card" style="max-width:430px;">
+      <div class="modal-head">
+        <h2 data-i18n="welcomeTitle">☀️ Welcome to SunnyCare Hospital</h2>
+      </div>
+      <div class="lang-flag-row">
+        <button type="button" id="btn-pick-lang-en" class="lang-flag-btn active">🇺🇸 English</button>
+        <button type="button" id="btn-pick-lang-vi" class="lang-flag-btn">🇻🇳 Tiếng Việt</button>
+      </div>
+      <p class="subtext" data-i18n="welcomeSub">Pick your display ID so friends can recognize you in the 3D hospital!</p>
+      <div class="field">
+        <label data-i18n="ciNick">Nickname</label>
+        <input id="wel-nick" type="text" maxlength="20" placeholder="e.g. Alex, Ruby, Sam..." />
+      </div>
+      <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;">
+        <div class="field" style="flex:1;min-width:140px;margin-bottom:0;">
+          <label data-i18n="ciLang">More Languages</label>
+          <select id="wel-lang">
+            <option value="en">🇺🇸 English (Global)</option>
+            <option value="vi">🇻🇳 Tiếng Việt</option>
+            <option value="fr">🇫🇷 Français</option>
+            <option value="es">🇪🇸 Español</option>
+            <option value="ja">🇯🇵 日本語</option>
+            <option value="ko">🇰🇷 한국어</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label data-i18n="ciColor">Avatar Color</label>
+          <div class="color-row" id="wel-color-picker"></div>
+        </div>
+      </div>
+      <div id="wel-err" class="err hidden"></div>
+      <div style="font-size:11.5px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:7px 9px;margin-bottom:8px;line-height:1.38;" data-i18n="guestNotice">🚶 Guest mode resets XP to 0 on reload. Login to permanently save XP, Coins, Shop Items &amp; Doctor Chat History!</div>
+      <div style="display:flex;gap:8px;">
+        <button id="btn-welcome-go" type="button" class="btn btn-teal" style="flex:1.2;padding:11px 10px;font-size:13px;" data-i18n="welcomeBtn">🚶 Guest Play →</button>
+        <button id="btn-welcome-login" type="button" class="btn btn-amber" style="flex:1;padding:11px 10px;font-size:13px;">👤 Login / Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2-STEP 13-SYSTEM MED SNACK CHECK-IN MODAL (ZERO OVERWHELM!) -->
+  <div id="modal-checkin" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-head">
+        <h2 id="ci-modal-title" data-i18n="ciStep1Title">🩺 Khai Báo Nhanh (Bước 1/2) · Chọn Khu Vực</h2>
+        <button id="btn-close-checkin" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
+      </div>
+
+      <!-- IMMEDIATE 12H COOLDOWN GATE (SHOWN BEFORE FORM IF LOCKED!) -->
+      <div id="ci-cooldown-box" class="hidden" style="background:#fff7ed;border:2px solid #f59e0b;border-radius:16px;padding:16px;text-align:center;">
+        <div style="font-size:38px;margin-bottom:6px;">⏳</div>
+        <h3 id="ci-cd-title" style="margin:0 0 6px;color:#9a3412;">Check-In Cooldown Active</h3>
+        <p id="ci-cd-body" class="subtext" style="font-size:13.5px;color:#7c2d12;margin-bottom:14px;"></p>
+        <button id="btn-cd-go-lab" type="button" class="btn btn-teal" style="width:100%;padding:11px;font-size:13.5px;" data-i18n="cooldownExploreBtn">🧪 Earn XP at 2F Lab &amp; X-Ray Instead →</button>
+      </div>
+
+      <!-- STEP 1: ORGAN SYSTEMS GRID -->
+      <div id="ci-step-1">
+        <p class="subtext" data-i18n="ciStep1Sub">Chọn nhanh 1 trong 13 nhóm cơ quan (chuẩn Med Snack) để phân đúng chuyên khoa:</p>
+        <div id="sys-grid" class="sys-grid"></div>
+        <button id="btn-ci-explore-first" type="button" class="btn" style="width:100%;margin-top:10px;padding:10px;font-size:13px;" data-i18n="checkinLaterBtn">🚶 Explore Hospital First · Check In Later</button>
+      </div>
+
+      <!-- STEP 2: COMMON SYMPTOM CHIPS + OPTIONAL NOTE -->
+      <div id="ci-step-2" class="hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <button id="btn-ci-back" type="button" class="btn" style="padding:4px 11px;font-size:12px;" data-i18n="ciStep2Back">← Đổi nhóm</button>
+          <span id="ci-picked-dept-badge" style="font-size:12px;font-weight:800;padding:4px 11px;border-radius:999px;color:#fff;background:var(--teal);"></span>
+        </div>
+        <div id="symp-chip-grid" class="symp-chip-grid"></div>
+        <div class="field">
+          <label data-i18n="ciStep2NoteLabel">Mô tả thêm (Không bắt buộc — giúp Bác Sĩ chẩn đoán nhanh hơn)</label>
+          <textarea id="ci-symptoms" rows="2" data-i18n-ph="ciStep2NotePh" placeholder="vd: mới nổi 3 ngày nay, ấn vào hơi đau nhẹ..."></textarea>
+        </div>
+        <p style="margin:0 0 10px;font-size:11.5px;color:var(--muted);line-height:1.4;" data-i18n="ciDisclaimer">
+          🎓 Mô phỏng phòng khám giáo dục — luôn đi khám trực tiếp với bác sĩ có chứng chỉ hành nghề để chẩn đoán chính xác.
+        </p>
+        <div id="ci-err" class="err hidden"></div>
+        <button id="btn-submit-checkin" class="btn btn-accent" style="width:100%;padding:11px 14px;font-size:14px;" data-i18n="ciSubmit">Lấy Số &amp; Nhận Phòng Khám →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3-STRIKE REJECTION WARNING MODAL -->
+  <div id="modal-reject-warn" class="modal-backdrop hidden" style="z-index:85;">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head">
+        <h2 id="reject-warn-title" style="color:#c0392b;">⚠️ Clinic Notice (1/3)</h2>
+      </div>
+      <div id="reject-warn-reason" style="background:#fdecea;border:1.5px solid #f5b7b1;border-radius:14px;padding:12px;margin-bottom:10px;font-size:13.5px;line-height:1.5;color:#78281f;font-weight:600;"></div>
+      <p id="reject-warn-sub" class="subtext"></p>
+      <button id="btn-ack-reject" class="btn btn-primary" style="width:100%;padding:11px;" data-i18n="rejectWarnBtn">Đã hiểu, mình sẽ khai báo lại đàng hoàng</button>
+    </div>
+  </div>
+
+  <!-- Receptionist Re-Entry Gatekeeper Modal -->
+  <div id="modal-receptionist" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-head">
+        <h2 data-i18n="recepTitle">💁‍♀️ Lễ Tân Hỗ Trợ</h2>
+        <button id="btn-close-recep" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
+      </div>
+      <p class="subtext" data-i18n="recepSub">Chào mừng bạn quay lại! Trước khi vào gặp Bác Sĩ, bạn đã có kết quả xét nghiệm thực tế chưa?</p>
+      <div id="recep-err" class="err hidden"></div>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        <button id="btn-recep-has-lab" class="btn btn-teal" style="width:100%;padding:11px 14px;" data-i18n="recepHasLab">📄 Rồi, mình đã có kết quả xét nghiệm (Nộp ngay)</button>
+        <button id="btn-recep-ask-more" class="btn btn-primary" style="width:100%;padding:11px 14px;" data-i18n="recepAskMore">💬 Chưa, mình muốn hỏi thêm Bác Sĩ</button>
+      </div>
+      <p style="margin:10px 0 0;font-size:11.5px;color:var(--muted);line-height:1.45;" data-i18n="recepNote"></p>
+    </div>
+  </div>
+
+  <!-- Consultation Summary Modal -->
+  <div id="modal-summary" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="modal-head">
+        <h2 data-i18n="sumTitle">📋 Tóm Tắt Buổi Tư Vấn</h2>
+        <span id="sum-urgency-badge" style="font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:#eef9f7;color:#1d4e4a;">🟢 Khám thường quy</span>
+      </div>
+      <p class="subtext" data-i18n="sumSub">Bạn có thể chụp màn hình phiếu này để mang theo khi đi khám thực tế.</p>
+      <div style="background:#faf7f2;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;">
+        <div style="font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:4px;" data-i18n="sumDxHead">🩺 NHẬN ĐỊNH SƠ BỘ</div>
+        <div id="sum-dx" style="font-size:13.5px;line-height:1.5;white-space:pre-wrap;"></div>
+      </div>
+      <div style="background:#f0faf8;border:1.5px solid #bfe6df;border-radius:14px;padding:12px;margin-bottom:10px;">
+        <div style="font-size:11.5px;font-weight:800;color:#1d4e4a;margin-bottom:6px;" data-i18n="sumTestsHead">🧪 XÉT NGHIỆM THỰC TẾ ĐỀ XUẤT</div>
+        <ul id="sum-tests-list" style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.6;"></ul>
+      </div>
+      <div id="sum-bandage-note" class="hidden" style="background:#fff8eb;border:1px solid #f4d29c;border-radius:12px;padding:8px 11px;font-size:12px;color:#8a4f00;margin-bottom:10px;"></div>
+      <div class="disclaimer" data-i18n="sumDisclaimer"></div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="btn-sum-upload-lab" class="btn btn-teal" style="width:100%;padding:10px 14px;" data-i18n="sumUploadBtn">📄 Mình đã có sẵn kết quả xét nghiệm (Nộp ngay)</button>
+        <button id="btn-sum-explore" class="btn btn-primary" style="width:100%;padding:10px 14px;" data-i18n="sumExploreBtn">🚶 Quay Lại Sảnh &amp; Dạo Bệnh Viện</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lab Upload Modal -->
+  <div id="modal-lab" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-head">
+        <h2 data-i18n="labTitle">📄 Nộp Kết Quả Xét Nghiệm Thực Tế</h2>
+        <button id="btn-close-lab" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
+      </div>
+      <p class="subtext" data-i18n="labSub"></p>
+      <div class="field">
+        <label data-i18n="labEmailLabel">Email nhận bản phân tích</label>
+        <input id="lab-email" type="email" placeholder="you@example.com" />
+      </div>
+      <div class="field">
+        <label data-i18n="labFilesLabel">Ảnh / File PDF kết quả xét nghiệm</label>
+        <input id="lab-files" type="file" multiple accept="image/*,application/pdf" />
+      </div>
+      <div class="field">
+        <label data-i18n="labNotesLabel">Ghi chú thêm / Nhập tay chỉ số</label>
+        <textarea id="lab-notes" rows="3" data-i18n-ph="labNotesPh" placeholder="vd: Hb 11.2 g/dL, WBC 7.4..."></textarea>
+      </div>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--muted);margin:8px 0 10px;cursor:pointer;line-height:1.4;">
+        <input id="lab-consent" type="checkbox" style="margin-top:2px;" />
+        <span data-i18n="labConsent"></span>
+      </label>
+      <div id="lab-err" class="err hidden"></div>
+      <button id="btn-submit-lab" class="btn btn-teal" style="width:100%;padding:10px 14px;" data-i18n="labSubmit">Gửi Kết Quả Xét Nghiệm →</button>
+    </div>
+  </div>
+
+  <!-- 3D Vending Machine Modal (AI Upgrade Donate Copy) -->
+  <div id="modal-vending" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="modal-head">
+        <h2 data-i18n="vendTitle">🧃 Quầy Nước Ủng Hộ Nâng Cấp AI · SunnyCare</h2>
+        <button id="btn-close-vending" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
+      </div>
+      <p class="subtext" data-i18n="vendSub"></p>
+      <div class="snack-grid" id="snack-grid"></div>
+      <div style="background:#faf7f2;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:12px;color:var(--muted);font-weight:700;" data-i18n="vendSelectedLabel">Món đã chọn</div>
+          <div id="vending-selected-label" style="font-size:14px;font-weight:800;" data-i18n="vendTapChoose">Chọn một món bên trên nhé</div>
+        </div>
+        <div id="vending-total" style="font-size:18px;font-weight:900;color:var(--teal-dark);">$0</div>
+      </div>
+      <button id="btn-vending-pay" class="btn btn-teal" style="width:100%;padding:11px 14px;" disabled data-i18n="vendPayBtn">💳 Ủng hộ qua thẻ</button>
+      <p style="margin:8px 0 0;font-size:11.5px;color:var(--muted);text-align:center;" data-i18n="vendNote"></p>
+    </div>
+  </div>
+
+  <!-- Wall Frame Rules & Privacy Modal -->
+  <div id="modal-rules" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:540px;">
+      <div class="modal-head">
+        <h2 data-i18n="rulesTitle">☀️ Chào Mừng Đến Bệnh Viện SunnyCare</h2>
+        <button id="btn-close-rules" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
+      </div>
+      <div style="background:#eef9f7;border:1.5px solid #bfe6df;border-radius:14px;padding:12px;margin-bottom:10px;font-size:13px;line-height:1.5;">
+        <strong data-i18n="rulesAboutHead"></strong><br/>
+        <span data-i18n="rulesAboutBody"></span>
+      </div>
+      <div style="background:#fff8eb;border:1.5px solid #f4d29c;border-radius:14px;padding:12px;margin-bottom:10px;font-size:12.5px;line-height:1.5;">
+        <strong data-i18n="rulesMedHead"></strong><br/>
+        <span data-i18n="rulesMedBody"></span>
+      </div>
+      <div style="background:#fdecea;border:1.5px solid #f5b7b1;border-radius:14px;padding:12px;margin-bottom:10px;font-size:12.5px;line-height:1.5;">
+        <strong data-i18n="rulesBotHead"></strong>
+        <ul style="margin:6px 0 0;padding-left:18px;">
+          <li data-i18n="rulesBot1"></li>
+          <li data-i18n="rulesBot2"></li>
+          <li data-i18n="rulesBot3"></li>
+        </ul>
+      </div>
+      <div style="background:#faf7f2;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;font-size:12.5px;line-height:1.5;">
+        <strong data-i18n="rulesPrivHead"></strong><br/>
+        <span data-i18n="rulesPrivBody"></span>
+      </div>
+      <button id="btn-ack-rules" class="btn btn-primary" style="width:100%;padding:10px;" data-i18n="rulesAck">Đã hiểu</button>
+    </div>
+  </div>
+
+  <!-- Layer 2 Privacy Bot Modal -->
+  <div id="modal-pii-warn" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head"><h2 data-i18n="piiTitle">🛡️ Bot Bảo Vệ Riêng Tư</h2></div>
+      <div style="background:#fdecea;border:1.5px solid #f5b7b1;border-radius:14px;padding:12px;margin-bottom:12px;font-size:13px;line-height:1.5;color:#78281f;" data-i18n="piiBody"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+        <button id="btn-pii-cancel" class="btn btn-teal" data-i18n="piiCancel">✕ Hủy &amp; Sửa Lại</button>
+        <button id="btn-pii-force" class="btn btn-danger" data-i18n="piiForce">⚠️ Vẫn Gửi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Permanent Ban Overlay -->
+  <div id="modal-banned" class="modal-backdrop hidden" style="z-index:99;">
+    <div class="modal-card" style="max-width:440px;text-align:center;">
+      <div style="font-size:40px;margin-bottom:8px;">🚫</div>
+      <h2 style="margin:0 0 8px;" data-i18n="banTitle">Tài Khoản Đã Bị Cấm</h2>
+      <p id="banned-reason" class="subtext" data-i18n="banDefault"></p>
+    </div>
+  </div>
+
+  
+  <!-- Zone buttons moved cleanly into Unified Collapsible Manual Drawer (V11) -->
+
+  <!-- ACTIVE CARRYING INDICATOR (DRINK / CANTEEN TRAY) -->
+  <div id="carry-pill" class="carry-pill hidden">
+    <span id="carry-pill-text">🥤 Delivering order to Bed #1</span>
+    <button id="btn-drop-carry" type="button" class="btn" style="padding:2px 8px;font-size:11px;">✕</button>
+  </div>
+
+  <!-- TAP REAL PLAYER INTERACTION CARD (SAY HI +5 XP & ADD FRIEND!) -->
+  <div id="player-pop-card" class="player-pop-card hidden">
+    <div>
+      <strong id="pop-plr-name" style="font-size:14px;">👤 Player</strong>
+      <div id="pop-plr-sub" style="font-size:11.5px;color:var(--muted);">Real Visitor · Lv.1</div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button id="btn-pop-sayhi" type="button" class="btn btn-amber" style="padding:6px 11px;font-size:12px;">👋 Say Hi (+5 XP)</button>
+      <button id="btn-pop-friend" type="button" class="btn btn-teal" style="padding:6px 10px;font-size:12px;" data-i18n="friendSendReq">🤝 Add Friend</button>
+      <button id="btn-pop-beckon" type="button" class="btn btn-amber hidden" style="padding:6px 10px;font-size:12px;">🫶 Quắc Lại Đây</button>
+    <button id="btn-pop-canteen" type="button" class="btn btn-amber" style="padding:6px 10px;font-size:12px;">🍽️ Canteen</button>
+      <button id="btn-pop-paybill" type="button" class="btn btn-teal hidden" style="padding:6px 10px;font-size:12px;">💊 Trả Viện Phí</button>
+      <button id="btn-pop-amen" type="button" class="btn btn-amber hidden" style="padding:6px 10px;font-size:12px;">🙏 Say Amen (3F)</button>
+      <button id="btn-pop-close" type="button" class="btn" style="padding:5px 9px;font-size:11.5px;">✕</button>
+    </div>
+  </div>
+
+  <!-- 4-CHAPTER GUIDED HOSPITAL STORY MODAL (LV.1 -> LV.2 -> LV.3 -> LV.4!) -->
+  <div id="modal-lv3-story" class="modal-backdrop hidden" style="z-index:88;">
+    <div class="modal-card" style="max-width:520px;text-align:center;">
+      <div id="story-icon" style="font-size:44px;margin-bottom:4px;">☀️💁‍♀️🏥</div>
+      <div id="story-speaker" style="display:inline-block;padding:3px 11px;border-radius:999px;background:#eef9f7;color:#1d4e4a;font-size:11.5px;font-weight:800;margin-bottom:8px;">Cô Lễ Tân SunnyCare</div>
+      <h2 id="lv3-story-title" style="margin:0 0 10px;font-size:18px;">Chương 1 · Chào Mừng Đến SunnyCare!</h2>
+      <p id="lv3-story-body" class="subtext" style="text-align:left;font-size:13.5px;line-height:1.62;white-space:pre-line;background:#faf7f2;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;"></p>
+      <button id="btn-lv3-story-ok" type="button" class="btn btn-teal" style="width:100%;padding:12px;font-size:14px;">🚀 Bắt Đầu Ngay!</button>
+    </div>
+  </div>
+
+  <!-- ER WARD FREE DRINK MACHINE MODAL (LV.2 MISSION) -->
+  <div id="modal-ward-drink" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-head">
+        <h2 data-i18n="wardDrinkTitle">🥤 Free Drink Machine · ER Ward</h2>
+        <button id="btn-close-ward-drink" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
+      </div>
+      <p id="ward-drink-sub" class="subtext"></p>
+      <div id="ward-drink-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- ER WARD BED CARE MODAL (DELIVER DRINK / DELIVER FOOD / EBM CHART / FRIEND) -->
+  <div id="modal-ward-bed" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:500px;">
+      <div class="modal-head">
+        <h2 id="bed-modal-title">🛏️ Bed #1</h2>
+        <button id="btn-close-ward-bed" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
+      </div>
+      <div id="bed-modal-info" style="background:#faf7f2;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;font-size:13px;line-height:1.5;"></div>
+      <div id="bed-modal-actions" style="display:flex;flex-direction:column;gap:9px;"></div>
+    </div>
+  </div>
+
+  <!-- HOSPITAL CANTEEN DAILY MENU & ORDER MODAL (LV.3 UNLOCK!) -->
+  <div id="modal-canteen" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-head">
+        <h2 id="canteen-modal-title" data-i18n="canteenModalTitle">🍽️ SunnyCare Canteen · Daily Menu</h2>
+        <button id="btn-close-canteen" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
+      </div>
+      <p id="canteen-day-label" class="subtext" style="font-weight:700;color:var(--teal-dark);"></p>
+      <div id="canteen-menu-grid" class="canteen-menu-grid"></div>
+            <div id="canteen-dine-box" style="margin:10px 0 12px;padding:11px 12px;border-radius:14px;background:#fff8eb;border:1.5px solid #f4a261;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+          <strong id="cdine-head" style="font-size:13.5px;color:#92400e;">🍽️ Order Food &amp; Sit at Table (Spend XP!)</strong>
+          <span id="cdine-wallet" class="canteen-price-badge">⭐ 0 XP</span>
+        </div>
+        <div id="cdine-friend-row" style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+          <label for="cdine-guest-sel" id="cdine-guest-lbl" style="font-size:11.5px;font-weight:700;color:#6e655d;white-space:nowrap;">Dine with:</label>
+          <select id="cdine-guest-sel" class="lang-select" style="flex:1;padding:5px 9px;font-size:12px;">
+            <option value="">Solo Dining (Just Me)</option>
+          </select>
+        </div>
+        <div id="cdine-dishes-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+      <h3 style="margin:12px 0 6px;font-size:14px;" data-i18n="canteenOrdersHead">🛎️ ER Ward Meal Orders (Bigger trays = More XP!)</h3>
+      <div id="canteen-orders-list" style="max-height:240px;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- MED SNACK EVIDENCE-BASED MEDICINE (EBM · PubMedQA) VOLUNTEER MODAL (LV.3!) -->
+  <div id="modal-ebm" class="modal-backdrop hidden" style="z-index:80;">
+    <div class="modal-card" style="max-width:620px;">
+      <div class="modal-head">
+        <h2 style="font-size:16px;" data-i18n="ebmModalTitle">📚 Evidence-Based Clinical Chart</h2>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="btn-ebm-lang" type="button" class="btn" style="padding:4px 10px;font-size:11.5px;">Xem gốc EN</button>
+          <button id="btn-close-ebm" type="button" class="btn" style="padding:4px 10px;font-size:12px;" data-i18n="close">Đóng</button>
+        </div>
+      </div>
+      <div class="ebm-card-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <span id="ebm-pmid-badge" class="ebm-pmid-badge">PubMedQA · PMID</span>
+          <span id="ebm-bed-badge" style="font-size:11.5px;font-weight:800;color:var(--teal-dark);">+35 XP khi trả lời đúng</span>
+        </div>
+        <h3 id="ebm-title" style="margin:0 0 8px;font-size:16px;line-height:1.4;"></h3>
+        <div id="ebm-illus" class="ebm-illus-wrap"></div>
+        <div id="ebm-body" style="font-size:13px;line-height:1.6;color:#332d28;max-height:210px;overflow-y:auto;white-space:pre-wrap;padding-right:4px;"></div>
+        <div id="ebm-verdict-row" class="ebm-verdict-row">
+          <button type="button" class="ebm-choice-btn" data-verdict="yes" data-i18n="ebmYes">CÓ</button>
+          <button type="button" class="ebm-choice-btn" data-verdict="no" data-i18n="ebmNo">KHÔNG</button>
+          <button type="button" class="ebm-choice-btn" data-verdict="maybe" data-i18n="ebmMaybe">CHƯA RÕ</button>
+        </div>
+        <div id="ebm-result-box" class="hidden" style="margin-top:12px;padding:11px 13px;border-radius:12px;font-size:13px;line-height:1.5;"></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+        <button id="btn-ebm-next" type="button" class="btn btn-teal hidden" data-i18n="ebmNextBtn">📄 Next Clinical Case →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FRIENDS LIST MODAL -->
+  <div id="modal-friends" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head">
+        <h2 data-i18n="friendsModalTitle">🤝 SunnyCare Friends</h2>
+        <button id="btn-close-friends" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
+      </div>
+      <p class="subtext" data-i18n="friendsModalSub">Tap any real player in the hospital to Say Hi (+5 XP/day) and add them as a friend!</p>
+      <div id="friends-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  
+  <!-- COMPACT 1-LINE BREAK-TIME PILL (ZERO OVERLAP!) -->
+  <div id="breaktime-pill" class="breaktime-pill hidden">
+    <span id="breaktime-text">☕ Break (0/3)</span>
+    <button id="btn-break-invite" type="button" class="btn btn-amber" style="padding:2px 9px;font-size:11px;" data-i18n="inviteShort">📋 Invite</button>
+  </div>
+
+  <!-- 30-SECOND URINE SAMPLE QUEST COUNTDOWN PILL -->
+  <div id="urine-quest-pill" class="urine-quest-pill hidden">
+    <span id="urine-quest-text">🧪 30s · Run to Restroom (WC)!</span>
+  </div>
+
+  <!-- INTERACTIVE NURSE MEI STEP-BY-STEP GUIDE CARD -->
+  <div id="nurse-guide-card" class="nurse-guide-card hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div style="display:flex;align-items:center;gap:7px;">
+        <span style="font-size:22px;">👩‍⚕️</span>
+        <div>
+          <strong id="nurse-card-title" style="font-size:14px;color:#9d174d;">Nurse Mei</strong>
+          <div id="nurse-card-lvl" style="font-size:11px;color:var(--muted);font-weight:700;">⭐ Lv.1 · 0/50 XP</div>
+        </div>
+      </div>
+      <button id="btn-close-nurse-card" type="button" class="btn" style="padding:3px 9px;font-size:11.5px;">✕</button>
+    </div>
+    <div id="nurse-card-msg" style="font-size:13px;line-height:1.45;color:#1f1a17;background:#fdf2f8;border:1px solid #fbcfe8;border-radius:12px;padding:9px 11px;"></div>
+    <div id="nurse-card-actions" class="nurse-act-grid"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:2px;">
+      <button id="btn-nurse-dismiss" type="button" class="btn" style="padding:5px 10px;font-size:11.5px;color:var(--muted);" data-i18n="nurseDismiss">👋 No thanks, I'll explore solo</button>
+    </div>
+  </div>
+
+  <!-- ELEVATOR 4-FLOOR SELECTOR MODAL (100% BILINGUAL!) -->
+  <div id="modal-elevator" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-head">
+        <h2 data-i18n="elevTitle">🛗 SunnyCare Elevator</h2>
+        <button id="btn-close-elevator" class="btn" style="padding:5px 12px;" data-i18n="close">Close</button>
+      </div>
+      <p class="subtext" data-i18n="elevSub">Pick a floor:</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" class="btn btn-teal" data-go-floor="1" style="padding:11px 12px;text-align:left;font-size:13px;">
+          <strong data-i18n="elev1Title">1F · Main Lobby &amp; Clinics</strong><br/><span style="font-size:11.5px;opacity:0.9;" data-i18n="elev1Sub">Reception · Private Hallway Clinics · WC · ER Ward · Canteen · Gym</span>
+        </button>
+        <button type="button" class="btn btn-primary" data-go-floor="2" style="padding:11px 12px;text-align:left;font-size:13px;">
+          <strong data-i18n="elev2Title">2F · Lab &amp; Imaging (+20~25 XP)</strong><br/><span style="font-size:11.5px;opacity:0.9;" data-i18n="elev2Sub">X-Ray &amp; CT · Blood Lab · Pharmacy · ECG · Physio · Library</span>
+        </button>
+        <button type="button" class="btn btn-amber" data-go-floor="3" style="padding:11px 12px;text-align:left;font-size:13px;">
+          <strong data-i18n="elev3Title">3F · Prayer Chapel (24h)</strong><br/><span style="font-size:11.5px;opacity:0.9;" data-i18n="elev3Sub">Quiet church sanctuary · Anonymous prayers &amp; comfort replies</span>
+        </button>
+        <button type="button" class="btn" data-go-floor="4" style="padding:11px 12px;text-align:left;font-size:13px;background:#e9f7ef;border-color:#2d6a4f;color:#1b4332;">
+          <strong data-i18n="elev4Title">4F · Rooftop Rescue Pets 🐾</strong><br/><span style="font-size:11.5px;opacity:0.9;" data-i18n="elev4Sub">8 bandaged dogs &amp; cats · Pet (+5 XP) · Adopt 1 at Lv.4!</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOOR 2 DIAGNOSTIC TASK MODAL -->
+  <div id="modal-floor2-task" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:460px;text-align:center;">
+      <div class="modal-head">
+        <h2 id="f2-task-title">📸 X-Ray &amp; CT Room</h2>
+        <button id="btn-close-f2-task" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
+      </div>
+      <div id="f2-task-icon" style="font-size:48px;margin:8px 0;">📸</div>
+      <p id="f2-task-desc" class="subtext" style="font-size:13.5px;"></p>
+      <button id="btn-do-f2-task" type="button" class="btn btn-teal" style="width:100%;padding:12px;font-size:14px;">✅ Thực Hiện Nhiệm Vụ (+15 XP)</button>
+    </div>
+  </div>
+
+  <!-- FLOOR 3 CHAPEL: 24-HOUR ANONYMOUS PRAYERS & COMFORTING REPLIES MODAL -->
+  <div id="modal-chapel" class="modal-backdrop hidden" style="z-index:82;">
+    <div class="modal-card" style="max-width:580px;">
+      <div class="modal-head">
+        <h2 data-i18n="chapelTitle">🙏 Prayer Chapel · 24h Anonymous</h2>
+        <button id="btn-close-chapel" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
+      </div>
+      <p class="subtext">Viết lời cầu nguyện hoặc tâm sự <strong>100% ẩn danh</strong> (không hiện tên ai cả). Lời cầu nguyện sẽ được giữ trong 24 giờ để mọi người cùng đọc, thắp nến và gửi lời an ủi bên dưới (+10 XP/ngày).</p>
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <textarea id="chapel-prayer-input" rows="2" maxlength="480" data-i18n-ph="chapelPh" placeholder="🙏 Write an anonymous prayer or thought..." style="flex:1;padding:9px 11px;border-radius:12px;border:1.5px solid var(--line);font:inherit;font-size:14px;background:#fdfaf3;"></textarea>
+        <button id="btn-post-prayer" type="button" class="btn btn-amber" style="padding:10px 14px;white-space:nowrap;" data-i18n="chapelPost">🕯️ Post</button>
+      </div>
+      <div id="chapel-prayers-list" style="display:flex;flex-direction:column;gap:10px;max-height:360px;overflow-y:auto;padding-right:2px;"></div>
+    </div>
+  </div>
+
+  <!-- FLOOR 4 ROOFTOP PET CARE & LV.4 ADOPTION MODAL -->
+  <div id="modal-rooftop-pet" class="modal-backdrop hidden" style="z-index:82;">
+    <div class="modal-card" style="max-width:450px;text-align:center;">
+      <div class="modal-head">
+        <h2 id="pet-modal-title">🐾 Rescue Pet</h2>
+        <button id="btn-close-pet" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
+      </div>
+      <div id="pet-modal-icon" style="font-size:52px;margin:6px 0;">🐱🩹</div>
+      <p id="pet-modal-cond" class="subtext" style="font-size:13.5px;background:#faf7f2;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;"></p>
+      <div id="pet-modal-actions" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+        <button id="btn-pet-care" type="button" class="btn btn-amber" style="width:100%;padding:11px;font-size:13.5px;" data-i18n="petCareBtn">🤚 Pet &amp; Change Bandage (+5 XP/day)</button>
+        <button id="btn-pet-adopt" type="button" class="btn btn-teal" style="width:100%;padding:11px;font-size:13.5px;">🏡 Nhận Nuôi Bé Này (Mở khóa ở Lv.4 · 1000 XP)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXIT GAME COZY SCREEN -->
+  <div id="exit-overlay" class="exit-overlay hidden">
+    <div style="background:rgba(255,255,255,0.96);color:#1f1a17;border-radius:24px;padding:28px 26px;max-width:440px;width:100%;text-align:center;box-shadow:0 24px 64px rgba(0,0,0,0.4);">
+      <div style="font-size:48px;margin-bottom:8px;">☀️🏥</div>
+      <h2 style="margin:0 0 8px;" data-i18n="exitTitle">See You Soon at SunnyCare!</h2>
+      <p class="subtext" style="font-size:13.5px;">Bạn đã rời khỏi bệnh viện (nhân vật 3D của bạn đã được ẩn khỏi sảnh). Tiến trình cấp độ, XP, thú cưng nhận nuôi và danh sách bạn bè vẫn được lưu an toàn!</p>
+      <div style="display:flex;flex-direction:column;gap:9px;margin-top:14px;">
+        <button id="btn-reenter-game" type="button" class="btn btn-teal" style="width:100%;padding:12px;font-size:14px;" data-i18n="exitReenter">🔄 Return to Hospital</button>
+        <button id="btn-switch-id-exit" type="button" class="btn" style="width:100%;padding:10px;font-size:13px;" data-i18n="exitSwitch">✏️ Switch Name / Avatar</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- SINGLE CLEAN PRIMARY ACTION PILL FROM NURSE MEI -->
+  <div id="nurse-next-pill" class="nurse-next-pill hidden">
+    <span style="font-size:18px;">👩‍⚕️</span>
+    <span id="nurse-next-text" class="nurse-next-text">Step 1: Check in at Reception</span>
+    <button id="btn-nurse-next-go" type="button" class="btn btn-teal" style="padding:5px 11px;font-size:12px;white-space:nowrap;">Go →</button>
+  </div>
+
+  <!-- 3-SLIDE INTERACTIVE NURSE MEI INTRO STORY MODAL -->
+  <div id="modal-nurse-intro" class="modal-backdrop hidden" style="z-index:89;">
+    <div class="modal-card" style="max-width:490px;text-align:center;">
+      <div id="ni-icon" style="font-size:48px;margin-bottom:6px;">👩‍⚕️☀️🏥</div>
+      <div id="ni-step-badge" style="display:inline-block;padding:3px 11px;border-radius:999px;background:#fdf2f8;color:#9d174d;font-size:11.5px;font-weight:800;margin-bottom:8px;">Nurse Mei · 1 / 3</div>
+      <h2 id="ni-title" style="margin:0 0 10px;font-size:18px;">Welcome to SunnyCare!</h2>
+      <p id="ni-body" class="subtext" style="text-align:left;font-size:13.5px;line-height:1.6;white-space:pre-line;background:#faf7f2;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;"></p>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button id="btn-ni-skip" type="button" class="btn" style="padding:10px 12px;font-size:12.5px;">Skip</button>
+        <button id="btn-ni-next" type="button" class="btn btn-teal" style="flex:1;padding:11px 14px;font-size:13.5px;">Next →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- REAL IN-GAME EXIT CONFIRMATION MODAL (NEVER SILENTLY BLOCKED!) -->
+  <div id="modal-exit-confirm" class="modal-backdrop hidden" style="z-index:94;">
+    <div class="modal-card" style="max-width:420px;text-align:center;">
+      <div style="font-size:42px;margin-bottom:6px;">🚪☀️</div>
+      <h2 data-i18n="exitConfirmTitle" style="margin:0 0 8px;">Leave SunnyCare Hospital?</h2>
+      <p class="subtext" data-i18n="exitConfirmBody" style="font-size:13.5px;">Your 3D avatar will leave the lobby. All your XP, level, adopted pet, and friends stay safely saved.</p>
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button id="btn-exit-cancel" type="button" class="btn" style="flex:1;padding:11px;" data-i18n="exitConfirmNo">Stay in Hospital</button>
+        <button id="btn-exit-confirm-yes" type="button" class="btn btn-danger" style="flex:1;padding:11px;" data-i18n="exitConfirmYes">🚪 Yes, Exit Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- REAL IN-GAME END CONSULTATION (12H COOLDOWN) CONFIRMATION MODAL -->
+  <div id="modal-end-consult-confirm" class="modal-backdrop hidden" style="z-index:94;">
+    <div class="modal-card" style="max-width:440px;text-align:center;">
+      <div style="font-size:42px;margin-bottom:6px;">🚶🏥</div>
+      <h2 data-i18n="endConsultTitle" style="margin:0 0 8px;">End Consultation Early?</h2>
+      <p class="subtext" data-i18n="endConsultBody" style="font-size:13.5px;text-align:left;background:#fff7ed;border:1.5px solid #fdba74;border-radius:12px;padding:10px 12px;"></p>
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button id="btn-end-consult-cancel" type="button" class="btn" style="flex:1;padding:11px;" data-i18n="endConsultNo">Stay in Clinic Room</button>
+        <button id="btn-end-consult-yes" type="button" class="btn btn-danger" style="flex:1;padding:11px;" data-i18n="endConsultYes">🚪 End &amp; Leave (12h Cooldown)</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/game.js?v=254c"></script>
+
+  <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
+  <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>
+
+  <!-- V16 SOLO-MODE REAL-PLAYER SPOTTER PILL -->
+  <div id="solo-spot-pill" class="solo-spot-pill hidden">
+    <span id="solo-spot-text">👀 A real visitor is in the Lobby!</span>
+    <span style="padding:2px 8px;border-radius:999px;background:#52ffb8;color:#143632;font-weight:900;font-size:11px;">Say Hi →</span>
+  </div>
+
+  <!-- V16 HOSPITAL ENTRY WELCOME & 1-ON-1 TSUNDERE NURSE CHOICE MODAL -->
+  <div id="modal-nurse-choice" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:440px;text-align:center;">
+      <div style="font-size:48px;margin-bottom:4px;">🏥👩‍⚕️✨</div>
+      <h2 id="nc-title" style="margin:0 0 8px;font-size:18px;" data-i18n="nurseChoiceTitle">👩‍⚕️ Welcome Inside SunnyCare!</h2>
+      <p id="nc-body" class="subtext" style="font-size:13px;line-height:1.55;margin-bottom:16px;" data-i18n="nurseChoiceBody"></p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="btn-nc-yes" type="button" class="btn btn-teal" style="width:100%;padding:12px;font-size:13.5px;" data-i18n="nurseChoiceYes">💕 Yes, Guide Me 1-on-1!</button>
+        <button id="btn-nc-no" type="button" class="btn" style="width:100%;padding:10px;font-size:13px;" data-i18n="nurseChoiceNo">🚶 No Thanks, Explore Solo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V16 BIG WALK-IN RESTROOM INTERACTIVE MODAL -->
+  <div id="modal-restroom-v16" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head">
+        <h2 id="wc-modal-title" data-i18n="wcTitle">🚻 SunnyCare Restroom</h2>
+        <button id="btn-close-wc-v16" type="button" class="btn" style="padding:4px 10px;" data-i18n="close">Close</button>
+      </div>
+      <p id="wc-modal-sub" class="subtext" style="font-size:12.5px;"></p>
+      <div id="wc-actions-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+
+  <!-- V17 PRIORITY CHECK-IN REMINDER BAR -->
+  <div id="checkin-remind-bar" class="checkin-remind-bar hidden">
+    <span id="ci-rem-text" style="font-size:12px;font-weight:800;color:#991b1b;">🩺 Main Mission: Check In at Reception!</span>
+    <button id="btn-ci-rem-go" type="button" class="btn btn-teal" style="padding:5px 10px;font-size:11.5px;">🩺 Check In Now →</button>
+    <button id="btn-ci-rem-later" type="button" class="btn" style="padding:5px 9px;font-size:11.5px;" data-i18n="checkinLaterBtn">🚶 I'll Check In Later</button>
+  </div>
+
+  <!-- V18 MED SNACK INTERACTIVE HOSPITAL TV MODAL (QUIZ + FLASHCARDS + 3D SPIN ORGANS!) -->
+  <div id="modal-medsnack-tv" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="modal-head">
+        <h2 id="tv-modal-title" data-i18n="tvModalTitle">📺 SunnyCare Med Snack TV</h2>
+        <button id="btn-close-tv" type="button" class="btn" style="padding:4px 10px;" data-i18n="close">Close</button>
+      </div>
+      <div class="tv-tabs-row">
+        <button id="tv-tab-quiz" type="button" class="tv-tab-btn active" data-i18n="tvTabQuiz">📝 Quiz (+8 XP)</button>
+        <button id="tv-tab-cards" type="button" class="tv-tab-btn" data-i18n="tvTabCards">🃏 Flashcards</button>
+        <button id="tv-tab-organ" type="button" class="tv-tab-btn" data-i18n="tvTabOrgan">🫀 3D Organs</button>
+      </div>
+
+      <div id="tv-pane-quiz">
+        <div id="tv-quiz-topic" style="font-size:11px;font-weight:800;color:var(--teal-dark);margin-bottom:4px;"></div>
+        <div id="tv-quiz-illus" style="margin-bottom:8px;border-radius:12px;overflow:hidden;background:#f8fafc;border:1px solid #e2e8f0;display:flex;justify-content:center;padding:6px;"></div>
+        <div id="tv-quiz-q" style="font-size:14px;font-weight:800;color:#1f1a17;line-height:1.45;margin-bottom:10px;"></div>
+        <div id="tv-quiz-opts" style="display:flex;flex-direction:column;gap:7px;"></div>
+        <div id="tv-quiz-feedback" class="hidden" style="margin-top:10px;padding:10px;border-radius:12px;font-size:12.5px;line-height:1.45;"></div>
+        <button id="btn-tv-next-quiz" type="button" class="btn btn-teal" style="width:100%;margin-top:10px;padding:9px;font-size:12.5px;">Next Question →</button>
+      </div>
+
+      <div id="tv-pane-cards" class="hidden">
+        <div id="tv-flashcard" class="tv-flashcard">
+          <div id="tv-fc-badge" style="font-size:11px;font-weight:800;color:#0f766e;margin-bottom:6px;"></div>
+          <div id="tv-fc-text" style="font-size:14.5px;font-weight:800;color:#1f1a17;line-height:1.45;"></div>
+          <div id="tv-fc-hint" style="font-size:11px;color:var(--muted);margin-top:10px;">Tap card to flip ↻</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button id="btn-tv-fc-prev" type="button" class="btn" style="flex:1;padding:9px;">← Prev</button>
+          <button id="btn-tv-fc-flip" type="button" class="btn btn-amber" style="flex:1;padding:9px;">↻ Flip</button>
+          <button id="btn-tv-fc-next" type="button" class="btn btn-teal" style="flex:1;padding:9px;">Next →</button>
+        </div>
+      </div>
+
+      <div id="tv-pane-organ" class="hidden">
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;" id="tv-organ-pills">
+          <button type="button" class="btn btn-teal" data-organ="heart" style="padding:5px 9px;font-size:11.5px;">🫀 Heart</button>
+          <button type="button" class="btn" data-organ="lungs" style="padding:5px 9px;font-size:11.5px;">🫁 Lungs</button>
+          <button type="button" class="btn" data-organ="brain" style="padding:5px 9px;font-size:11.5px;">🧠 Brain</button>
+          <button type="button" class="btn" data-organ="kidneys" style="padding:5px 9px;font-size:11.5px;">🫘 Kidneys</button>
+          <button type="button" class="btn" data-organ="stomach" style="padding:5px 9px;font-size:11.5px;">🩺 Stomach</button>
+        </div>
+        <div id="tv-organ-stage"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;">
+          <div id="tv-organ-caption" style="font-size:12px;color:#334155;font-weight:700;">🫀 Drag 360° to inspect 3D Heart &amp; Major Vessels</div>
+          <button id="btn-tv-organ-spin" type="button" class="btn btn-primary" style="padding:5px 10px;font-size:11.5px;white-space:nowrap;">🔄 Spinning</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- V19 LIVE CORNER MINIMAP -->
+  <div id="minimap-wrap" title="Open Hospital Floor Map">
+    <canvas id="minimap-canvas" width="220" height="186"></canvas>
+    <div id="minimap-cap" class="minimap-cap">🗺️ 1F Map · Tap</div>
+    <button id="btn-city-view" type="button" data-i18n="cityViewBtn">🗺️ Map View</button>
+  </div>
+
+  <!-- V19 FULL INTERACTIVE HOSPITAL MAP MODAL (1F–4F) -->
+  <div id="modal-full-map" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-head">
+        <h2 data-i18n="mapModalTitle">🗺️ SunnyCare Hospital Map &amp; Directory</h2>
+        <button id="btn-close-full-map" type="button" class="btn" style="padding:4px 10px;" data-i18n="close">Close</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <button type="button" class="btn btn-teal" data-map-f="1" style="flex:1;padding:6px;font-size:12px;">1F Main</button>
+        <button type="button" class="btn" data-map-f="2" style="flex:1;padding:6px;font-size:12px;">2F Labs</button>
+        <button type="button" class="btn" data-map-f="3" style="flex:1;padding:6px;font-size:12px;">3F Chapel</button>
+        <button type="button" class="btn" data-map-f="4" style="flex:1;padding:6px;font-size:12px;">4F Pets</button>
+      </div>
+      <canvas id="full-map-canvas" width="520" height="390" style="width:100%;height:auto;border-radius:14px;border:2px solid #cbd5e1;background:#f8fafc;display:block;"></canvas>
+      <div id="full-map-legend" style="margin-top:8px;font-size:11.5px;color:#334155;line-height:1.45;"></div>
+    </div>
+  </div>
+
+  <!-- V19 SUNNYCARE UPGRADE MARKET MODAL (20 ITEMS!) -->
+  <div id="modal-market-v19" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:580px;">
+      <div class="modal-head">
+        <h2 data-i18n="marketTitle">🏪 SunnyCare Upgrade Market (20 Items)</h2>
+        <button id="btn-close-market" type="button" class="btn" style="padding:4px 10px;" data-i18n="close">Close</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+        <span id="market-balance-line" style="font-size:13px;font-weight:800;color:#92400e;">🪙 40 Sunny Coins · ⭐ Lv.1</span>
+        <span id="market-tray-line" style="font-size:11.5px;font-weight:700;color:#0f766e;">🟢 Tray: 1 slot</span>
+      </div>
+      <div class="tv-tabs-row" id="market-tabs">
+        <button type="button" class="tv-tab-btn active" data-mcat="all">All (20)</button>
+        <button type="button" class="tv-tab-btn" data-mcat="tray">🛒 Trays (5)</button>
+        <button type="button" class="tv-tab-btn" data-mcat="gift">🍬 Gifts (6)</button>
+        <button type="button" class="tv-tab-btn" data-mcat="gear">👟 Gear (5)</button>
+        <button type="button" class="tv-tab-btn" data-mcat="vip">👑 VIP (4)</button>
+      </div>
+      <div id="market-grid" class="market-grid"></div>
+    </div>
+  </div>
+
+  <!-- V19 PLAYER ACCOUNT LOGIN / REGISTER & MEDICAL HISTORY MODAL -->
+  <div id="modal-player-auth" class="modal-backdrop hidden" style="z-index:80;">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-head">
+        <h2 data-i18n="accountTitle">👤 SunnyCare Account &amp; Medical History</h2>
+        <button id="btn-close-pauth" type="button" class="btn" style="padding:4px 10px;" data-i18n="close">Close</button>
+      </div>
+      <div id="pauth-logged-out">
+        <p class="subtext" data-i18n="guestNotice">Login or create an account to permanently save XP, Sunny Coins, Market Upgrades, Adopted Pet &amp; Doctor Diagnosis History!</p>
+        <div class="field"><label>Username (3–20 chars)</label><input id="pauth-user" type="text" maxlength="20" placeholder="e.g. ruby_sunny" autocomplete="username" /></div>
+        <div class="field"><label>PIN / Password (4+ chars)</label><input id="pauth-pass" type="password" maxlength="32" placeholder="••••••" autocomplete="current-password" /></div>
+        <div id="pauth-err" class="err hidden"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button id="btn-pauth-login" type="button" class="btn btn-teal" style="flex:1;padding:10px;">🔑 Login</button>
+          <button id="btn-pauth-reg" type="button" class="btn btn-amber" style="flex:1;padding:10px;">✨ Register</button>
+        </div>
+      </div>
+      <div id="pauth-logged-in" class="hidden">
+        <div id="pauth-summary" style="background:#f0fdf4;border:1.5px solid #10b981;border-radius:12px;padding:10px;font-size:12.5px;margin-bottom:10px;"></div>
+        <div style="font-size:12px;font-weight:800;color:#0f766e;margin-bottom:6px;">📋 Saved Doctor Chat &amp; Diagnosis History</div>
+        <div id="pauth-history-list" style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;margin-bottom:10px;"></div>
+        <button id="btn-pauth-logout" type="button" class="btn btn-danger" style="width:100%;padding:9px;">🚪 Logout (Switch to Guest · XP = 0)</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- V22 KARAOKE SONG PICKER MODAL & LIVE LYRICS BAR -->
+  <div id="karaoke-lyrics-bar" class="karaoke-lyrics-bar hidden">
+    <span id="karaoke-lyrics-text">🎤 Singing...</span>
+    <button id="btn-stop-karaoke" type="button" class="btn" style="padding:3px 9px;font-size:11px;background:#fff;color:#86198f;">⏹ Stop</button>
+  </div>
+
+  <div id="modal-karaoke-v22" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-head">
+        <h2 data-i18n="karaokeTitle">🎤 SunnyCare Karaoke Lounge</h2>
+        <button id="btn-close-karaoke" type="button" class="btn" style="padding:4px 10px;" data-i18n="close">Close</button>
+      </div>
+      <p class="subtext" data-i18n="karaokeSub">Pick a hit track to sing &amp; dance on stage with friends and NPCs!</p>
+      <div id="karaoke-song-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+
+  <!-- V23.1 SPA 4-ACTION BAR & OUTFIT CHANGER MODAL -->
+  <div id="spa-actions-bar" class="spa-actions-bar hidden">
+    <button id="btn-spa-act-shower" type="button" class="btn btn-teal">🚿 Shower</button>
+    <button id="btn-spa-act-tub" type="button" class="btn btn-amber">🛁 Cedar Tub</button>
+    <button id="btn-spa-act-massage" type="button" class="btn btn-primary">💆 Massage</button>
+    <button id="btn-spa-act-outfit" type="button" class="btn">👕 Change Outfit</button>
+  </div>
+
+  <div id="modal-spa-outfit" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:390px;text-align:center;">
+      <div style="font-size:44px;margin-bottom:4px;">👕🏥</div>
+      <h2 id="spa-outfit-title" style="margin:0 0 6px;">Spa Lockers · Free Uniform</h2>
+      <p id="spa-outfit-sub" class="subtext" style="font-size:13px;line-height:1.45;margin-bottom:14px;">Put on the Free SunnyCare Hospital Uniform after your shower or switch back to your original avatar anytime.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="btn-outfit-wear-uniform" type="button" class="btn btn-teal" style="width:100%;padding:11px;font-size:13.5px;">👕 Wear Hospital Uniform (Free)</button>
+        <button id="btn-outfit-wear-original" type="button" class="btn" style="width:100%;padding:10px;font-size:13px;">🎨 Switch Back to Original Outfit</button>
+        <button id="btn-close-spa-outfit" type="button" class="btn" style="width:100%;padding:8px;font-size:12px;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V24 LIVE ONLINE JOIN ANNOUNCEMENT STACK & BECKON LEAD-FOLLOW PILL -->
+  <div id="join-toast-stack" class="join-toast-stack"></div>
+  <div id="beckon-follow-pill" class="beckon-follow-pill hidden">
+    <span id="beckon-follow-text">🫶 Heading to Friend...</span>
+    <button id="btn-beckon-autowalk" type="button" class="btn btn-amber" style="padding:4px 10px;font-size:11.5px;">🚶 Auto-Walk</button>
+    <button id="btn-beckon-cancel" type="button" class="btn" style="padding:4px 8px;font-size:11px;background:#fff;color:#0f172a;">✕</button>
+  </div>
+
+  <!-- V23 LIVE CONTEXTUAL ZONE GUIDANCE PILL -->
+  <div id="zone-guide-pill" class="zone-guide-pill hidden"></div>
+
+  <!-- V23 10-MINUTE EXPLORE COUNTDOWN PILL -->
+  <div id="explore-timer-pill" class="explore-timer-pill hidden">
+    <span id="explore-timer-text">⏳ Explore: 10:00</span>
+    <button id="btn-exp-checkin-now" type="button" class="btn btn-teal" style="padding:3px 9px;font-size:11px;">🩺 Check In</button>
+  </div>
+
+  <!-- V23 10-MIN EXPLORE TIMEOUT REMINDER MODAL -->
+  <div id="modal-explore-timeout" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:420px;text-align:center;">
+      <div style="font-size:44px;margin-bottom:4px;">⏰🩺</div>
+      <h2 data-i18n="exploreTimeoutTitle" style="margin:0 0 8px;">⏰ 10-Min Explore Time Up!</h2>
+      <p class="subtext" data-i18n="exploreTimeoutBody" style="font-size:13px;line-height:1.5;margin-bottom:14px;"></p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="btn-timeout-checkin" type="button" class="btn btn-teal" style="width:100%;padding:11px;font-size:13.5px;" data-i18n="exploreTimeoutGo">🩺 Go Check In at Reception →</button>
+        <button id="btn-timeout-more" type="button" class="btn" style="width:100%;padding:9px;font-size:12.5px;" data-i18n="exploreTimeoutMore">🚶 +10m Explore More</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V23 CRYING KID COMFORT ACTION MODAL -->
+  <div id="modal-kid-cry-v23" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:390px;text-align:center;">
+      <div style="font-size:44px;margin-bottom:4px;">😭🍬</div>
+      <h2 id="kid-cry-title" style="margin:0 0 6px;">Kid is Crying!</h2>
+      <p id="kid-cry-body" class="subtext" style="font-size:13px;line-height:1.45;margin-bottom:14px;"></p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="btn-kid-give-candy" type="button" class="btn btn-teal" style="width:100%;padding:11px;font-size:13.5px;">🍬 Give Fruit Candy (+12 XP)</button>
+        <button id="btn-kid-cry-close" type="button" class="btn" style="width:100%;padding:9px;font-size:12.5px;" data-i18n="close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V25.4 LOST VISITOR MINI-QUEST MODAL -->
+  <div id="modal-lost-visitor" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-head">
+        <h3 id="lost-modal-title">🧭 Lost Visitor (+15 🪙 · +8 XP)</h3>
+        <button id="btn-close-lost" type="button" class="btn" style="padding:4px 10px;">✕</button>
+      </div>
+      <div id="lost-q-text" style="font-size:14px;font-weight:700;color:#0f172a;margin:8px 0 12px;"></div>
+      <div id="lost-q-opts" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+</body>
+</html>
