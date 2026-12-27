@@ -344,103 +344,24 @@ function buildRedFlagWarningMsg(lang, isSelfHarm) {
   }
 }
 
-function computeQueuePosition(store, ticket) {
-  if (!ticket) return { aheadCount: 0, queuePosition: 1, waitRangeEn: 'a few minutes', waitRangeVi: 'trong ít phút tới' }
-  const active = (store.tickets || []).filter((t) =>
-    ['waiting', 'called', 'in_consult'].includes(t.status) && !t.doctorRepliedYet && (Date.now() - Date.parse(t.updatedAt || t.createdAt || 0)) < 6 * 3600 * 1000
-  )
-  const myTs = Date.parse(ticket.createdAt || 0)
-  const myUrg = Boolean(ticket.urgentFlag || ticket.urgency === 'urgent')
-  let aheadCount = 0
-  for (const t of active) {
-    if (t.id === ticket.id) continue
-    const tUrg = Boolean(t.urgentFlag || t.urgency === 'urgent')
-    const tTs = Date.parse(t.createdAt || 0)
-    if (tUrg && !myUrg) aheadCount += 1
-    else if (tUrg === myUrg && tTs < myTs) aheadCount += 1
-  }
-  const pos = aheadCount + 1
-  let waitRangeEn = 'a few minutes'
-  let waitRangeVi = 'trong ít phút tới'
-  if (myUrg && aheadCount === 0) {
-    waitRangeEn = 'priority · a few minutes'
-    waitRangeVi = 'ưu tiên · trong ít phút tới'
-  } else if (aheadCount === 0) {
-    waitRangeEn = "you're next · approx. 3–5 min"
-    waitRangeVi = 'đến lượt tiếp theo · khoảng 3–5 phút'
-  } else if (aheadCount <= 2) {
-    waitRangeEn = `${aheadCount} ahead of you · approx. 5–10 min`
-    waitRangeVi = `${aheadCount} người trước bạn · khoảng 5–10 phút`
-  } else {
-    waitRangeEn = `${aheadCount} ahead of you · approx. 10–15 min`
-    waitRangeVi = `${aheadCount} người trước bạn · khoảng 10–15 phút`
-  }
-  return { aheadCount, queuePosition: pos, waitRangeEn, waitRangeVi }
-}
-
-function maybeInjectMeiNudge(ticket, store = null) {
-  if (!ticket || ticket.doctorRepliedYet) return false
-  if (!['waiting', 'called', 'in_consult'].includes(ticket.status)) return false
-  const msgs = Array.isArray(ticket.messages) ? ticket.messages : []
-  const lastMsgAt = msgs.length ? Date.parse(msgs[msgs.length - 1].at || ticket.updatedAt || ticket.createdAt || 0) : Date.parse(ticket.createdAt || 0)
-  const silentMs = Date.now() - lastMsgAt
-  if (silentMs < 210000) return false // 3.5 minutes threshold (strictly < 4 min max silence!)
+function maybeInjectMeiNudge(ticket) {
+  if (!ticket || ticket.meiNudgeSent || ticket.doctorRepliedYet) return false
+  if (ticket.screeningStage !== 1 || !['waiting', 'called', 'in_consult'].includes(ticket.status)) return false
+  const ageMs = Date.now() - Date.parse(ticket.createdAt || 0)
+  if (ageMs < 210000) return false
+  ticket.meiNudgeSent = true
   const isVi = ticket.language === 'vi'
-  const isPreScreen = typeof ticket.screeningStage === 'number' && ticket.screeningStage >= 1 && ticket.screeningStage <= 3
-
-  if (isPreScreen && !ticket.meiPreScreenNudgeSent) {
-    ticket.meiPreScreenNudgeSent = true
-    ticket.meiNudgeSent = true
-    ticket.messages.push({
-      id: `msg-${randomUUID().slice(0, 8)}`,
-      role: 'system',
-      kind: 'mei_nudge',
-      text: isVi
-        ? `Chào ${ticket.nickname}, mình là y tá Mei. Bác sĩ đang xem hồ sơ của bạn — trả lời nhanh mấy câu trên sẽ giúp bác sĩ hỗ trợ bạn nhanh hơn nhé.`
-        : `Hi ${ticket.nickname}, Nurse Mei here. Your doctor is reviewing your case — answering the quick questions above helps them help you faster.`,
-      at: new Date().toISOString(),
-    })
-    ticket.updatedAt = new Date().toISOString()
-    return true
-  }
-
-  if (!isPreScreen && !ticket.meiPostScreenNudgeSent) {
-    ticket.meiPostScreenNudgeSent = true
-    ticket.meiNudgeSent = true
-    const qp = store ? computeQueuePosition(store, ticket) : null
-    const qNoteEn = qp ? ` (${qp.waitRangeEn})` : ''
-    const qNoteVi = qp ? ` (${qp.waitRangeVi})` : ''
-    ticket.messages.push({
-      id: `msg-${randomUUID().slice(0, 8)}`,
-      role: 'system',
-      kind: 'mei_nudge',
-      text: isVi
-        ? `Chào ${ticket.nickname}, mình là y tá Mei. Bác sĩ đang xem hồ sơ của bạn${qNoteVi} — bạn cứ yên tâm chờ thêm ít phút hoặc dạo SunnyCare nhé, máy nhắn tin sẽ kêu ngay khi bác sĩ nhắn!`
-        : `Hi ${ticket.nickname}, Nurse Mei here. Your doctor is reviewing your case${qNoteEn} — they'll message you here in a few minutes. Feel free to explore SunnyCare while your pager stays on.`,
-      at: new Date().toISOString(),
-    })
-    ticket.updatedAt = new Date().toISOString()
-    return true
-  }
-
-  // Keep silence <= 4 min even on long queue / cold start (max 3 gentle check-ins total)
-  const followupCount = Number(ticket.meiFollowupCount || 0)
-  if (followupCount < 2 && silentMs >= 235000) {
-    ticket.meiFollowupCount = followupCount + 1
-    const qp = store ? computeQueuePosition(store, ticket) : null
-    ticket.messages.push({
-      id: `msg-${randomUUID().slice(0, 8)}`,
-      role: 'system',
-      kind: 'mei_nudge',
-      text: isVi
-        ? `Chào ${ticket.nickname}, y tá Mei cập nhật nhanh: hồ sơ của bạn vẫn đang trong hàng chờ ưu tiên (${qp ? qp.waitRangeVi : 'trong ít phút tới'}). Cảm ơn bạn đã kiên nhẫn nhé!`
-        : `Hi ${ticket.nickname}, quick update from Nurse Mei: your chart is still active in the doctor's queue (${qp ? qp.waitRangeEn : 'in a few minutes'}). Thank you for your patience!`,
-      at: new Date().toISOString(),
-    })
-    ticket.updatedAt = new Date().toISOString()
-    return true
-  }
-  return false
+  ticket.messages.push({
+    id: `msg-${randomUUID().slice(0, 8)}`,
+    role: 'system',
+    kind: 'mei_nudge',
+    text: isVi
+      ? `Chào ${ticket.nickname}, mình là y tá Mei. Bác sĩ đang xem hồ sơ của bạn — trả lời nhanh mấy câu trên sẽ giúp bác sĩ hỗ trợ bạn nhanh hơn nhé.`
+      : `Hi ${ticket.nickname}, Nurse Mei here. Your doctor is reviewing your case — answering the quick questions above helps them help you faster.`,
+    at: new Date().toISOString(),
+  })
+  ticket.updatedAt = new Date().toISOString()
+  return true
 }
 
 function assignDepartment(bodySystem, selectedSymptoms, rawText) {
@@ -536,7 +457,7 @@ const wakeSignalFile = join(dataDir, 'muse_wake_signal.json')
 
 const PRAYER_TTL_MS = 24 * 60 * 60 * 1000
 const COOLDOWN_12H_MS = 12 * 60 * 60 * 1000
-const ALLOWED_ROOFTOP_PET_IDS = new Set(['pet-bong', 'pet-muc', 'pet-cam', 'pet-sua', 'pet-mochi', 'pet-bo', 'pet-xam', 'pet-banhmi', 'pet-kem'])
+const ALLOWED_ROOFTOP_PET_IDS = new Set(['pet-bong', 'pet-muc', 'pet-cam', 'pet-sua', 'pet-mochi', 'pet-bo', 'pet-xam', 'pet-banhmi'])
 
 function getActiveChapelPrayers(store) {
   const now = Date.now()
@@ -1463,26 +1384,6 @@ function recordPlayerVisit(store, playerId, isNewSession) {
 }
 
 let lastGoodStoreCache = null
-let _layoutV263BackedUp = false
-function migrateCustomLayoutV263(rawLayout) {
-  const prev = rawLayout && typeof rawLayout === 'object' ? rawLayout : null
-  const prevSchema = Number(prev?.schemaVersion || 0)
-  if (prev && prevSchema >= 263) {
-    return { schemaVersion: 263, version: 0, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customDoors: [], customNpcs: [], ...prev }
-  }
-  if (prev && !_layoutV263BackedUp) {
-    _layoutV263BackedUp = true
-    try {
-      mkdirSync(dataDir, { recursive: true })
-      const bakPath = join(dataDir, `custom_layout_backup_pre263_${Date.now()}.json`)
-      writeFileSync(bakPath, JSON.stringify({ backedUpAt: new Date().toISOString(), previousSchemaVersion: prevSchema, customLayout: prev }, null, 2))
-      console.log(`[V263 MIGRATION] Backed up old customLayout (schemaVersion ${prevSchema}) -> ${bakPath} and reset layout to 4-floor schemaVersion 263 (tickets & patients untouched).`)
-    } catch (e) {
-      console.warn('[V263 MIGRATION] Could not write layout backup:', e?.message)
-    }
-  }
-  return { schemaVersion: 263, version: Number(prev?.version || 0) + 1, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customDoors: [], customNpcs: Array.isArray(prev?.customNpcs) ? prev.customNpcs : [] }
-}
 
 function defaultStoreShape() {
   return {
@@ -1537,7 +1438,9 @@ function readStore() {
       restroomStalls: parsed?.restroomStalls && typeof parsed.restroomStalls === 'object' ? parsed.restroomStalls : base.restroomStalls,
       museWakeConfig: parsed?.museWakeConfig && typeof parsed.museWakeConfig === 'object' ? parsed.museWakeConfig : base.museWakeConfig,
       chapelPrayers: Array.isArray(parsed?.chapelPrayers) ? parsed.chapelPrayers : [],
-      customLayout: migrateCustomLayoutV263(parsed?.customLayout),
+      customLayout: parsed?.customLayout && typeof parsed.customLayout === 'object' && Number(parsed.customLayout.schemaVersion || 0) >= 252
+        ? { schemaVersion: 252, version: 0, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customDoors: [], customNpcs: [], ...parsed.customLayout }
+        : { schemaVersion: 252, version: Number(parsed?.customLayout?.version || 0) + 1, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customDoors: [], customNpcs: Array.isArray(parsed?.customLayout?.customNpcs) ? parsed.customLayout.customNpcs : [] },
       analytics: normalizeAnalytics(parsed?.analytics),
     }
     lastGoodStoreCache = merged
@@ -3208,35 +3111,13 @@ const server = createServer(async (req, res) => {
           })
           if (recentJoins.length > 20) recentJoins.shift()
         }
-        const prevStoredNick = store.playerProfiles?.[id]?.nickname || ''
         const changed = recordPlayerVisit(store, id, !prev)
         const prof = ensurePlayerProfile(store, id, body.nickname || prev?.nickname || 'Visitor')
-        const nickChanged = Boolean(prof.nickname && prof.nickname !== prevStoredNick)
         profileSummary = summarizeProfile(prof)
-        if (changed || nickChanged) writeStore(store)
+        if (changed) writeStore(store)
       }
       const pendingAlert = store.pendingAlerts?.[id] || null
       return sendJson(res, 200, { ok: true, pendingAlert, trollStrikes: Number(store.trollStrikes?.[id] || 0), profile: profileSummary })
-    }
-
-    if (path === '/api/player/nickname' && req.method === 'POST') {
-      const body = await readBody(req)
-      const pid = String(body.playerId || '').trim()
-      const nick = String(body.nickname || '').trim().slice(0, 20)
-      if (!pid || nick.length < 2) return sendJson(res, 400, { error: 'Valid playerId and nickname (2+ chars) required.' })
-      const store = readStore()
-      const prof = ensurePlayerProfile(store, pid, nick)
-      prof.nickname = nick
-      const live = activePlayers.get(pid)
-      if (live) live.nickname = nick
-      for (const t of store.tickets || []) {
-        if (t.playerId === pid && ['waiting', 'called', 'in_consult'].includes(t.status)) t.nickname = nick
-      }
-      const accs = readPlayerAccounts()
-      const acc = accs.find((a) => a.playerId === pid)
-      if (acc) { acc.nickname = nick; writePlayerAccounts(accs) }
-      writeStore(store)
-      return sendJson(res, 200, { ok: true, nickname: nick, profile: summarizeProfile(prof) })
     }
 
     if (path === '/api/lobby/leave' && req.method === 'POST') {
@@ -3834,12 +3715,12 @@ const server = createServer(async (req, res) => {
       const curLvl = computePlayerLevel(p).level
       if (petId && !ALLOWED_ROOFTOP_PET_IDS.has(petId)) return sendJson(res, 400, { error: 'Invalid petId' })
       const cares = Number(p.petCareCounts?.[petId] || 0)
-      const canAdoptFree = cares >= 3
+      const canAdoptFree = cares >= 3 || curLvl >= 2
       if (petId && !canAdoptFree) {
         if (body.buyCollar && Number(p.coins || 0) >= 150) {
           p.coins = Math.max(0, Number(p.coins || 0) - 150)
         } else {
-          return sendJson(res, 403, { error: `🐾 Care for this pet ${Math.max(1, 3 - cares)} more time(s) (${cares}/3) to adopt across all 4 floors!` })
+          return sendJson(res, 403, { error: `🐾 Care for this pet ${Math.max(1, 3 - cares)} more time(s) (or reach Lv.2 / buy Pet Collar 150 🪙) to adopt!` })
         }
       }
       p.adoptedPetId = petId
@@ -4084,45 +3965,15 @@ const server = createServer(async (req, res) => {
       if (nickname.length < 2) return sendJson(res, 400, { error: 'Please enter a nickname (2+ chars).' })
       if (symptoms.length < 2 && selectedSymptoms.length === 0) return sendJson(res, 400, { error: 'Please select at least one symptom or briefly describe how you feel.' })
 
-      // V26 Step 2: Duplicate Ticket Guard + Urgent Escalation Bypass (forceUrgent)
-      const forceUrgent = Boolean(body.forceUrgent || body.urgentEscalation)
-      const urgentMode = String(body.urgentMode || 'new').trim().toLowerCase()
+      // V26 Step 1: Duplicate Ticket Guard — reuse active ticket instead of spawning duplicates!
       const activeExisting = (store.tickets || []).find(
         (t) => t.playerId === playerId && ['waiting', 'called', 'in_consult'].includes(t.status)
       )
-      if (activeExisting && !forceUrgent) {
+      if (activeExisting) {
         const curSess = getAuthorizedPlayerSession(req, urlObj)
         const issuedTok = curSess && curSess.playerId === playerId ? extractPlayerToken(req, urlObj) : issuePlayerToken(playerId, '', playerId.startsWith('guest-'))
         const { clientIp: _cip, ...safeExisting } = activeExisting
-        return sendJson(res, 200, {
-          ticket: safeExisting,
-          playerToken: issuedTok,
-          duplicateMerged: true,
-          queuePosition: computeQueuePosition(store, activeExisting),
-          profile: summarizeProfile(existingProf),
-        })
-      }
-      if (activeExisting && forceUrgent && urgentMode === 'escalate') {
-        const nowEsc = new Date().toISOString()
-        activeExisting.urgentFlag = true
-        activeExisting.urgency = 'urgent'
-        activeExisting.screeningStage = 'done'
-        activeExisting.screeningComplete = true
-        activeExisting.messages.push({ id: `msg-${randomUUID().slice(0, 8)}`, role: 'patient', kind: 'urgent_escalation', text: symptoms, at: nowEsc })
-        activeExisting.messages.push(buildRedFlagWarningMsg(activeExisting.language || 'en', false))
-        activeExisting.updatedAt = nowEsc
-        pushEvent(store, 'urgent_escalation', activeExisting)
-        writeStore(store)
-        const curSess = getAuthorizedPlayerSession(req, urlObj)
-        const issuedTok = curSess && curSess.playerId === playerId ? extractPlayerToken(req, urlObj) : issuePlayerToken(playerId, '', playerId.startsWith('guest-'))
-        const { clientIp: _cip, ...safeExisting } = activeExisting
-        return sendJson(res, 200, {
-          ticket: safeExisting,
-          playerToken: issuedTok,
-          escalated: true,
-          queuePosition: computeQueuePosition(store, activeExisting),
-          profile: summarizeProfile(existingProf),
-        })
+        return sendJson(res, 200, { ticket: safeExisting, playerToken: issuedTok, duplicateMerged: true })
       }
 
       const num = store.nextTicketNum
@@ -4154,71 +4005,32 @@ const server = createServer(async (req, res) => {
         searchHistory: [],
         bandageZone: 'none',
         status: 'in_consult',
-        // V26_STEP3B_URGENT_SKIP_SCREEN
-        screeningStage: forceUrgent ? 'done' : 1,
-        screeningComplete: Boolean(forceUrgent),
+        screeningStage: 1,
+        screeningComplete: false,
         screeningAnswers: [],
-        urgentFlag: forceUrgent,
-        urgency: forceUrgent ? 'urgent' : 'routine',
-        escalatedFromTicketId: forceUrgent && activeExisting ? activeExisting.id : null,
+        urgentFlag: false,
         doctorRepliedYet: false,
         meiNudgeSent: false,
-        meiPreScreenNudgeSent: false,
-        meiPostScreenNudgeSent: false,
-        meiFollowupCount: 0,
-        screeningCompletedAt: null,
         createdAt: nowIso, updatedAt: nowIso,
         messages: [{ id: `msg-${randomUUID().slice(0, 8)}`, role: 'patient', kind: 'intake', text: symptoms, at: nowIso }],
         clinicAdvice: null, labSubmission: null, labResult: null, notification: '',
         sideChair: null, sideChairReason: null, turnDeadlineAt: null, lastDoctorMessageAt: null, pingedAt: null,
       }
-      if (forceUrgent) {
-        ticket.screeningCompletedAt = nowIso
-        const isViU = ticket.language === 'vi'
-        const selfHarmU = /self.?harm|suicid|tự\s*(?:hại|làm\s*hại|tử)/i.test(symptoms)
-        ticket.messages.push(buildRedFlagWarningMsg(ticket.language, selfHarmU))
-        ticket.messages.push({
-          id: `msg-${randomUUID().slice(0, 8)}`,
-          role: 'doctor',
-          kind: 'urgent_ack',
-          screeningAuto: true,
-          text: isViU
-            ? `Chào ${ticket.nickname}, ca khẩn #${ticket.ticketCode} của bạn đã được gắn nhãn URGENT và ưu tiên đầu hàng chờ. Bác sĩ sẽ xem hồ sơ ngay — bạn có thể mô tả thêm triệu chứng mới bên dưới nếu an toàn.`
-            : `Hi ${ticket.nickname}, your urgent case #${ticket.ticketCode} is marked URGENT at the top of the queue. Your doctor is reviewing it first — add any new details below if it is safe to do so.`,
-          at: new Date().toISOString(),
-        })
-      } else {
-        ticket.messages.push(buildScreeningGreetingMsg(ticket))
-      }
+      ticket.messages.push(buildScreeningGreetingMsg(ticket))
       store.tickets.unshift(ticket)
       const ciProf = ensurePlayerProfile(store, playerId, nickname)
-      const firstOrCooled = !ciProf.lastCheckinXpAt || (Date.now() - Number(ciProf.lastCheckinXpAt)) > 600000
       ciProf.hasCheckedIn = true
-      let xpRes = { profile: summarizeProfile(ciProf), leveledUp: false, xpAdded: 0, coinsAdded: 0 }
-      if (firstOrCooled) {
-        ciProf.lastCheckinXpAt = Date.now()
-        const awarded = awardPlayerXp(store, playerId, 30, nickname, 25)
-        xpRes = { ...awarded, xpAdded: 30, coinsAdded: 25 }
-      }
       const _ciEvNow = Date.now()
       recentEvents.push({ id: `ev-${randomUUID().slice(0, 8)}`, type: 'checkin', nickname: ticket.nickname, ticketCode: ticket.ticketCode, at: _ciEvNow, expiresAt: _ciEvNow + 14000 })
       if (recentEvents.length > 20) recentEvents.shift()
-      pushEvent(store, forceUrgent ? 'urgent_ticket' : 'new_ticket', ticket)
+      pushEvent(store, 'new_ticket', ticket)
       triggerMuseWakeIfReady(store)
       writeStore(store)
       activePlayers.set(playerId, { id: playerId, role: 'patient', isDoctor: false, nickname, ticketCode, color, inRoom: false, x: -7.5, z: -2.0, emote: '', emoteAt: 0, lastSeen: Date.now() })
       const curSess = getAuthorizedPlayerSession(req, urlObj)
       const issuedTok = curSess && curSess.playerId === playerId ? extractPlayerToken(req, urlObj) : issuePlayerToken(playerId, '', playerId.startsWith('guest-'))
       const { clientIp: _cip, ...safeTicket } = ticket
-      return sendJson(res, 201, {
-        ticket: safeTicket,
-        playerToken: issuedTok,
-        queuePosition: computeQueuePosition(store, ticket),
-        profile: xpRes.profile,
-        xpAdded: xpRes.xpAdded,
-        coinsAdded: xpRes.coinsAdded,
-        leveledUp: Boolean(xpRes.leveledUp),
-      })
+      return sendJson(res, 201, { ticket: safeTicket, playerToken: issuedTok })
     }
 
     const ticketMatch = path.match(/^\/api\/ticket\/([a-zA-Z0-9-]+)$/)
@@ -4238,44 +4050,11 @@ const server = createServer(async (req, res) => {
       if (!staffOk && (!pSess || pSess.playerId !== ticket.playerId)) {
         return sendJson(res, 401, { error: 'Unauthorized: ticket belongs to another session.' })
       }
-      if (maybeInjectMeiNudge(ticket, store)) writeStore(store)
+      if (maybeInjectMeiNudge(ticket)) writeStore(store)
       const { clientIp: _cip, ...safe } = ticket
       if (!staffOk) delete safe.email
       if (safe.labResult) { const { emailDrafts: _ed, ...pubLab } = safe.labResult; safe.labResult = pubLab }
-      return sendJson(res, 200, {
-        ticket: safe,
-        nowServing: getActiveNowServing(store),
-        doctorActivity: getDoctorActivity(ticket.id),
-        queuePosition: computeQueuePosition(store, ticket),
-      })
-    }
-
-    const escalateMatch = path.match(/^\/api\/ticket\/([a-zA-Z0-9-]+)\/escalate-urgent$/)
-    if (escalateMatch && req.method === 'POST') {
-      const body = await readBody(req)
-      const note = String(body.note || body.symptoms || '').trim().slice(0, 1000)
-      const store = readStore()
-      const ticket = store.tickets.find((t) => t.id === escalateMatch[1])
-      if (!ticket) return sendJson(res, 404, { error: 'Ticket not found' })
-      const _pSess = getAuthorizedPlayerSession(req, urlObj)
-      if (!getAuthorizedStaff(req, urlObj) && (!_pSess || _pSess.playerId !== ticket.playerId)) {
-        return sendJson(res, 403, { error: 'Unauthorized ticket action' })
-      }
-      const nowIso = new Date().toISOString()
-      ticket.urgentFlag = true
-      ticket.urgency = 'urgent'
-      ticket.screeningStage = 'done'
-      ticket.screeningComplete = true
-      if (!['waiting', 'called', 'in_consult'].includes(ticket.status)) ticket.status = 'in_consult'
-      const isVi = ticket.language === 'vi'
-      const pTxt = note || (isVi ? '🚨 Triệu chứng của mình đang trở nặng hơn!' : '🚨 My symptoms are getting worse!')
-      ticket.messages.push({ id: `msg-${randomUUID().slice(0, 8)}`, role: 'patient', kind: 'urgent_escalation', text: pTxt, at: nowIso })
-      ticket.messages.push(buildRedFlagWarningMsg(ticket.language || 'en', /self.?harm|suicid|tự\s*(?:hại|làm\s*hại|tử)/i.test(pTxt)))
-      ticket.updatedAt = nowIso
-      pushEvent(store, 'urgent_escalation', ticket)
-      writeStore(store)
-      const { clientIp: _cip, ...safe } = ticket
-      return sendJson(res, 200, { ok: true, escalated: true, ticket: safe, queuePosition: computeQueuePosition(store, ticket) })
+      return sendJson(res, 200, { ticket: safe, nowServing: getActiveNowServing(store), doctorActivity: getDoctorActivity(ticket.id) })
     }
 
     const intakeMatch = path.match(/^\/api\/ticket\/([a-zA-Z0-9-]+)\/intake$/)
@@ -4344,7 +4123,7 @@ const server = createServer(async (req, res) => {
           id: `msg-${randomUUID().slice(0, 8)}`,
           role: 'system',
           kind: 'reentry',
-          text: `Receptionist checked ${ticket.nickname} back in — your doctor is free, please take a seat at the desk!`,
+          text: `Receptionist checked ${ticket.nickname} back in — the AI Doctor is free, please take a seat at the desk!`,
           at: nowIso,
         })
         ticket.updatedAt = nowIso
@@ -4357,7 +4136,7 @@ const server = createServer(async (req, res) => {
         return sendJson(res, 409, {
           ok: false,
           placement: 'lobby_wait',
-          error: 'Your doctor is busy and all 3 waiting chairs inside the room are full right now. Please hang out in the lobby and try again shortly!',
+          error: 'The AI Doctor is busy and all 3 waiting chairs inside the room are full right now. Please hang out in the lobby and try again shortly!',
         })
       }
       ticket.status = 'in_consult'
@@ -4368,7 +4147,7 @@ const server = createServer(async (req, res) => {
         id: `msg-${randomUUID().slice(0, 8)}`,
         role: 'system',
         kind: 'reentry',
-        text: `Receptionist seated ${ticket.nickname} on Side Chair #${slot} (your doctor is currently with another patient).`,
+        text: `Receptionist seated ${ticket.nickname} on Side Chair #${slot} (AI Doctor is currently with another patient).`,
         at: nowIso,
       })
       ticket.updatedAt = nowIso
@@ -4416,7 +4195,6 @@ const server = createServer(async (req, res) => {
         } else {
           ticket.screeningStage = 'done'
           ticket.screeningComplete = true
-          ticket.screeningCompletedAt = new Date().toISOString()
           const isVi = ticket.language === 'vi'
           ticket.messages.push({
             id: `msg-${randomUUID().slice(0, 8)}`,
@@ -4434,7 +4212,7 @@ const server = createServer(async (req, res) => {
       pushEvent(store, 'patient_reply', ticket)
       triggerMuseWakeIfReady(store)
       writeStore(store)
-      return sendJson(res, 200, { ticket, queuePosition: computeQueuePosition(store, ticket) })
+      return sendJson(res, 200, { ticket })
     }
 
     const needTimeMatch = path.match(/^\/api\/ticket\/([a-zA-Z0-9-]+)\/need-time$/)
@@ -4564,10 +4342,8 @@ const server = createServer(async (req, res) => {
           selected_symptoms: Array.isArray(t.selectedSymptoms) ? t.selectedSymptoms : [],
           troll_strikes: Number(store.trollStrikes?.[t.playerId] || 0),
           urgent_flag: Boolean(t.urgentFlag),
-          urgency: t.urgency || (t.urgentFlag ? 'urgent' : 'routine'),
           screening_stage: t.screeningStage ?? 'done',
           screening_complete: t.screeningComplete !== false,
-          screening_completed_at: t.screeningCompletedAt || null,
           is_under_18: Boolean(t.isUnder18),
           created_at: t.createdAt,
           unread_count: countUnreadPatientMsgs(t),
@@ -4580,7 +4356,6 @@ const server = createServer(async (req, res) => {
           ...computeTurnTimer(t),
         }))
         writeAudit({ actor: 'pax_doctor_api', method: 'GET', path, status_code: 200, count: queue.length, ip: clientIp })
-        queue.sort((a, b) => Number(Boolean(b.urgent_flag)) - Number(Boolean(a.urgent_flag)))
         return sendJson(res, 200, queue)
       }
 
@@ -4620,12 +4395,9 @@ const server = createServer(async (req, res) => {
           selected_symptoms: Array.isArray(ticket.selectedSymptoms) ? ticket.selectedSymptoms : [],
           troll_strikes: Number(store.trollStrikes?.[ticket.playerId] || 0),
           urgent_flag: Boolean(ticket.urgentFlag),
-          urgency: ticket.urgency || (ticket.urgentFlag ? 'urgent' : 'routine'),
           screening_stage: ticket.screeningStage ?? 'done',
           screening_complete: ticket.screeningComplete !== false,
-          screening_completed_at: ticket.screeningCompletedAt || null,
           is_under_18: Boolean(ticket.isUnder18),
-          queue_position: computeQueuePosition(store, ticket),
           search_history: Array.isArray(ticket.searchHistory) ? ticket.searchHistory : [],
           chat: (ticket.messages || []).map((m) => ({ id: m.id, role: m.role, kind: m.kind || 'reply', text: m.text, ts: m.at })),
           normalized_terms: Array.isArray(ticket.normalizedTerms) ? ticket.normalizedTerms : null,
@@ -4978,7 +4750,7 @@ const server = createServer(async (req, res) => {
         const body = await readBody(req)
         const store = readStore()
         if (body.reset) {
-          store.customLayout = { schemaVersion: 263, version: Number(store.customLayout?.version || 0) + 1, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customDoors: [], customNpcs: [] }
+          store.customLayout = { schemaVersion: 252, version: Number(store.customLayout?.version || 0) + 1, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customDoors: [], customNpcs: [] }
         } else {
           const cur = store.customLayout && typeof store.customLayout === 'object' ? store.customLayout : { version: 0, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customNpcs: [] }
           const wingTransforms = body.wingTransforms && typeof body.wingTransforms === 'object' ? body.wingTransforms : (cur.wingTransforms || {})
@@ -4987,7 +4759,7 @@ const server = createServer(async (req, res) => {
           const customDoors = Array.isArray(body.customDoors) ? body.customDoors.slice(0, 60) : (cur.customDoors || [])
           const customNpcs = Array.isArray(body.customNpcs) ? body.customNpcs.slice(0, 40) : (cur.customNpcs || [])
           store.customLayout = {
-            schemaVersion: 263,
+            schemaVersion: 252,
             version: Number(cur.version || 0) + 1,
             wingTransforms,
             objectTransforms,
@@ -5519,17 +5291,6 @@ const server = createServer(async (req, res) => {
     sendJson(res, 500, { error: 'internal_error', detail: err instanceof Error ? err.message : 'Server error' })
   }
 })
-
-setInterval(() => {
-  try {
-    const store = readStore()
-    let dirty = false
-    for (const t of store.tickets || []) {
-      if (maybeInjectMeiNudge(t, store)) dirty = true
-    }
-    if (dirty) writeStore(store)
-  } catch {}
-}, 20000)
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`LobbyMed Player 3D Game:  http://localhost:${PORT}`)
