@@ -1,4 +1,4 @@
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=263'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -12,7 +12,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261'
+} from '/i18n.js?v=263'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -58,7 +58,10 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261'
+  FLOOR_MAP_ZONES_V263,
+  CHAPEL_CANDLE_ALTAR_POS,
+  LAB_DESK_1F_POS,
+} from '/world.js?v=263'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -955,7 +958,13 @@ function exitExamRoom() {
   onCrossedIntoLobby()
 }
 
-document.getElementById('btn-back-lobby').onclick = () => void confirmEndConsultSession()
+document.getElementById('btn-back-lobby').onclick = () => {
+  consultMinimized = true
+  document.getElementById('consult-panel')?.classList.add('hidden')
+  if (inExamRoom) exitExamRoom()
+  if (typeof updateDoctorPagerV26 === 'function') updateDoctorPagerV26()
+  showToast(uiLang === 'vi' ? '🚶 Bạn có thể đi dạo tự do — bấm nút 💬 Mở Chat Bác Sĩ bất cứ lúc nào!' : '🚶 Explore freely — tap 💬 Open Doctor Chat anytime!', 3600)
+}
 document.getElementById('btn-min-consult').onclick = () => {
   consultMinimized = true
   isSeated = false
@@ -978,7 +987,7 @@ document.getElementById('btn-save-birthyear').onclick = async () => {
   const val = Number(inp.value)
   const nowY = new Date().getFullYear()
   if (!Number.isInteger(val) || val < 1900 || val > nowY) {
-    showToast(uiLang === 'vi' ? 'Vui lòng nhập năm sinh hợp lệ (vd: 1998).' : 'Please enter a valid birth year (e.g. 1998).')
+    showToast(uiLang === 'vi' ? 'Vui lòng nhập năm sinh hợp lệ (4 chữ số).' : 'Please enter a valid 4-digit birth year.')
     return
   }
   const res = await fetch(`/api/ticket/${encodeURIComponent(session.ticketId)}/intake`, {
@@ -1913,7 +1922,8 @@ async function pollServer() {
           playDingDong()
           openSummaryModal()
         }
-        if (inExamRoom) { renderConsultHud(); updateReplyTimerUi() }
+        if (trJson.queuePosition && typeof applyQueuePosV263b === 'function') applyQueuePosV263b(trJson.queuePosition, ticketData)
+        if (inExamRoom || !document.getElementById('consult-panel')?.classList.contains('hidden')) { renderConsultHud(); updateReplyTimerUi() }
         if (typeof checkDoctorPagerBuzzV26 === 'function') checkDoctorPagerBuzzV26(ticketData)
         updateMissionHud()
       }
@@ -2080,7 +2090,7 @@ function animate() {
     me.group.rotation.y = chairSlot ? -Math.PI / 2 : Math.PI
   }
 
-  animateAvatarLocomotion(me, isMoving, jumpY, tSec, activeGymMachine ? activeGymMachine.anim : (performance.now() < playerEatingUntilV17 ? 'eat' : ''))
+  animateAvatarLocomotion(me, isMoving, jumpY, tSec, (typeof activeActionAnimV263 !== 'undefined' && performance.now() < activeActionAnimUntilV263) ? activeActionAnimV263 : (activeGymMachine ? activeGymMachine.anim : (performance.now() < playerEatingUntilV17 ? 'eat' : '')))
   if (camCtrl.state.povMode) {
     me.rig.visible = false
     if (!isMoving) me.group.rotation.y = camCtrl.state.yaw + Math.PI
@@ -2088,7 +2098,7 @@ function animate() {
     me.rig.visible = true
   }
   camCtrl.applyFollowCamera(camera, me.group.position.x, me.group.position.y + jumpY * 0.35, me.group.position.z, dt, { floor: currentFloor })
-  if (typeof world.updateProximityLabels === 'function') world.updateProximityLabels(me.group.position.x, me.group.position.z)
+  if (typeof world.updateProximityLabels === 'function') world.updateProximityLabels(me.group.position.x, me.group.position.z, camera.position)
   updatePovFrontActions()
   world.setPartitionWallFade(currentFloor === 1 && inExamRoom, dt)
 
@@ -2097,15 +2107,15 @@ function animate() {
   if (wf) world.updateWayfinder(me.group.position.x, me.group.position.z, wf.x, wf.z, wf.color, tSec)
   else world.updateWayfinder(0, 0, null, null, '#f4a261', tSec)
 
-  // AI Doctor NPC stands up & performs interactive 3D stethoscope exam when patient is in room!
+  // Doctor NPC stands up & performs interactive 3D stethoscope exam when patient is in room!
   world.animateAiDoctor(doctorActivity, tSec, { dt, deptId: myDeptId, patientPresent: inExamRoom && !ticketData?.sideChair, isBreakTime: false, breakLabel: '' })
   if (typeof world.updateFloatingXps === 'function') world.updateFloatingXps(dt)
-  if (typeof world.animateRooftopPets === 'function') world.animateRooftopPets(tSec, dt)
+  if (typeof world.animateRooftopPets === 'function') world.animateRooftopPets(tSec, dt, { x: me.group.position.x, z: me.group.position.z })
   if (typeof world.animateHospitalNurses === 'function') world.animateHospitalNurses(tSec, dt, nowMs, { x: me.group.position.x, z: me.group.position.z })
   updateCompanionNurse(tSec, dt)
   updateMyCompanionPet(tSec, dt)
   checkPendingWalkInteract()
-  world.animateAmbientNpcs(dt, nowMs, tSec)
+  world.animateAmbientNpcs(dt, nowMs, tSec, typeof getSmartGreetContextV263 === 'function' ? getSmartGreetContextV263(nowMs, isMoving) : null)
 
   for (const av of remotePlayers.values()) {
     if (typeof av.targetX === 'number') {
@@ -2859,13 +2869,13 @@ function renderLiveTaskGuidance() {
   const isVi = uiLang === 'vi'
   const lvl = Number(playerProfile?.level || 1)
   const xp = Number(playerProfile?.xp || 0)
-  const next = Number(playerProfile?.nextXp || 50)
-  const prevMilestone = lvl === 1 ? 0 : lvl === 2 ? 50 : lvl === 3 ? 150 : 1000
+  const next = Number(playerProfile?.nextXp || 120)
+  const prevMilestone = lvl === 1 ? 0 : lvl === 2 ? 120 : lvl === 3 ? 350 : 1200
   const pct = Math.max(0, Math.min(100, Math.round(((xp - prevMilestone) / Math.max(1, next - prevMilestone)) * 100)))
   const gymDone = Number(playerProfile?.gymCountToday || 0)
   const hiDone = Number(playerProfile?.hiCountToday || 0)
-  const needToLv2 = Math.max(0, 50 - xp)
-  const needToCanteen = Math.max(0, 150 - xp)
+  const needToLv2 = Math.max(0, 120 - xp)
+  const needToCanteen = Math.max(0, 350 - xp)
 
   const titleEl = document.getElementById('guide-lvl-title')
   const numsEl = document.getElementById('guide-xp-nums')
@@ -2904,7 +2914,7 @@ function renderLiveTaskGuidance() {
       next: lvl === 1 && !session.ticketId,
       icon: '🩺',
       title: isVi ? '1. Check-In Khám Bệnh Tại Lễ Tân (+30 XP)' : '1. Reception Check-In & Consult (+30 XP)',
-      desc: isVi ? 'Khai báo triệu chứng → Lấy số → Khám cùng Bác Sĩ AI để mở khóa Lv.2!' : 'Pick your symptoms → Take a number → Consult with AI Doctor to unlock Lv.2!',
+      desc: isVi ? 'Khai báo triệu chứng → Lấy số → Khám cùng Bác Sĩ để mở khóa Lv.2!' : 'Pick your symptoms → Take a number → Consult with your doctor to unlock Lv.2!',
       btnLabel: isVi ? 'Lễ Tân →' : 'Reception →',
       onClick: () => { manualDrawerEl.classList.add('hidden'); guidePlayerWithNurse(1, 'checkin') },
     },
@@ -3238,7 +3248,7 @@ function findPovFrontTarget() {
     consider(gm.x, gm.z, 3.2, () => ({
       key: `gym:${gm.id}`,
       head: `${gm.icon} ${uiLang === 'vi' ? gm.vi : gm.en}`,
-      sub: 'Tập thể dục trong Phòng Gym (+5 XP/máy/ngày)',
+      sub: uiLang === 'vi' ? 'Tập thể dục trong Phòng Gym (+5 XP/máy/ngày)' : 'Train in the Gym (+5 XP/machine/day)',
       actions: [{ label: `💪 Tập ${uiLang === 'vi' ? gm.vi : gm.en} (+5 XP)`, run: () => void startGymWorkout(gm.id) }],
     }))
   })
@@ -3457,7 +3467,7 @@ document.querySelectorAll('#shout-emotes-pop .emote-btn').forEach((b) => {
 function renderBreakTimeBanner() {
   const pill = document.getElementById('breaktime-pill')
   if (!pill) return
-  const show = false // V26 Step 1: AI Doctor Break Time removed
+  const show = false // V26 Step 1: Doctor Break Time removed
   pill.classList.toggle('hidden', !show)
   if (show) {
     document.getElementById('breaktime-text').textContent = t('breakChip', {
@@ -6417,7 +6427,7 @@ renderLiveTaskGuidance = function () {
     { icon: '🍽️', t: isVi ? `Giao Cơm Căn Tin Lv.3 (còn ${cd.foodTripsLeft ?? 3}/3 ca)` : `Canteen Meals Lv.3 (${cd.foodTripsLeft ?? 3}/3 shifts)`, badge: fmtWait(cd.foodNextInSec || 0), cls: cd.foodNextInSec ? 'wait' : 'done' },
     { icon: '📚', t: isVi ? `Đọc Bệnh Án EBM Lv.3 (${cd.ebmToday || 0}/5 hôm nay)` : `EBM Charts Lv.3 (${cd.ebmToday || 0}/5 today)`, badge: (cd.ebmToday || 0) >= 5 ? '✅ Max' : '+20 XP · +28 🪙', cls: (cd.ebmToday || 0) >= 5 ? 'done' : '' },
     { icon: '🍬', t: isVi ? `Phát Kẹo Khu Trẻ Em (${cd.kidsCandyToday || 0}/3 bé)` : `Give Candy in Kids Zone (${cd.kidsCandyToday || 0}/3)`, badge: (cd.kidsCandyToday || 0) >= 3 ? '✅ Max' : '+12 XP · +15 🪙', cls: (cd.kidsCandyToday || 0) >= 3 ? 'done' : '' },
-    { icon: '🏋️', t: isVi ? `Tập Gym Viện Trưởng (${playerProfile?.gymCountToday || 0}/10 máy)` : `Director Gym (${playerProfile?.gymCountToday || 0}/10)`, badge: (playerProfile?.gymCountToday || 0) >= 10 ? '✅ Max' : '+3 XP/máy', cls: (playerProfile?.gymCountToday || 0) >= 10 ? 'done' : '' },
+    { icon: '🏋️', t: isVi ? `Tập Gym Viện Trưởng (${playerProfile?.gymCountToday || 0}/10 máy)` : `Director Gym (${playerProfile?.gymCountToday || 0}/10)`, badge: (playerProfile?.gymCountToday || 0) >= 10 ? '✅ Max' : (isVi ? '+5 XP/máy' : '+5 XP/machine'), cls: (playerProfile?.gymCountToday || 0) >= 10 ? 'done' : '' },
     { icon: '🙏', t: isVi ? '3F Nhà Nguyện (Viết lời chúc / Thắp nến)' : '3F Prayer Chapel (Anonymous Prayer)', badge: cd.chapelDoneToday ? '✅ Done' : '+10 XP', cls: cd.chapelDoneToday ? 'done' : '' },
   ]
   const block = document.createElement('div')
@@ -7898,3 +7908,528 @@ function renderFun3CardV26() {
 const _bFun3Toggle = document.getElementById('btn-fun3-toggle')
 if (_bFun3Toggle) _bFun3Toggle.onclick = () => { fun3CollapsedV26 = true; renderFun3CardV26() }
 setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
+
+
+// =========================================================================
+// V26 STEP 3A3: 4-FLOOR MAP SYNC, 3D CANDLES + BOOST FLAME, 4F PET HEAL, 1F LAB, SMART GREET
+// =========================================================================
+var activeActionAnimV263 = ''
+var activeActionAnimUntilV263 = 0
+var lastMoveAtV263 = performance.now()
+var _lastIdlePosV263 = { x: 0, z: 5 }
+
+function getSmartGreetContextV263(nowMs, isMoving) {
+  const px = me.group.position.x, pz = me.group.position.z
+  if (isMoving || Math.hypot(px - _lastIdlePosV263.x, pz - _lastIdlePosV263.z) > 0.15) {
+    lastMoveAtV263 = nowMs
+    _lastIdlePosV263 = { x: px, z: pz }
+  }
+  const chatOpen = !document.getElementById('consult-panel')?.classList.contains('hidden')
+  const anyModal = Array.from(document.querySelectorAll('.modal-backdrop')).some((m) => !m.classList.contains('hidden'))
+  const inScreening = Boolean(ticketData && !ticketData.screeningComplete && ['waiting', 'called', 'in_consult'].includes(ticketData.status))
+  const inPublicZone = currentFloor === 1 && !inExamRoom && px >= -14 && px <= 14 && pz >= -7 && pz <= 37
+  const idleMs = nowMs - lastMoveAtV263
+  return { x: px, z: pz, canSmartGreet: Boolean(session.nickname && inPublicZone && !chatOpen && !anyModal && !inScreening && idleMs >= 8000) }
+}
+
+// 100% Unified 4-Floor Minimap + Full Map + Fast Travel from FLOOR_MAP_ZONES_V263!
+renderFloorPlanOnCanvasV19 = function (canvas, floorNum, isFull = false) {
+  if (!canvas) return
+  const ctx = canvas.getContext('2d')
+  const W = canvas.width, H = canvas.height
+  ctx.clearRect(0, 0, W, H)
+  ctx.fillStyle = floorNum === 1 ? '#f0fdf4' : '#f8fafc'
+  ctx.fillRect(0, 0, W, H)
+
+  const minX = floorNum === 1 ? -28 : -26, maxX = floorNum === 1 ? 54 : 26
+  const minZ = floorNum === 1 ? -39 : -22, maxZ = floorNum === 1 ? 40 : 21
+  const mx = (x) => ((x - minX) / (maxX - minX)) * (W - 14) + 7
+  const mz = (z) => ((z - minZ) / (maxZ - minZ)) * (H - 14) + 7
+
+  const zones = FLOOR_MAP_ZONES_V263[floorNum] || FLOOR_MAP_ZONES_V263[1]
+  zones.forEach((z) => {
+    const rx = mx(z.x1), ry = mz(z.z1), rw = mx(z.x2) - rx, rh = mz(z.z2) - ry
+    ctx.fillStyle = z.fill; ctx.fillRect(rx, ry, rw, rh)
+    ctx.strokeStyle = z.stroke; ctx.lineWidth = isFull ? 1.8 : 1.0; ctx.strokeRect(rx, ry, rw, rh)
+    ctx.fillStyle = z.dark ? '#fde047' : '#0f172a'
+    ctx.font = isFull ? 'bold 10px sans-serif' : 'bold 7px sans-serif'
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.fillText(isFull ? z.full : z.short, rx + rw / 2, ry + rh / 2, Math.max(18, rw - 4))
+  })
+
+  // Elevator pin on all 4 floors
+  ctx.fillStyle = '#0f766e'
+  ctx.beginPath(); ctx.arc(mx(ELEVATOR_POS.x), mz(ELEVATOR_POS.z), isFull ? 5 : 3, 0, Math.PI * 2); ctx.fill()
+
+  if (floorNum === currentFloor && me?.group) {
+    const px = mx(me.group.position.x), pz = mz(me.group.position.z)
+    ctx.fillStyle = '#ef4444'
+    ctx.beginPath(); ctx.arc(px, pz, isFull ? 6.5 : 4.2, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke()
+  }
+}
+
+// Fast-Travel click on Full Map for ALL 4 FLOORS (exact FLOOR_MAP_ZONES_V263 bounds!)
+const _fmCanvasV263 = document.getElementById('full-map-canvas')
+if (_fmCanvasV263) {
+  const _fmClone = _fmCanvasV263.cloneNode(true)
+  _fmCanvasV263.parentNode.replaceChild(_fmClone, _fmCanvasV263)
+  _fmClone.style.cursor = 'pointer'
+  _fmClone.addEventListener('click', (e) => {
+    const fl = Number(fullMapFloorV19 || 1)
+    const minX = fl === 1 ? -28 : -26, maxX = fl === 1 ? 54 : 26
+    const minZ = fl === 1 ? -39 : -22, maxZ = fl === 1 ? 40 : 21
+    const rect = _fmClone.getBoundingClientRect()
+    const cx = ((e.clientX - rect.left) / rect.width) * _fmClone.width
+    const cy = ((e.clientY - rect.top) / rect.height) * _fmClone.height
+    const wx = ((cx - 7) / (_fmClone.width - 14)) * (maxX - minX) + minX
+    const wz = ((cy - 7) / (_fmClone.height - 14)) * (maxZ - minZ) + minZ
+    const hit = (FLOOR_MAP_ZONES_V263[fl] || []).find((z) => wx >= z.x1 && wx <= z.x2 && wz >= z.z1 && wz <= z.z2)
+    if (!hit) return
+    if (currentFloor !== fl) switchHospitalFloor(fl)
+    warpPlayerTo(hit.tx, hit.tz, 0)
+    document.getElementById('modal-full-map')?.classList.add('hidden')
+    playDingDong([523, 659])
+    showToast(uiLang === 'vi' ? `⚡ Đã di chuyển tới ${hit.full}!` : `⚡ Moved to ${hit.full}!`, 2400)
+  })
+}
+
+// Update 1F Warp buttons to exact new 1F coords!
+const _wLobby = document.getElementById('warp-lobby'); if (_wLobby) _wLobby.onclick = () => { if (currentFloor !== 1) switchHospitalFloor(1); warpPlayerTo(0, 5, Math.PI) }
+const _wWard = document.getElementById('warp-ward'); if (_wWard) _wWard.onclick = () => { if (currentFloor !== 1) switchHospitalFloor(1); warpPlayerTo(0, 18, 0) }
+const _wCant = document.getElementById('warp-canteen'); if (_wCant) _wCant.onclick = () => { if (currentFloor !== 1) switchHospitalFloor(1); warpPlayerTo(0, 31, 0) }
+const _wGym = document.getElementById('warp-gym'); if (_wGym) _wGym.onclick = () => { if (currentFloor !== 1) switchHospitalFloor(1); warpPlayerTo(20, 22, -Math.PI / 2) }
+
+// Live Sync 4F Chapel 3D Burning Candles (other players see new candles & boosted flames immediately!)
+async function syncChapelCandlesLiveV263() {
+  if (currentFloor !== 4) return
+  try {
+    const r = await fetch('/api/chapel/prayers')
+    if (!r.ok) return
+    const d = await r.json().catch(() => ({}))
+    if (Array.isArray(d.prayers) && typeof world.syncChapelCandles3D === 'function') {
+      world.syncChapelCandles3D(d.prayers)
+    }
+  } catch {}
+}
+setInterval(syncChapelCandlesLiveV263, 4000)
+
+// Switch-floor hook: sync 4F candles immediately on arriving at 4F
+const _origSwitchV263 = switchHospitalFloor
+switchHospitalFloor = function (targetFloor) {
+  _origSwitchV263(targetFloor)
+  if (Number(targetFloor) === 4) setTimeout(() => void syncChapelCandlesLiveV263(), 150)
+}
+
+// 4F Chapel 3D Candle Boost Flame + Bow Animation + 1F Lab Urine Drop-Off!
+const _origHandleInteractV263 = handleInteract
+handleInteract = function (kind, deptId = null, extra = {}) {
+  if (kind === 'chapel_candle' && extra?.prayerId) {
+    activeActionAnimV263 = 'pray_bow'
+    activeActionAnimUntilV263 = performance.now() + 2200
+    me.group.rotation.y = Math.PI
+    void fetch(`/api/chapel/prayers/${encodeURIComponent(extra.prayerId)}/candle`, { method: 'POST' })
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => {
+        if (d?.prayers && typeof world.syncChapelCandles3D === 'function') world.syncChapelCandles3D(d.prayers)
+        playDingDong([523, 659, 784])
+        showAvatarShout(me, uiLang === 'vi' ? '🙏 Tiếp lửa bình an!' : '🙏 Flame boosted!', '', 2800)
+        showToast(uiLang === 'vi' ? '🕯️ Bạn đã chắp tay Tiếp lửa — ngọn nến sáng to hơn rồi!' : '🕯️ You boosted this candle — the flame burns brighter!', 3400)
+      }).catch(() => {})
+    return
+  }
+  return _origHandleInteractV263(kind, deptId, extra)
+}
+
+// Hook Post Prayer -> walk to 3D Candle Stand + Bow Animation + Sync 3D Candles!
+const _origPostPrayerV263 = document.getElementById('btn-post-prayer')?.onclick
+if (document.getElementById('btn-post-prayer')) {
+  document.getElementById('btn-post-prayer').onclick = async () => {
+    if (typeof _origPostPrayerV263 === 'function') await _origPostPrayerV263()
+    if (currentFloor === 4) {
+      me.group.position.set(CHAPEL_CANDLE_ALTAR_POS.x, 0, CHAPEL_CANDLE_ALTAR_POS.z + 1.4)
+      me.group.rotation.y = Math.PI
+      activeActionAnimV263 = 'pray_bow'
+      activeActionAnimUntilV263 = performance.now() + 2600
+      void syncChapelCandlesLiveV263()
+    }
+  }
+}
+
+// Hook 4F Pet Care -> Crouch Heal/Feed Animation + Rising Hearts + Healed Pet Follows!
+const _origPetCareV263 = document.getElementById('btn-pet-care')?.onclick
+if (document.getElementById('btn-pet-care')) {
+  document.getElementById('btn-pet-care').onclick = async () => {
+    const petId = activeRooftopPet?.id
+    activeActionAnimV263 = 'crouch_heal'
+    activeActionAnimUntilV263 = performance.now() + 2600
+    if (typeof _origPetCareV263 === 'function') await _origPetCareV263()
+    if (petId && typeof world.markRooftopPetHealed === 'function') {
+      world.markRooftopPetHealed(petId, true)
+    }
+  }
+}
+
+// Spawn directly inside 1F Main Lobby facing Reception & Giant TV (never parking lot!)
+if (currentFloor === 1 && me.group.position.x > 16) {
+  me.group.position.set(0, 0, 5.0)
+  me.group.rotation.y = Math.PI
+  if (typeof camCtrl.snapCamera === 'function') camCtrl.snapCamera(0, 0, 5.0, 0, 0.36, 9.2, camera)
+}
+
+
+// =========================================================================
+// V26_STEP3B_FIXES: DEDUP, URGENT PATH + BADGES, REALTIME MEI PING + UNREAD,
+// FIXED MONOTONIC QUEUE/ETA, PERSISTENT PAGER, RECEPTION BTN, EN/VI, HIDE BANNER, 3D LOADER
+// =========================================================================
+var lastQueuePosV263b = null
+var minAheadSeenByTicketV263b = new Map()
+var lastSeenIncomingMsgIdV263b = ''
+var unreadConsultCountV263b = 0
+var urgentCheckinPendingV263b = false
+
+// 1. Hide 3D loading indicator as soon as first WebGL frame completes!
+requestAnimationFrame(() => {
+  setTimeout(() => {
+    const lb = document.getElementById('world-loading-badge')
+    if (lb) { lb.style.opacity = '0'; setTimeout(() => lb.classList.add('hidden'), 380) }
+  }, 180)
+})
+
+// 2. Monotonic Queue Position & Fixed ETA Range Bar
+function applyQueuePosV263b(qp, tkt) {
+  if (!qp || !tkt) return
+  let ahead = Number(qp.aheadCount ?? 0)
+  const prevMin = minAheadSeenByTicketV263b.get(tkt.id)
+  if (typeof prevMin === 'number' && ahead > prevMin) ahead = prevMin
+  minAheadSeenByTicketV263b.set(tkt.id, ahead)
+  const isUrg = Boolean(tkt.urgentFlag || tkt.urgency === 'urgent')
+  const waitRangeEn = isUrg && ahead === 0 ? 'priority · approx. 2–5 min'
+    : ahead === 0 ? "you're next · approx. 3–5 min"
+    : ahead <= 2 ? `${ahead} ahead of you · approx. 5–10 min`
+    : `${ahead} ahead of you · approx. 10–15 min`
+  const waitRangeVi = isUrg && ahead === 0 ? 'ưu tiên · khoảng 2–5 phút'
+    : ahead === 0 ? 'đến lượt tiếp theo · khoảng 3–5 phút'
+    : ahead <= 2 ? `${ahead} người trước bạn · khoảng 5–10 phút`
+    : `${ahead} người trước bạn · khoảng 10–15 phút`
+  lastQueuePosV263b = { aheadCount: ahead, queuePosition: ahead + 1, waitRangeEn, waitRangeVi }
+  renderQueueAndUrgentBadgesV263b()
+}
+
+function renderQueueAndUrgentBadgesV263b() {
+  const isVi = uiLang === 'vi'
+  const hasActive = Boolean(ticketData && ['waiting', 'called', 'in_consult'].includes(ticketData.status))
+  const isUrg = Boolean(hasActive && (ticketData.urgentFlag || ticketData.urgency === 'urgent'))
+
+  document.getElementById('hud-urgent-badge')?.classList.toggle('hidden', !isUrg)
+  document.getElementById('room-urgent-badge')?.classList.toggle('hidden', !isUrg)
+  document.getElementById('doctor-pager-urgent')?.classList.toggle('hidden', !isUrg)
+
+  const qBar = document.getElementById('consult-queue-bar')
+  const qTxt = document.getElementById('consult-queue-text')
+  const escBtn = document.getElementById('btn-escalate-urgent')
+  if (qBar && qTxt) {
+    const showQ = hasActive && !ticketData.doctorRepliedYet
+    qBar.classList.toggle('hidden', !showQ)
+    if (showQ) {
+      const range = lastQueuePosV263b ? (isVi ? lastQueuePosV263b.waitRangeVi : lastQueuePosV263b.waitRangeEn) : (isVi ? 'khoảng 3–5 phút' : 'approx. 3–5 min')
+      qTxt.textContent = isVi ? `📋 Hàng đợi: ${range}` : `📋 Queue: ${range}`
+    }
+  }
+  if (escBtn) {
+    escBtn.classList.toggle('hidden', !hasActive || isUrg)
+    escBtn.textContent = t('urgentBtnShort')
+  }
+  // Never prefill birth year
+  const byInp = document.getElementById('room-birthyear')
+  if (byInp && !ticketData?.intake?.birth_year && byInp.value === '1998') byInp.value = ''
+  // Never let solo-spot-pill overlap chat header
+  const chatOpen = !document.getElementById('consult-panel')?.classList.contains('hidden')
+  if (chatOpen) document.getElementById('solo-spot-pill')?.classList.add('hidden')
+  // Always hide check-in reminder banners everywhere once checked in
+  if (session.ticketId || playerProfile?.hasCheckedIn) {
+    document.getElementById('checkin-remind-bar')?.classList.add('hidden')
+    document.getElementById('urgent-banner')?.classList.add('hidden')
+  }
+}
+
+// 3. Realtime Mei Ping + Doctor Reply Detection & Unread Badge (works in Explore Freely & Walk Around!)
+checkDoctorPagerBuzzV26 = function (tkt) {
+  if (!tkt || !Array.isArray(tkt.messages)) { updateDoctorPagerV26(); return }
+  const incoming = tkt.messages.filter((m) =>
+    (m.role === 'doctor' || m.role === 'director' || m.kind === 'mei_nudge' || m.kind === 'urgent_warning') &&
+    !(m.kind === 'screening_questions' || m.kind === 'screening_done')
+  )
+  const latest = incoming[incoming.length - 1]
+  if (latest && latest.id !== lastSeenIncomingMsgIdV263b) {
+    const isFirst = !lastSeenIncomingMsgIdV263b
+    const prevIdx = incoming.findIndex((m) => m.id === lastSeenIncomingMsgIdV263b)
+    const newlyArrived = isFirst ? 0 : Math.max(1, incoming.length - 1 - prevIdx)
+    lastSeenIncomingMsgIdV263b = latest.id
+    const chatVisible = !document.getElementById('consult-panel')?.classList.contains('hidden')
+    if (!isFirst) {
+      if (chatVisible) {
+        renderConsultHud()
+      } else {
+        unreadConsultCountV263b += newlyArrived
+        pagerHasUnreadV26 = true
+        playDingDong([659, 880, 1046])
+        const isMei = latest.kind === 'mei_nudge'
+        showToast(
+          uiLang === 'vi'
+            ? (isMei ? '👩‍⚕️ Y tá Mei vừa nhắn cập nhật hàng chờ! Bấm Mở Chat để xem.' : '📟 Bác Sĩ SunnyCare vừa nhắn tin cho bạn!')
+            : (isMei ? '👩‍⚕️ Nurse Mei sent a queue update! Tap Open Doctor Chat.' : '📟 Your SunnyCare doctor just replied!'),
+          5200
+        )
+      }
+    }
+  }
+  renderQueueAndUrgentBadgesV263b()
+  updateDoctorPagerV26()
+}
+
+// 4. Persistent Floating Pager & Reopen Chat Pill (ALWAYS visible on all 4 floors whenever a ticket exists & chat is closed!)
+updateDoctorPagerV26 = function () {
+  const pill = document.getElementById('doctor-pager-pill')
+  const txtEl = document.getElementById('doctor-pager-text')
+  const badgeEl = document.getElementById('pager-unread-badge')
+  const docLink = document.getElementById('btn-sum-doctolib')
+  if (docLink) {
+    docLink.href = getDoctolibSearchUrlV26(ticketData?.department || session.department || 'internal')
+    docLink.textContent = uiLang === 'vi' ? '🔎 Tìm bác sĩ chuyên khoa thật trên Doctolib ↗' : '🔎 Find a Real Specialist on Doctolib ↗'
+  }
+  if (!pill || !txtEl) return
+  const chatVisible = !document.getElementById('consult-panel')?.classList.contains('hidden')
+  const hasTicket = Boolean(session.ticketId && (!ticketData || !['completed', 'left'].includes(ticketData.status)))
+  if (!hasTicket || chatVisible) {
+    pill.classList.add('hidden')
+    return
+  }
+  pill.classList.remove('hidden')
+  const isVi = uiLang === 'vi'
+  const qShort = lastQueuePosV263b ? ` · ${isVi ? lastQueuePosV263b.waitRangeVi : lastQueuePosV263b.waitRangeEn}` : ''
+  if (badgeEl) {
+    badgeEl.textContent = String(unreadConsultCountV263b)
+    badgeEl.classList.toggle('hidden', unreadConsultCountV263b <= 0)
+  }
+  if (unreadConsultCountV263b > 0 || pagerHasUnreadV26) {
+    pill.style.background = '#0f766e'; pill.style.color = '#ffffff'; pill.style.borderColor = '#fef08a'
+    txtEl.textContent = isVi ? `🔔 Tin mới từ phòng khám! Mở Chat` : `🔔 New clinic message! Open Chat`
+  } else {
+    pill.style.background = '#ffffff'; pill.style.color = '#134e4a'; pill.style.borderColor = '#0d9488'
+    txtEl.textContent = isVi ? `💬 Mở Chat Bác Sĩ (#${session.ticketCode || ''})${qShort}` : `💬 Open Doctor Chat (#${session.ticketCode || ''})${qShort}`
+  }
+}
+
+const _bPagerV263b = document.getElementById('doctor-pager-pill')
+if (_bPagerV263b) {
+  _bPagerV263b.onclick = () => {
+    unreadConsultCountV263b = 0
+    pagerHasUnreadV26 = false
+    consultMinimized = false
+    document.getElementById('consult-panel')?.classList.remove('hidden')
+    document.getElementById('solo-spot-pill')?.classList.add('hidden')
+    renderConsultHud()
+    renderQueueAndUrgentBadgesV263b()
+    updateDoctorPagerV26()
+  }
+}
+
+// 5. Real Dedup Check-In Guard + True Urgent Escalation Path
+const _origOpenCheckinV263b = openCheckinModal
+openCheckinModal = function (forceUrgentBypass = false) {
+  urgentCheckinPendingV263b = Boolean(forceUrgentBypass)
+  _origOpenCheckinV263b()
+  const dedupBox = document.getElementById('ci-dedup-box')
+  const hasActive = Boolean(session.ticketId && ticketData && ['waiting', 'called', 'in_consult'].includes(ticketData.status))
+  if (dedupBox && hasActive && !forceUrgentBypass) {
+    const isVi = uiLang === 'vi'
+    document.getElementById('ci-step-1')?.classList.add('hidden')
+    document.getElementById('ci-step-2')?.classList.add('hidden')
+    dedupBox.classList.remove('hidden')
+    document.getElementById('ci-dedup-title').textContent = isVi
+      ? `🩺 Bạn đang có vé số #${ticketData.ticketCode}`
+      : `🩺 You already have active ticket #${ticketData.ticketCode}`
+    document.getElementById('ci-dedup-body').textContent = isVi
+      ? 'Mỗi người chỉ mở 1 vé khám thường cùng lúc để giữ hàng đợi công bằng. Bạn có thể quay lại phòng khám của mình, hoặc chọn đường khẩn cấp nếu triệu chứng trở nặng.'
+      : 'One routine ticket is allowed at a time to keep the queue fair. Return to your clinic room, or use the urgent path if your symptoms worsened.'
+    document.getElementById('btn-dedup-open-clinic').textContent = isVi ? `🚪 Vào Phòng Khám Của Tôi (#${ticketData.ticketCode}) →` : `🚪 Go to My Clinic Room (#${ticketData.ticketCode}) →`
+    document.getElementById('btn-dedup-urgent').textContent = isVi ? '🚨 Tôi trở nặng / Triệu chứng mới khẩn cấp' : "🚨 I'm getting worse / New urgent symptom"
+  } else if (dedupBox) {
+    dedupBox.classList.add('hidden')
+  }
+}
+
+document.getElementById('btn-dedup-open-clinic')?.addEventListener('click', () => {
+  document.getElementById('modal-checkin')?.classList.add('hidden')
+  unreadConsultCountV263b = 0; pagerHasUnreadV26 = false; consultMinimized = false
+  document.getElementById('consult-panel')?.classList.remove('hidden')
+  renderConsultHud(); renderQueueAndUrgentBadgesV263b(); updateDoctorPagerV26()
+})
+
+async function triggerUrgentEscalationV263b(noteText = '') {
+  if (!session.ticketId) { openCheckinModal(true); return }
+  await ensurePlayerSessionToken()
+  const r = await fetch(`/api/ticket/${encodeURIComponent(session.ticketId)}/escalate-urgent`, {
+    method: 'POST',
+    headers: getPlayerAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ note: noteText }),
+  }).catch(() => null)
+  const d = r ? await r.json().catch(() => ({})) : {}
+  if (r && r.ok && d.ticket) {
+    ticketData = d.ticket
+    if (d.queuePosition) applyQueuePosV263b(d.queuePosition, ticketData)
+    document.getElementById('modal-checkin')?.classList.add('hidden')
+    document.getElementById('consult-panel')?.classList.remove('hidden')
+    renderConsultHud(); renderQueueAndUrgentBadgesV263b(); updateDoctorPagerV26()
+    playDingDong([784, 987, 1175])
+    showToast(uiLang === 'vi' ? `🚨 Vé #${ticketData.ticketCode} đã được nâng lên URGENT!` : `🚨 Ticket #${ticketData.ticketCode} upgraded to URGENT!`, 4600)
+  }
+}
+
+document.getElementById('btn-dedup-urgent')?.addEventListener('click', () => void triggerUrgentEscalationV263b())
+document.getElementById('btn-escalate-urgent')?.addEventListener('click', () => void triggerUrgentEscalationV263b())
+
+// Patch check-in submit to handle server duplicateMerged + forceUrgent cleanly!
+const _ciSubmitEl = document.getElementById('btn-submit-checkin')
+if (_ciSubmitEl) {
+  _ciSubmitEl.onclick = async () => {
+    if (_submittingCheckinV25) return
+    const errEl = document.getElementById('ci-err'); errEl.classList.add('hidden')
+    const note = document.getElementById('ci-symptoms').value.trim()
+    const chosenArr = Array.from(pickedSymptoms)
+    if (chosenArr.length === 0 && note.length < 2) { errEl.textContent = t('ciPickOneErr'); errEl.classList.remove('hidden'); return }
+    _submittingCheckinV25 = true; _ciSubmitEl.disabled = true
+    await ensurePlayerSessionToken()
+    try {
+      const res = await fetch('/api/ticket', {
+        method: 'POST',
+        headers: getPlayerAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          playerId: session.playerId, nickname: session.nickname || 'Visitor',
+          bodySystem: pickedSystem?.id || 'general',
+          bodySystemLabel: pickedSystem ? (uiLang === 'vi' ? pickedSystem.vi : pickedSystem.en) : '',
+          selectedSymptoms: chosenArr, symptoms: note, language: uiLang, color: selectedColor,
+          isUnder18: Boolean(checkinIsUnder18V26),
+          forceUrgent: Boolean(urgentCheckinPendingV263b),
+          urgentMode: urgentCheckinPendingV263b ? 'new' : 'routine',
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.status === 403 && data.banned) { showBannedOverlay(data.error); return }
+      if (!res.ok) { errEl.textContent = data.error || 'Could not submit check-in.'; errEl.classList.remove('hidden'); return }
+      if (data.playerToken && !playerAuthToken) { guestSessionToken = data.playerToken; try { localStorage.setItem(GUEST_TOKEN_KEY, guestSessionToken) } catch {} }
+      ticketData = data.ticket
+      session.ticketId = ticketData.id; session.ticketCode = ticketData.ticketCode; session.department = ticketData.department || 'internal'
+      session.m1Failed = false; session.m1DeadlineAt = 0; tvTurnReached = true; saveSession()
+      if (data.profile) applyPlayerProfile(data.profile, data.leveledUp)
+      if (data.queuePosition) applyQueuePosV263b(data.queuePosition, ticketData)
+      if (data.duplicateMerged) {
+        openCheckinModal(false)
+        showToast(uiLang === 'vi' ? `ℹ️ Bạn đang có vé #${ticketData.ticketCode} đang hoạt động!` : `ℹ️ You already have active ticket #${ticketData.ticketCode}!`, 4200)
+        return
+      }
+      urgentCheckinPendingV263b = false
+      updateSpriteText(me.nameTag, `#${session.ticketCode} ${session.nickname}`, 'rgba(255,255,255,0.95)', '#0f172a')
+      document.getElementById('modal-checkin')?.classList.add('hidden')
+      playDingDong([523, 659, 784]); refreshQueueTv3D(); updateMissionHud()
+      await enterExamRoom(true)
+      renderQueueAndUrgentBadgesV263b(); updateDoctorPagerV26()
+    } finally {
+      _submittingCheckinV25 = false; _ciSubmitEl.disabled = false
+    }
+  }
+}
+
+// 6. Fix Reception "Not yet, I have a question" button — guaranteed real response!
+const _bRecepAsk = document.getElementById('btn-recep-ask-more')
+if (_bRecepAsk) {
+  _bRecepAsk.onclick = async () => {
+    const errEl = document.getElementById('recep-err')
+    if (errEl) errEl.classList.add('hidden')
+    if (!session.ticketId) {
+      document.getElementById('modal-receptionist')?.classList.add('hidden')
+      showToast(uiLang === 'vi' ? '🩺 Hãy chọn triệu chứng để bắt đầu trao đổi với Bác Sĩ nhé!' : '🩺 Pick your symptoms to start chatting with your doctor!', 3600)
+      openCheckinModal(false)
+      return
+    }
+    _bRecepAsk.disabled = true
+    try {
+      await ensurePlayerSessionToken()
+      const res = await fetch(`/api/ticket/${encodeURIComponent(session.ticketId)}/request-reentry`, {
+        method: 'POST', headers: getPlayerAuthHeaders({ 'Content-Type': 'application/json' }), body: '{}',
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        if (errEl) { errEl.textContent = data.error || 'Could not re-enter right now.'; errEl.classList.remove('hidden') }
+        showToast(data.error || 'Could not re-enter right now.', 3800)
+        return
+      }
+      ticketData = data.ticket
+      document.getElementById('modal-receptionist')?.classList.add('hidden')
+      showToast(data.placement === 'side_chair' ? t('toastSideChairRes', { slot: data.sideChair }) : t('toastDocFree'), 3600)
+      unreadConsultCountV263b = 0; pagerHasUnreadV26 = false; consultMinimized = false
+      await enterExamRoom(true)
+      document.getElementById('consult-panel')?.classList.remove('hidden')
+      document.getElementById('chat-input')?.focus()
+      renderConsultHud(); renderQueueAndUrgentBadgesV263b(); updateDoctorPagerV26()
+    } catch {
+      showToast(uiLang === 'vi' ? 'Lỗi kết nối — thử bấm lại nhé!' : 'Network error — please try again!', 3400)
+    } finally {
+      _bRecepAsk.disabled = false
+    }
+  }
+}
+
+// 7. Visible EN / VI Switcher in HUD & Menu + Full Sync on Language Switch & Reload
+function syncAllLangButtonsV263b() {
+  const isVi = uiLang === 'vi'
+  const hudBtn = document.getElementById('btn-hud-lang-toggle')
+  if (hudBtn) hudBtn.textContent = isVi ? '🇻🇳 VI' : '🇺🇸 EN'
+  const mEn = document.getElementById('btn-menu-lang-en')
+  const mVi = document.getElementById('btn-menu-lang-vi')
+  if (mEn) mEn.className = isVi ? 'btn' : 'btn btn-teal'
+  if (mVi) mVi.className = isVi ? 'btn btn-teal' : 'btn'
+  const badge = document.getElementById('room-badge')
+  if (badge && !ticketData?.sideChair) badge.textContent = t('withAiDoctor')
+  renderQueueAndUrgentBadgesV263b()
+  updateDoctorPagerV26()
+}
+
+document.getElementById('btn-hud-lang-toggle')?.addEventListener('click', () => {
+  applyUiLanguage(uiLang === 'vi' ? 'en' : 'vi')
+  syncAllLangButtonsV263b()
+})
+document.getElementById('btn-menu-lang-en')?.addEventListener('click', () => { applyUiLanguage('en'); syncAllLangButtonsV263b() })
+document.getElementById('btn-menu-lang-vi')?.addEventListener('click', () => { applyUiLanguage('vi'); syncAllLangButtonsV263b() })
+
+const _origApplyLangV263b = applyUiLanguage
+applyUiLanguage = function (lang) {
+  _origApplyLangV263b(lang)
+  syncAllLangButtonsV263b()
+}
+const _origRenderConsultV263b = renderConsultHud
+renderConsultHud = function () {
+  _origRenderConsultV263b()
+  renderQueueAndUrgentBadgesV263b()
+}
+const _origCheckSoloV263b = checkSoloSpotterPillV16
+checkSoloSpotterPillV16 = function () {
+  if (!document.getElementById('consult-panel')?.classList.contains('hidden')) {
+    document.getElementById('solo-spot-pill')?.classList.add('hidden')
+    return
+  }
+  _origCheckSoloV263b()
+}
+const _origCheckinBarV263b = updateCheckinRemindBarV17
+updateCheckinRemindBarV17 = function () {
+  if (session.ticketId || playerProfile?.hasCheckedIn) {
+    document.getElementById('checkin-remind-bar')?.classList.add('hidden')
+    return
+  }
+  _origCheckinBarV263b()
+}
+
+syncAllLangButtonsV263b()
+renderQueueAndUrgentBadgesV263b()
+updateDoctorPagerV26()

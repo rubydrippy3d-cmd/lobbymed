@@ -347,7 +347,7 @@ function buildRedFlagWarningMsg(lang, isSelfHarm) {
 function computeQueuePosition(store, ticket) {
   if (!ticket) return { aheadCount: 0, queuePosition: 1, waitRangeEn: 'a few minutes', waitRangeVi: 'trong ít phút tới' }
   const active = (store.tickets || []).filter((t) =>
-    ['waiting', 'called', 'in_consult'].includes(t.status) && !t.doctorRepliedYet
+    ['waiting', 'called', 'in_consult'].includes(t.status) && !t.doctorRepliedYet && (Date.now() - Date.parse(t.updatedAt || t.createdAt || 0)) < 6 * 3600 * 1000
   )
   const myTs = Date.parse(ticket.createdAt || 0)
   const myUrg = Boolean(ticket.urgentFlag || ticket.urgency === 'urgent')
@@ -536,7 +536,7 @@ const wakeSignalFile = join(dataDir, 'muse_wake_signal.json')
 
 const PRAYER_TTL_MS = 24 * 60 * 60 * 1000
 const COOLDOWN_12H_MS = 12 * 60 * 60 * 1000
-const ALLOWED_ROOFTOP_PET_IDS = new Set(['pet-bong', 'pet-muc', 'pet-cam', 'pet-sua', 'pet-mochi', 'pet-bo', 'pet-xam', 'pet-banhmi'])
+const ALLOWED_ROOFTOP_PET_IDS = new Set(['pet-bong', 'pet-muc', 'pet-cam', 'pet-sua', 'pet-mochi', 'pet-bo', 'pet-xam', 'pet-banhmi', 'pet-kem'])
 
 function getActiveChapelPrayers(store) {
   const now = Date.now()
@@ -1463,6 +1463,26 @@ function recordPlayerVisit(store, playerId, isNewSession) {
 }
 
 let lastGoodStoreCache = null
+let _layoutV263BackedUp = false
+function migrateCustomLayoutV263(rawLayout) {
+  const prev = rawLayout && typeof rawLayout === 'object' ? rawLayout : null
+  const prevSchema = Number(prev?.schemaVersion || 0)
+  if (prev && prevSchema >= 263) {
+    return { schemaVersion: 263, version: 0, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customDoors: [], customNpcs: [], ...prev }
+  }
+  if (prev && !_layoutV263BackedUp) {
+    _layoutV263BackedUp = true
+    try {
+      mkdirSync(dataDir, { recursive: true })
+      const bakPath = join(dataDir, `custom_layout_backup_pre263_${Date.now()}.json`)
+      writeFileSync(bakPath, JSON.stringify({ backedUpAt: new Date().toISOString(), previousSchemaVersion: prevSchema, customLayout: prev }, null, 2))
+      console.log(`[V263 MIGRATION] Backed up old customLayout (schemaVersion ${prevSchema}) -> ${bakPath} and reset layout to 4-floor schemaVersion 263 (tickets & patients untouched).`)
+    } catch (e) {
+      console.warn('[V263 MIGRATION] Could not write layout backup:', e?.message)
+    }
+  }
+  return { schemaVersion: 263, version: Number(prev?.version || 0) + 1, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customDoors: [], customNpcs: Array.isArray(prev?.customNpcs) ? prev.customNpcs : [] }
+}
 
 function defaultStoreShape() {
   return {
@@ -1517,9 +1537,7 @@ function readStore() {
       restroomStalls: parsed?.restroomStalls && typeof parsed.restroomStalls === 'object' ? parsed.restroomStalls : base.restroomStalls,
       museWakeConfig: parsed?.museWakeConfig && typeof parsed.museWakeConfig === 'object' ? parsed.museWakeConfig : base.museWakeConfig,
       chapelPrayers: Array.isArray(parsed?.chapelPrayers) ? parsed.chapelPrayers : [],
-      customLayout: parsed?.customLayout && typeof parsed.customLayout === 'object' && Number(parsed.customLayout.schemaVersion || 0) >= 252
-        ? { schemaVersion: 252, version: 0, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customDoors: [], customNpcs: [], ...parsed.customLayout }
-        : { schemaVersion: 252, version: Number(parsed?.customLayout?.version || 0) + 1, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customDoors: [], customNpcs: Array.isArray(parsed?.customLayout?.customNpcs) ? parsed.customLayout.customNpcs : [] },
+      customLayout: migrateCustomLayoutV263(parsed?.customLayout),
       analytics: normalizeAnalytics(parsed?.analytics),
     }
     lastGoodStoreCache = merged
@@ -3816,12 +3834,12 @@ const server = createServer(async (req, res) => {
       const curLvl = computePlayerLevel(p).level
       if (petId && !ALLOWED_ROOFTOP_PET_IDS.has(petId)) return sendJson(res, 400, { error: 'Invalid petId' })
       const cares = Number(p.petCareCounts?.[petId] || 0)
-      const canAdoptFree = cares >= 3 || curLvl >= 2
+      const canAdoptFree = cares >= 3
       if (petId && !canAdoptFree) {
         if (body.buyCollar && Number(p.coins || 0) >= 150) {
           p.coins = Math.max(0, Number(p.coins || 0) - 150)
         } else {
-          return sendJson(res, 403, { error: `🐾 Care for this pet ${Math.max(1, 3 - cares)} more time(s) (or reach Lv.2 / buy Pet Collar 150 🪙) to adopt!` })
+          return sendJson(res, 403, { error: `🐾 Care for this pet ${Math.max(1, 3 - cares)} more time(s) (${cares}/3) to adopt across all 4 floors!` })
         }
       }
       p.adoptedPetId = petId
@@ -4088,6 +4106,8 @@ const server = createServer(async (req, res) => {
         const nowEsc = new Date().toISOString()
         activeExisting.urgentFlag = true
         activeExisting.urgency = 'urgent'
+        activeExisting.screeningStage = 'done'
+        activeExisting.screeningComplete = true
         activeExisting.messages.push({ id: `msg-${randomUUID().slice(0, 8)}`, role: 'patient', kind: 'urgent_escalation', text: symptoms, at: nowEsc })
         activeExisting.messages.push(buildRedFlagWarningMsg(activeExisting.language || 'en', false))
         activeExisting.updatedAt = nowEsc
@@ -4134,8 +4154,9 @@ const server = createServer(async (req, res) => {
         searchHistory: [],
         bandageZone: 'none',
         status: 'in_consult',
-        screeningStage: 1,
-        screeningComplete: false,
+        // V26_STEP3B_URGENT_SKIP_SCREEN
+        screeningStage: forceUrgent ? 'done' : 1,
+        screeningComplete: Boolean(forceUrgent),
         screeningAnswers: [],
         urgentFlag: forceUrgent,
         urgency: forceUrgent ? 'urgent' : 'routine',
@@ -4151,11 +4172,25 @@ const server = createServer(async (req, res) => {
         clinicAdvice: null, labSubmission: null, labResult: null, notification: '',
         sideChair: null, sideChairReason: null, turnDeadlineAt: null, lastDoctorMessageAt: null, pingedAt: null,
       }
-      ticket.messages.push(buildScreeningGreetingMsg(ticket))
-      store.tickets.unshift(ticket)
       if (forceUrgent) {
-        ticket.messages.push(buildRedFlagWarningMsg(ticket.language, false))
+        ticket.screeningCompletedAt = nowIso
+        const isViU = ticket.language === 'vi'
+        const selfHarmU = /self.?harm|suicid|tự\s*(?:hại|làm\s*hại|tử)/i.test(symptoms)
+        ticket.messages.push(buildRedFlagWarningMsg(ticket.language, selfHarmU))
+        ticket.messages.push({
+          id: `msg-${randomUUID().slice(0, 8)}`,
+          role: 'doctor',
+          kind: 'urgent_ack',
+          screeningAuto: true,
+          text: isViU
+            ? `Chào ${ticket.nickname}, ca khẩn #${ticket.ticketCode} của bạn đã được gắn nhãn URGENT và ưu tiên đầu hàng chờ. Bác sĩ sẽ xem hồ sơ ngay — bạn có thể mô tả thêm triệu chứng mới bên dưới nếu an toàn.`
+            : `Hi ${ticket.nickname}, your urgent case #${ticket.ticketCode} is marked URGENT at the top of the queue. Your doctor is reviewing it first — add any new details below if it is safe to do so.`,
+          at: new Date().toISOString(),
+        })
+      } else {
+        ticket.messages.push(buildScreeningGreetingMsg(ticket))
       }
+      store.tickets.unshift(ticket)
       const ciProf = ensurePlayerProfile(store, playerId, nickname)
       const firstOrCooled = !ciProf.lastCheckinXpAt || (Date.now() - Number(ciProf.lastCheckinXpAt)) > 600000
       ciProf.hasCheckedIn = true
@@ -4229,6 +4264,8 @@ const server = createServer(async (req, res) => {
       const nowIso = new Date().toISOString()
       ticket.urgentFlag = true
       ticket.urgency = 'urgent'
+      ticket.screeningStage = 'done'
+      ticket.screeningComplete = true
       if (!['waiting', 'called', 'in_consult'].includes(ticket.status)) ticket.status = 'in_consult'
       const isVi = ticket.language === 'vi'
       const pTxt = note || (isVi ? '🚨 Triệu chứng của mình đang trở nặng hơn!' : '🚨 My symptoms are getting worse!')
@@ -4941,7 +4978,7 @@ const server = createServer(async (req, res) => {
         const body = await readBody(req)
         const store = readStore()
         if (body.reset) {
-          store.customLayout = { schemaVersion: 252, version: Number(store.customLayout?.version || 0) + 1, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customDoors: [], customNpcs: [] }
+          store.customLayout = { schemaVersion: 263, version: Number(store.customLayout?.version || 0) + 1, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customDoors: [], customNpcs: [] }
         } else {
           const cur = store.customLayout && typeof store.customLayout === 'object' ? store.customLayout : { version: 0, wingTransforms: {}, objectTransforms: {}, customBlocks: [], customNpcs: [] }
           const wingTransforms = body.wingTransforms && typeof body.wingTransforms === 'object' ? body.wingTransforms : (cur.wingTransforms || {})
@@ -4950,7 +4987,7 @@ const server = createServer(async (req, res) => {
           const customDoors = Array.isArray(body.customDoors) ? body.customDoors.slice(0, 60) : (cur.customDoors || [])
           const customNpcs = Array.isArray(body.customNpcs) ? body.customNpcs.slice(0, 40) : (cur.customNpcs || [])
           store.customLayout = {
-            schemaVersion: 252,
+            schemaVersion: 263,
             version: Number(cur.version || 0) + 1,
             wingTransforms,
             objectTransforms,
