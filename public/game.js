@@ -7920,6 +7920,8 @@ var _lastIdlePosV263 = { x: 0, z: 5 }
 
 function getSmartGreetContextV263(nowMs, isMoving) {
   const px = me.group.position.x, pz = me.group.position.z
+  if (!_lastIdlePosV263) _lastIdlePosV263 = { x: px, z: pz }
+  if (!lastMoveAtV263) lastMoveAtV263 = nowMs
   if (isMoving || Math.hypot(px - _lastIdlePosV263.x, pz - _lastIdlePosV263.z) > 0.15) {
     lastMoveAtV263 = nowMs
     _lastIdlePosV263 = { x: px, z: pz }
@@ -8099,6 +8101,7 @@ requestAnimationFrame(() => {
 // 2. Monotonic Queue Position & Fixed ETA Range Bar
 function applyQueuePosV263b(qp, tkt) {
   if (!qp || !tkt) return
+  if (!minAheadSeenByTicketV263b) minAheadSeenByTicketV263b = new Map()
   let ahead = Number(qp.aheadCount ?? 0)
   const prevMin = minAheadSeenByTicketV263b.get(tkt.id)
   if (typeof prevMin === 'number' && ahead > prevMin) ahead = prevMin
@@ -8433,3 +8436,9 @@ updateCheckinRemindBarV17 = function () {
 syncAllLangButtonsV263b()
 renderQueueAndUrgentBadgesV263b()
 updateDoctorPagerV26()
+
+// V263B3_MINIMAP_INIT
+try {
+  const _mInit = document.getElementById('minimap-canvas')
+  if (_mInit && typeof renderFloorPlanOnCanvasV19 === 'function') renderFloorPlanOnCanvasV19(_mInit, currentFloor, false)
+} catch {}
