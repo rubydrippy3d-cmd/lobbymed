@@ -723,10 +723,18 @@ document.getElementById('btn-submit-checkin').onclick = async () => {
     guestSessionToken = data.playerToken
     try { localStorage.setItem(GUEST_TOKEN_KEY, guestSessionToken) } catch {}
   }
+  // [V26_1A_CHECKIN_DUP_RESPONSE]
   ticketData = data.ticket
+  if (data.queueStatus) window.__lastQueueStatusV261A = data.queueStatus
   session.ticketId = ticketData.id
   session.ticketCode = ticketData.ticketCode
   session.department = ticketData.department || 'internal'
+  if (data.duplicateMerged) {
+    saveSession()
+    document.getElementById('modal-checkin').classList.add('hidden')
+    openActiveTicketDedupModalV261A()
+    return
+  }
   tvTurnReached = true
   tvSkippedMine = false
   session.m1Failed = false
@@ -755,8 +763,9 @@ document.getElementById('btn-submit-checkin').onclick = async () => {
 function isDoctorDoorUnlocked() {
   return Boolean(ticketData && ['called', 'in_consult'].includes(ticketData.status))
 }
+// [V26_1A_RETURNING_CHECK]
 function isReturningPatient() {
-  return Boolean(ticketData && ['awaiting_labs', 'report_ready', 'completed'].includes(ticketData.status))
+  return Boolean(ticketData && ['awaiting_labs', 'report_ready'].includes(ticketData.status))
 }
 function getMyDeptId() {
   return ticketData?.department || session.department || 'internal'
@@ -779,8 +788,9 @@ function handleInteract(kind, deptId = null, extra = {}) {
   if (kind === 'rooftop_pet') { openRooftopPetModal(extra.petId); return }
   if (kind === 'nurse_help') { openNurseGuideCard(); return }
   if (kind === 'checkin') {
+    // [V26_1A_CHECKIN_DEDUP_GATE]
     if (isReturningPatient()) openReceptionistModal()
-    else if (isDoctorDoorUnlocked()) void enterExamRoom(true)
+    else if (ticketData && ['waiting', 'called', 'in_consult'].includes(ticketData.status)) openActiveTicketDedupModalV261A()
     else if (false && !session.ticketId && session.m1Failed) {
       showToast(t('m1FailRecepToast', { mine: myReceptionQueueCode }), 4200)
     } else if (!tvTurnReached && !session.ticketId) {
@@ -900,14 +910,16 @@ hintEl.onclick = () => triggerNearestInteraction()
 document.getElementById('mob-interact-btn').onclick = () => triggerNearestInteraction()
 
 // --- SEAMLESS ROOM TRANSITIONS ---
+// [V26_1A_SYNC_PANELS]
 function syncRoomPanels() {
-  const showConsult = inExamRoom && !consultMinimized
+  const showConsult = (inExamRoom && !consultMinimized) || Boolean(window.__consultOpenAnywhereV261A)
   document.getElementById('consult-panel').classList.toggle('hidden', !showConsult)
-  document.getElementById('reopen-controls').classList.toggle('hidden', !(inExamRoom && consultMinimized))
+  document.getElementById('reopen-controls').classList.toggle('hidden', true)
   document.getElementById('btn-back-lobby').classList.toggle('hidden', !inExamRoom)
   document.getElementById('urgent-banner').classList.toggle('hidden', showConsult)
   if (showConsult) document.getElementById('shout-bar').classList.add('hidden')
   else document.getElementById('shout-bar').classList.remove('hidden')
+  if (typeof updateDoctorPagerV26 === 'function') updateDoctorPagerV26()
 }
 
 async function onCrossedIntoExamRoom(seatImmediately = false) {
@@ -956,11 +968,13 @@ function exitExamRoom() {
 }
 
 document.getElementById('btn-back-lobby').onclick = () => void confirmEndConsultSession()
+// [V26_1A_MIN_CONSULT]
 document.getElementById('btn-min-consult').onclick = () => {
+  window.__consultOpenAnywhereV261A = false
   consultMinimized = true
   isSeated = false
   syncRoomPanels()
-  showToast(t('toastWalkRoom'), 3600)
+  if (typeof updateDoctorPagerV26 === 'function') updateDoctorPagerV26()
 }
 document.getElementById('btn-expand-chat').onclick = () => {
   document.getElementById('consult-panel').classList.toggle('expanded')
@@ -1153,7 +1167,9 @@ async function sendConsultReply(overrideText = null) {
       chatInputEl.value = ''
       autoResizeChatInput()
     }
+    // [V26_1A_REPLY_QUEUE_SAVE]
     ticketData = data.ticket
+    if (data.queueStatus) window.__lastQueueStatusV261A = data.queueStatus
     renderConsultHud()
     updateReplyTimerUi()
   } catch {
@@ -1177,7 +1193,10 @@ document.getElementById('btn-need-time').onclick = async () => {
 }
 
 // --- LAB UPLOAD, RECEPTIONIST RE-ENTRY, SUMMARY, VENDING, RULES ---
+// [V26_1A_RECEP_GUARD]
 function openReceptionistModal() {
+  if (!ticketData || ticketData.status === 'completed') { openCheckinModal(); return }
+  if (!['awaiting_labs', 'report_ready'].includes(ticketData.status)) { openActiveTicketDedupModalV261A(); return }
   document.getElementById('recep-err').classList.add('hidden')
   document.getElementById('modal-receptionist').classList.remove('hidden')
 }
@@ -1665,7 +1684,8 @@ function updateMissionHud() {
     return
   }
 
-  if (!inExamRoom && (st === 'awaiting_labs' || st === 'report_ready' || st === 'completed')) {
+  // [V26_1A_HUD_COMPLETED_GUARD]
+  if (!inExamRoom && (st === 'awaiting_labs' || st === 'report_ready')) {
     label.textContent = st === 'report_ready' ? t('m5Label') : t('m4Label')
     text.textContent = st === 'report_ready' ? t('m5Text') : t('m4Text')
     cta.innerHTML = `
@@ -1892,7 +1912,9 @@ async function pollServer() {
       } else if (tr.ok) {
         const trJson = await tr.json()
         const prevStatus = ticketData?.status
+        // [V26_1A_POLL_LIVE_ANYWHERE]
         ticketData = trJson.ticket
+        if (trJson.queueStatus !== undefined) window.__lastQueueStatusV261A = trJson.queueStatus
         if (ticketData.department) session.department = ticketData.department
         doctorActivity = trJson.doctorActivity || 'idle'
         applyBandage(me, ticketData.bandageZone || 'none')
@@ -1913,7 +1935,9 @@ async function pollServer() {
           playDingDong()
           openSummaryModal()
         }
-        if (inExamRoom) { renderConsultHud(); updateReplyTimerUi() }
+        // [V26_1A_POLL_RENDER_ANYWHERE]
+        const _chatOpenNow = !document.getElementById('consult-panel')?.classList.contains('hidden')
+        if (inExamRoom || _chatOpenNow) { renderConsultHud(); updateReplyTimerUi() }
         if (typeof checkDoctorPagerBuzzV26 === 'function') checkDoctorPagerBuzzV26(ticketData)
         updateMissionHud()
       }
@@ -3469,11 +3493,8 @@ function renderBreakTimeBanner() {
 document.getElementById('btn-break-invite').onclick = () => copyInviteLink()
 
 // 3. Exam Room Lock-In + End Session (12-Hour Cooldown)
-function isLockedInActiveConsult() {
-  if (!inExamRoom || urineQuest.active) return false
-  if (!ticketData) return false
-  return ['called', 'in_consult'].includes(ticketData.status)
-}
+// [V26_1A_NO_LOCK_IN]
+function isLockedInActiveConsult() { return false }
 
 async function executeEndConsultSession() {
   document.getElementById('modal-end-consult-confirm').classList.add('hidden')
@@ -7890,7 +7911,7 @@ function renderFun3CardV26() {
   listEl.querySelectorAll('button[data-fun3-fl]').forEach((btn) => {
     btn.onclick = () => {
       const fl = Number(btn.dataset.fun3Fl || 1)
-      if (typeof switchFloor === 'function' && fl !== currentFloor) switchFloor(fl)
+      if (typeof switchHospitalFloor === 'function' && fl !== currentFloor) switchHospitalFloor(fl)
     }
   })
   card.classList.remove('hidden')
@@ -7898,3 +7919,191 @@ function renderFun3CardV26() {
 const _bFun3Toggle = document.getElementById('btn-fun3-toggle')
 if (_bFun3Toggle) _bFun3Toggle.onclick = () => { fun3CollapsedV26 = true; renderFun3CardV26() }
 setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
+
+// [V26_1A_CLIENT_FLOW]
+;(function initV261AConsultFlow() {
+  var URG_CHIPS = {
+    en: ['Chest pain / pressure', 'Trouble breathing', 'Heavy bleeding', 'Fainting / confusion', 'Severe worsening pain', 'Thoughts of harming myself'],
+    vi: ['Đau / tức ngực', 'Khó thở', 'Chảy máu nhiều', 'Ngất / lú lẫn', 'Đau nặng lên nhanh', 'Ý nghĩ tự làm hại bản thân'],
+  }
+  var pickedUrg = new Set(), lastNotifId = ''
+  const rKey = (id) => 'sunnycare_v261a_lastread_' + String(id || '')
+  const getRead = (id) => { try { return localStorage.getItem(rKey(id)) || '' } catch { return '' } }
+  const isNotifMsg = (m) => Boolean(m && (m.kind === 'mei_nudge' || m.kind === 'mei_nudge_post' || ((m.role === 'doctor' || m.role === 'director') && !m.screeningAuto)))
+
+  function markRead(tkt) {
+    if (!tkt?.messages?.length) return
+    const last = tkt.messages[tkt.messages.length - 1]
+    if (last?.id) { lastNotifId = last.id; try { localStorage.setItem(rKey(tkt.id), last.id) } catch {} }
+    pagerHasUnreadV26 = false
+  }
+  function countUnread(tkt) {
+    if (!tkt?.messages?.length) return 0
+    const lr = getRead(tkt.id), si = lr ? tkt.messages.findIndex((m) => m.id === lr) : -1
+    let c = 0
+    for (let i = si + 1; i < tkt.messages.length; i++) if (isNotifMsg(tkt.messages[i])) c += 1
+    return c
+  }
+  function renderQueueStrip() {
+    const uBadge = document.getElementById('room-urgent-badge'), strip = document.getElementById('consult-queue-strip')
+    const qText = document.getElementById('consult-queue-text'), uBtn = document.getElementById('btn-consult-urgent-v261a')
+    if (!ticketData) { uBadge?.classList.add('hidden'); strip?.classList.add('hidden'); return }
+    const isVi = uiLang === 'vi', isUrg = Boolean(ticketData.urgentFlag || ticketData.urgency === 'urgent')
+    if (uBadge) { uBadge.classList.toggle('hidden', !isUrg); uBadge.textContent = isVi ? '🚨 KHẨN · URGENT' : '🚨 URGENT' }
+    const qs = window.__lastQueueStatusV261A, active = ['waiting', 'called', 'in_consult'].includes(ticketData.status)
+    if (strip && qText) {
+      strip.classList.toggle('hidden', !active)
+      if (active) {
+        strip.style.background = isUrg ? '#fef2f2' : '#f0fdfa'; strip.style.borderColor = isUrg ? '#fecaca' : '#99f6e4'; strip.style.color = isUrg ? '#991b1b' : '#115e59'
+        if (qs?.doctorReplied) qText.textContent = isVi ? '🩺 Bác sĩ đang trao đổi cùng bạn' : '🩺 Your doctor is in chat'
+        else if (qs) qText.textContent = isVi ? `📋 Hàng đợi #${qs.position}/${qs.total} · ${qs.rangeVi}` : `📋 Queue #${qs.position}/${qs.total} · ${qs.rangeEn}`
+        else qText.textContent = isVi ? '📋 Hồ sơ đang chờ bác sĩ · Trong ít phút tới' : '📋 Chart queued · Within a few minutes'
+      }
+    }
+    if (uBtn) { uBtn.classList.toggle('hidden', isUrg); uBtn.textContent = isVi ? '🚨 Trở nặng?' : '🚨 Getting worse?' }
+  }
+
+  const _baseRenderConsult = renderConsultHud
+  renderConsultHud = function () {
+    _baseRenderConsult(); renderQueueStrip()
+    if (!document.getElementById('consult-panel')?.classList.contains('hidden') && ticketData) markRead(ticketData)
+    updateDoctorPagerV26()
+  }
+
+  updateDoctorPagerV26 = function () {
+    const pill = document.getElementById('doctor-pager-pill'), txt = document.getElementById('doctor-pager-text')
+    const badge = document.getElementById('doctor-pager-badge'), icon = document.getElementById('doctor-pager-icon')
+    const docLink = document.getElementById('btn-sum-doctolib')
+    if (docLink) {
+      docLink.href = getDoctolibSearchUrlV26(ticketData?.department || session.department || 'internal')
+      docLink.textContent = uiLang === 'vi' ? '🔎 Tìm bác sĩ chuyên khoa thật trên Doctolib ↗' : '🔎 Find a Real Specialist on Doctolib ↗'
+    }
+    if (!pill || !txt) return
+    const chatVis = !document.getElementById('consult-panel')?.classList.contains('hidden')
+    const hasAct = Boolean(ticketData && ['waiting', 'called', 'in_consult', 'awaiting_labs', 'report_ready'].includes(ticketData.status))
+    if (!hasAct || chatVis || exitedGameFlag) { pill.classList.add('hidden'); return }
+    pill.classList.remove('hidden')
+    const isVi = uiLang === 'vi', isUrg = Boolean(ticketData.urgentFlag || ticketData.urgency === 'urgent')
+    const unread = countUnread(ticketData), qs = window.__lastQueueStatusV261A
+    if (badge) { badge.classList.toggle('hidden', unread <= 0); badge.textContent = String(unread) }
+    if (icon) icon.textContent = isUrg ? '🚨' : (unread > 0 ? '🔔' : '💬')
+    if (unread > 0) {
+      pill.style.background = isUrg ? '#dc2626' : '#0d9488'; pill.style.color = '#fff'; pill.style.borderColor = '#fef08a'
+      txt.textContent = isVi ? `Mở Chat (#${ticketData.ticketCode}) · Có tin mới!` : `Open Chat (#${ticketData.ticketCode}) · New message!`
+    } else if (isUrg) {
+      pill.style.background = '#fef2f2'; pill.style.color = '#991b1b'; pill.style.borderColor = '#dc2626'
+      const rng = qs ? (isVi ? qs.rangeVi : qs.rangeEn) : (isVi ? 'ưu tiên' : 'priority')
+      txt.textContent = isVi ? `URGENT #${ticketData.ticketCode} · Mở Chat (${rng})` : `URGENT #${ticketData.ticketCode} · Open Chat (${rng})`
+    } else {
+      pill.style.background = '#fff'; pill.style.color = '#134e4a'; pill.style.borderColor = '#0d9488'
+      const pos = qs && !qs.doctorReplied ? `#${qs.position} · ${isVi ? qs.rangeVi : qs.rangeEn}` : `#${ticketData.ticketCode}`
+      txt.textContent = isVi ? `Mở Chat (${pos})` : `Open Chat (${pos})`
+    }
+  }
+
+  checkDoctorPagerBuzzV26 = function (tkt) {
+    if (!tkt?.messages) { updateDoctorPagerV26(); return }
+    const notifs = tkt.messages.filter(isNotifMsg), latest = notifs[notifs.length - 1]
+    if (!document.getElementById('consult-panel')?.classList.contains('hidden')) { markRead(tkt); renderQueueStrip(); updateDoctorPagerV26(); return }
+    if (latest && latest.id !== lastNotifId && latest.id !== getRead(tkt.id)) {
+      lastNotifId = latest.id; pagerHasUnreadV26 = true
+      const isMei = latest.kind === 'mei_nudge' || latest.kind === 'mei_nudge_post'
+      playDingDong(isMei ? [587, 784] : [659, 880, 1046])
+      showToast(uiLang === 'vi'
+        ? (isMei ? '💁‍♀️ Y tá Mei vừa nhắn trong phòng khám! Bấm Mở Chat để xem.' : '🔔 Bác sĩ SunnyCare vừa nhắn cho bạn! Bấm Mở Chat ngay.')
+        : (isMei ? '💁‍♀️ Nurse Mei checked in on your visit! Tap Open Chat to view.' : '🔔 Your doctor at SunnyCare replied! Tap Open Chat now.'), 5200)
+    }
+    updateDoctorPagerV26()
+  }
+
+  function openConsultChatAnywhereV261A() {
+    window.__consultOpenAnywhereV261A = true; consultMinimized = false
+    if (ticketData) markRead(ticketData)
+    syncRoomPanels(); renderConsultHud(); updateDoctorPagerV26()
+  }
+  window.openConsultChatAnywhereV261A = openConsultChatAnywhereV261A
+
+  const pPill = document.getElementById('doctor-pager-pill')
+  if (pPill) pPill.onclick = () => openConsultChatAnywhereV261A()
+  const roamBtn = document.getElementById('btn-consult-pager-roam')
+  if (roamBtn) roamBtn.onclick = () => {
+    window.__consultOpenAnywhereV261A = false; consultMinimized = true
+    if (inExamRoom && typeof exitExamRoom === 'function') exitExamRoom(); else syncRoomPanels()
+    updateDoctorPagerV26()
+    showToast(uiLang === 'vi' ? '📟 Đã bật Máy Nhắn Tin! Bạn cứ đi chơi mọi tầng — bấm Mở Chat bất cứ lúc nào.' : '📟 Doctor Pager On! Explore any floor freely — tap Open Chat anytime.', 4200)
+  }
+
+  function openActiveTicketDedupModalV261A() {
+    if (!ticketData) { openCheckinModal(); return }
+    const isVi = uiLang === 'vi', qs = window.__lastQueueStatusV261A, code = ticketData.ticketCode || session.ticketCode || ''
+    const dept = getDeptLabel(ticketData.department || session.department || 'internal')
+    const wait = qs && !qs.doctorReplied ? (isVi ? ` (Hàng đợi #${qs.position} · ${qs.rangeVi})` : ` (Queue #${qs.position} · ${qs.rangeEn})`) : ''
+    document.getElementById('dedup-title-v261a').textContent = isVi ? `🩺 Bạn đang có vé #${code}` : `🩺 Active Visit #${code}`
+    document.getElementById('dedup-body-v261a').textContent = isVi
+      ? `Hồ sơ #${code} tại ${dept} đang hoạt động${wait}. Không cần lấy số mới — hãy mở lại phòng khám của mình, hoặc báo ngay nếu triệu chứng trở nặng.`
+      : `Your visit #${code} (${dept}) is already active${wait}. No need to check in again — jump back into your clinic room, or alert the doctor if you are getting worse.`
+    document.getElementById('btn-dedup-enter-v261a').textContent = isVi ? '🩺 Vào Phòng Khám / Mở Chat Của Tôi' : '🩺 Enter My Clinic Room / Open Chat'
+    document.getElementById('btn-dedup-urgent-v261a').textContent = isVi ? '🚨 Tôi Trở Nặng / Triệu Chứng Mới' : "🚨 I'm Getting Worse / New Urgent Symptom"
+    document.getElementById('btn-dedup-explore-v261a').textContent = isVi ? '🚶 Tiếp Tục Dạo Chơi (Bật Pager)' : '🚶 Keep Exploring (Pager On)'
+    document.getElementById('modal-active-ticket-v261a').classList.remove('hidden')
+  }
+  window.openActiveTicketDedupModalV261A = openActiveTicketDedupModalV261A
+
+  document.getElementById('btn-close-dedup-v261a').onclick = () => document.getElementById('modal-active-ticket-v261a').classList.add('hidden')
+  document.getElementById('btn-dedup-explore-v261a').onclick = () => document.getElementById('modal-active-ticket-v261a').classList.add('hidden')
+  document.getElementById('btn-dedup-enter-v261a').onclick = () => {
+    document.getElementById('modal-active-ticket-v261a').classList.add('hidden')
+    if (currentFloor === 1 && typeof enterExamRoom === 'function') void enterExamRoom(true)
+    else openConsultChatAnywhereV261A()
+  }
+
+  function openUrgentEscalationModalV261A() {
+    if (!ticketData) return
+    pickedUrg.clear()
+    const isVi = uiLang === 'vi'
+    document.getElementById('urg-title-v261a').textContent = isVi ? '🚨 Tôi Trở Nặng / Triệu Chứng Khẩn' : '🚨 Getting Worse / New Urgent Symptom'
+    document.getElementById('urg-sub-v261a').textContent = isVi
+      ? `Cập nhật ngay vào vé #${ticketData.ticketCode} và đẩy lên đầu hàng đợi URGENT (không sàng lọc lại). Nếu nguy kịch, hãy gọi cấp cứu ngay lập tức!`
+      : `Updates active ticket #${ticketData.ticketCode} and moves it to the top of the URGENT queue (no normal re-screening). If life-threatening, call emergency services immediately!`
+    const noteEl = document.getElementById('urg-note-v261a'); noteEl.value = ''
+    noteEl.placeholder = isVi ? 'Mô tả thêm triệu chứng mới hoặc dấu hiệu trở nặng...' : 'Describe what got worse or your new symptom...'
+    document.getElementById('urg-err-v261a').classList.add('hidden')
+    document.getElementById('btn-submit-urg-v261a').textContent = isVi ? '🚨 Đánh Dấu KHẨN & Gửi Bác Sĩ Ngay' : '🚨 Mark URGENT & Alert Doctor Now'
+    const wrap = document.getElementById('urg-chips-v261a'); wrap.innerHTML = ''
+    ;(isVi ? URG_CHIPS.vi : URG_CHIPS.en).forEach((lbl) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = lbl
+      b.style.cssText = 'padding:5px 10px;font-size:12px;border:1.5px solid #fecaca;background:#fff;color:#991b1b;'
+      b.onclick = () => {
+        if (pickedUrg.has(lbl)) { pickedUrg.delete(lbl); b.style.background = '#fff'; b.style.color = '#991b1b' }
+        else { pickedUrg.add(lbl); b.style.background = '#dc2626'; b.style.color = '#fff' }
+      }
+      wrap.appendChild(b)
+    })
+    document.getElementById('modal-urgent-v261a').classList.remove('hidden')
+  }
+  document.getElementById('btn-dedup-urgent-v261a').onclick = () => { document.getElementById('modal-active-ticket-v261a').classList.add('hidden'); openUrgentEscalationModalV261A() }
+  document.getElementById('btn-consult-urgent-v261a').onclick = () => openUrgentEscalationModalV261A()
+  document.getElementById('btn-close-urg-v261a').onclick = () => document.getElementById('modal-urgent-v261a').classList.add('hidden')
+  document.getElementById('btn-submit-urg-v261a').onclick = async () => {
+    if (!session.ticketId) return
+    const errEl = document.getElementById('urg-err-v261a'), note = document.getElementById('urg-note-v261a').value.trim(), chips = Array.from(pickedUrg)
+    if (!chips.length && note.length < 2) {
+      errEl.textContent = uiLang === 'vi' ? 'Vui lòng chọn ít nhất 1 dấu hiệu hoặc mô tả ngắn.' : 'Please select at least 1 symptom or type a brief update.'
+      errEl.classList.remove('hidden'); return
+    }
+    errEl.classList.add('hidden')
+    const btn = document.getElementById('btn-submit-urg-v261a'); btn.disabled = true
+    try {
+      const r = await fetch(`/api/ticket/${encodeURIComponent(session.ticketId)}/escalate-urgent`, {
+        method: 'POST', headers: getPlayerAuthHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ chips, text: note }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) { errEl.textContent = d.error || 'Could not escalate case.'; errEl.classList.remove('hidden'); return }
+      ticketData = d.ticket
+      if (d.queueStatus) window.__lastQueueStatusV261A = d.queueStatus
+      document.getElementById('modal-urgent-v261a').classList.add('hidden')
+      playDingDong([784, 987, 1175]); openConsultChatAnywhereV261A()
+    } finally { btn.disabled = false }
+  }
+})()
+

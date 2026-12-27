@@ -270,6 +270,7 @@
       <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
         <strong id="room-dept-title" style="font-size:15px;" data-i18n="consultTitle">🩺 Clinic Room</strong>
         <span id="room-ticket-code" style="font-size:12px;font-weight:800;color:var(--teal);">#A000</span>
+        <span id="room-urgent-badge" class="hidden" style="font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px;background:#dc2626;color:#fff;">🚨 URGENT</span>
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
         <span id="room-badge" style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#eef9f7;color:#1d4e4a;">With AI Doctor</span>
@@ -278,6 +279,11 @@
       </div>
     </div>
 
+    <!-- [V26_1A_UI] QUEUE POSITION & WAIT RANGE -->
+    <div id="consult-queue-strip" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:10px;background:#f0fdfa;border:1px solid #99f6e4;font-size:12px;font-weight:700;color:#115e59;">
+      <span id="consult-queue-text">Queue #1 · 5–10 min</span>
+      <button id="btn-consult-urgent-v261a" type="button" class="btn" style="padding:3px 9px;font-size:11px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-weight:800;">🚨 Getting worse?</button>
+    </div>
     <!-- PROMINENT FOCUS COUNTDOWN PROGRESS BAR -->
     <div id="reply-timer-bar" class="focus-timer-wrap hidden">
       <div class="focus-timer-top">
@@ -337,8 +343,9 @@
 
   <!-- V26 STEP 1: FLOATING DOCTOR PAGER PILL (RINGS ON ANY FLOOR WHEN DOCTOR REPLIES!) -->
   <button id="doctor-pager-pill" type="button" class="hidden" style="position:fixed;bottom:86px;left:50%;transform:translateX(-50%);z-index:48;display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;border:2px solid #0d9488;background:#ffffff;color:#134e4a;font-weight:800;font-size:13px;box-shadow:0 8px 24px rgba(13,148,136,0.28);cursor:pointer;">
-    <span id="doctor-pager-icon">📟</span>
-    <span id="doctor-pager-text">Doctor reviewing your chart…</span>
+    <span id="doctor-pager-icon">💬</span>
+    <span id="doctor-pager-text">Open Chat</span>
+    <span id="doctor-pager-badge" class="hidden" style="min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11.5px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;">1</span>
   </button>
 
   <!-- V26 STEP 1: COMPACT "3 FUN THINGS TODAY" STARTER CARD (1-TAP COLLAPSIBLE, ZERO CLUTTER!) -->
@@ -484,6 +491,28 @@
     </div>
   </div>
 
+  <!-- [V26_1A_UI] CONTEXTUAL ACTIVE TICKET DEDUP & URGENT ESCALATION MODALS -->
+  <div id="modal-active-ticket-v261a" class="modal-backdrop hidden" style="z-index:88;">
+    <div class="modal-card" style="max-width:450px;">
+      <div class="modal-head"><h2 id="dedup-title-v261a">🩺 Active Visit</h2><button id="btn-close-dedup-v261a" type="button" class="btn" style="padding:5px 12px;">✕</button></div>
+      <p id="dedup-body-v261a" class="subtext" style="margin-bottom:12px;"></p>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        <button id="btn-dedup-enter-v261a" type="button" class="btn btn-teal" style="width:100%;padding:11px 14px;font-weight:800;">🩺 Enter My Clinic Room / Open Chat</button>
+        <button id="btn-dedup-urgent-v261a" type="button" class="btn" style="width:100%;padding:10px 14px;background:#fef2f2;color:#b91c1c;border:1.5px solid #fecaca;font-weight:800;">🚨 I'm Getting Worse / New Urgent Symptom</button>
+        <button id="btn-dedup-explore-v261a" type="button" class="btn" style="width:100%;padding:9px 14px;">🚶 Keep Exploring (Pager On)</button>
+      </div>
+    </div>
+  </div>
+  <div id="modal-urgent-v261a" class="modal-backdrop hidden" style="z-index:92;">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-head"><h2 id="urg-title-v261a" style="color:#b91c1c;">🚨 Getting Worse / Urgent Symptom</h2><button id="btn-close-urg-v261a" type="button" class="btn" style="padding:5px 12px;">✕</button></div>
+      <p id="urg-sub-v261a" class="subtext" style="margin-bottom:8px;"></p>
+      <div id="urg-chips-v261a" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
+      <div class="field"><textarea id="urg-note-v261a" rows="2" placeholder="Describe what got worse or your new symptom..."></textarea></div>
+      <div id="urg-err-v261a" class="err hidden"></div>
+      <button id="btn-submit-urg-v261a" type="button" class="btn btn-danger" style="width:100%;padding:11px 14px;font-weight:800;">🚨 Mark URGENT &amp; Alert Doctor</button>
+    </div>
+  </div>
   <!-- Receptionist Re-Entry Gatekeeper Modal -->
   <div id="modal-receptionist" class="modal-backdrop hidden">
     <div class="modal-card" style="max-width:460px;">
@@ -922,7 +951,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261b"></script>
+  <script type="module" src="/game.js?v=261a"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>
