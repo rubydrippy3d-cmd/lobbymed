@@ -7760,10 +7760,10 @@ applyPlayerProfile = function (prof, announceLevelUp = false) {
 // =========================================================================
 // V26 STEP 1: DOCTOR PAGER + UNDER-18 TOGGLE + "3 FUN THINGS TODAY" + NEUTRAL DOCTOLIB LINK
 // =========================================================================
-let checkinIsUnder18V26 = false
-let lastDoctorRealMsgIdV26 = ''
-let pagerHasUnreadV26 = false
-let fun3CollapsedV26 = false
+var checkinIsUnder18V26 = false
+var lastDoctorRealMsgIdV26 = ''
+var pagerHasUnreadV26 = false
+var fun3CollapsedV26 = false
 
 const _bAge18 = document.getElementById('btn-ci-age-18plus')
 const _bAgeU18 = document.getElementById('btn-ci-age-u18')
