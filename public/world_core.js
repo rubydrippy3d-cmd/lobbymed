@@ -1,6 +1,6 @@
 // SunnyCare Hospital 3D — V26 Step 3a1 Shared World Core (Sprites, Avatars, Camera, 4-Floor Coords, Pathfinding, Pets)
 import * as THREE from 'three'
-import { DEPARTMENTS_5 } from '/i18n.js'
+import { DEPARTMENTS_5 } from '/i18n.js?v=264'
 
 const _allNameplates = []
 export function getAllNameplates() { return _allNameplates }
@@ -342,8 +342,8 @@ export function createOrbitCameraController(domElement, { initialYaw = 0, initia
       let dx = state.lookX + Math.sin(state.yaw) * Math.cos(ep) * ed
       let dz = state.lookZ + Math.cos(state.yaw) * Math.cos(ep) * ed
       if (!isAerial) {
-        dx = Math.max(fl === 1 ? -27.5 : -26.5, Math.min(fl === 1 ? 55.0 : 26.5, dx))
-        dz = Math.max(fl === 1 ? -38.5 : -24.0, Math.min(fl === 1 ? 38.5 : 20.5, dz))
+        dx = Math.max(fl === 1 ? -22.5 : -18.2, Math.min(fl === 1 ? 45.0 : 18.2, dx))
+        dz = Math.max(fl === 1 ? -30.5 : -15.2, Math.min(fl === 1 ? 30.5 : 15.2, dz))
       }
       const dy = Math.max(2.2, Math.min(isAerial ? 92 : 13.5, ty + Math.sin(ep) * ed + 1.4))
       camera.position.x += (dx - camera.position.x) * k; camera.position.y += (dy - camera.position.y) * k; camera.position.z += (dz - camera.position.z) * k
@@ -361,137 +361,210 @@ export function createOrbitCameraController(domElement, { initialYaw = 0, initia
 }
 
 // =========================================================================
-// V26 STEP 3 COMPACT 4-FLOOR MASTER COORDINATES (SINGLE SOURCE OF TRUTH!)
+// V26_STEP3D2_COLLISION_AND_COORDS (SYNCED 4-FLOOR COORDS + REAL AABB COLLISION)
 // =========================================================================
 export const DEPT_LIST = Object.values(DEPARTMENTS_5)
-export const OUTDOOR_SPAWN_POS = { x: 0.0, z: 5.0 }
-export const MAIN_GATE_POS = { x: 26.8, z: 2.0 }
-export const RECEPTION_FRONT_POS = { x: -7.5, z: -0.4 }
+export const OUTDOOR_SPAWN_POS = { x: 0.0, z: 4.8 }
+export const MAIN_GATE_POS = { x: 22.0, z: 2.0 }
+export const RECEPTION_FRONT_POS = { x: -7.2, z: 0.1 }
 export const TV_WAIT_POS = { x: 0.0, z: 1.5 }
-export const MARKET_POS = { x: 8.5, z: -0.6 }
-export const ELEVATOR_POS = { x: -11.8, z: 6.2 }
-export const DIRECTOR_DESK_SEAT_POS = { x: 10.5, z: -26.5 }
-export const NURSE_STATION_POS = { x: 0.0, z: -15.0 }
-export const RESTROOM_POS = { x: -20.5, z: 3.0 }
-export const WC_DOOR_WAIT_POS = { x: -15.2, z: 3.0 }
-export const LAB_DESK_1F_POS = { x: -10.5, z: -11.5 }
-export const XRAY_1F_POS = { x: -12.0, z: -29.0 }
-export const SURGERY_POS = { x: -19.5, z: 18.0 }
-export const WARD_VENDING_POS = { x: 10.8, z: 18.0 }
-export const CANTEEN_COUNTER_POS = { x: 0.0, z: 34.4 }
+export const MARKET_POS = { x: 7.8, z: 0.1 }
+export const ELEVATOR_POS = { x: -11.2, z: 6.2 }
+export const ELEVATOR_POS_BY_FLOOR = { 1: { x: -11.2, z: 6.2 }, 2: { x: -16.6, z: 0.0 }, 3: { x: -16.6, z: 10.5 }, 4: { x: -16.6, z: 10.5 } }
+export const DIRECTOR_DESK_SEAT_POS = { x: 11.0, z: -26.4 }
+export const NURSE_STATION_POS = { x: 0.0, z: -14.2 }
+export const RESTROOM_POS = { x: -17.5, z: 3.0 }
+export const WC_DOOR_WAIT_POS = { x: -14.2, z: 3.0 }
+export const LAB_DESK_1F_POS = { x: -9.5, z: -10.4 }
+export const XRAY_1F_POS = { x: -11.5, z: -25.2 }
+export const SURGERY_POS = { x: -16.8, z: 15.0 }
+export const WARD_VENDING_POS = { x: 9.4, z: 15.0 }
+export const CANTEEN_COUNTER_POS = { x: 0.0, z: 26.6 }
 export const CANTEEN_TABLES_6 = [
-  { id: 1, x: -7.5, z: 29.2 }, { id: 2, x: 0.0, z: 29.2 }, { id: 3, x: 7.5, z: 29.2 },
-  { id: 4, x: -7.5, z: 32.5 }, { id: 5, x: 0.0, z: 32.5 }, { id: 6, x: 7.5, z: 32.5 },
+  { id: 1, x: -6.5, z: 22.8 }, { id: 2, x: 0.0, z: 22.8 }, { id: 3, x: 6.5, z: 22.8 },
+  { id: 4, x: -6.5, z: 25.4 }, { id: 5, x: 0.0, z: 25.4 }, { id: 6, x: 6.5, z: 25.4 },
 ]
 export const WARD_BED_POSITIONS = [
-  { bed: 1, x: -10.0, z: 13.8 }, { bed: 2, x: -5.0, z: 13.8 }, { bed: 3, x: 0.0, z: 13.8 }, { bed: 4, x: 5.0, z: 13.8 }, { bed: 5, x: 10.0, z: 13.8 },
-  { bed: 6, x: -10.0, z: 22.2 }, { bed: 7, x: -5.0, z: 22.2 }, { bed: 8, x: 0.0, z: 22.2 }, { bed: 9, x: 5.0, z: 22.2 }, { bed: 10, x: 10.0, z: 22.2 },
+  { bed: 1, x: -8.4, z: 11.8 }, { bed: 2, x: -4.2, z: 11.8 }, { bed: 3, x: 0.0, z: 11.8 }, { bed: 4, x: 4.2, z: 11.8 }, { bed: 5, x: 8.4, z: 11.8 },
+  { bed: 6, x: -8.4, z: 18.2 }, { bed: 7, x: -4.2, z: 18.2 }, { bed: 8, x: 0.0, z: 18.2 }, { bed: 9, x: 4.2, z: 18.2 }, { bed: 10, x: 8.4, z: 18.2 },
 ]
-export const CONNECTOR_POS = { x: 0.0, z: 10.0 }
-export const MATERNITY_POS = { x: -13.0, z: -8.0 }
-export const NURSERY_POS = { x: 13.0, z: -8.0 }
-export const BATHHOUSE_POS = { x: 0.0, z: 12.5 }
-export const KIDS_ZONE_POS = { x: -16.0, z: -4.0 }
+export const CONNECTOR_POS = { x: 0.0, z: 8.8 }
+export const MATERNITY_POS = { x: -9.5, z: -7.5 }
+export const NURSERY_POS = { x: 9.5, z: -7.5 }
+export const BATHHOUSE_POS = { x: 0.0, z: 8.5 }
+export const KIDS_ZONE_POS = { x: -11.5, z: -2.0 }
 export const KARAOKE_POS = { x: 0.0, z: -4.0 }
-export const CINEMA_ENTRANCE_POS = { x: 9.0, z: -4.0 }
-export const CINEMA_POPCORN_POS = { x: 12.0, z: 7.5 }
-export const CHAPEL_ALTAR_POS = { x: -11.0, z: -15.2 }
-export const CHAPEL_CANDLE_ALTAR_POS = { x: -11.0, z: -11.2 }
+export const CINEMA_ENTRANCE_POS = { x: 8.5, z: -2.0 }
+export const CINEMA_POPCORN_POS = { x: 12.0, z: 8.5 }
+export const CHAPEL_ALTAR_POS = { x: -8.5, z: -11.4 }
+export const CHAPEL_CANDLE_ALTAR_POS = { x: -8.5, z: -7.4 }
 export const CHAPEL_PEW_SEATS = [
-  { id: 1, x: -15.5, z: -6.0 }, { id: 2, x: -6.5, z: -6.0 },
-  { id: 3, x: -15.5, z: -1.5 }, { id: 4, x: -6.5, z: -1.5 },
-  { id: 5, x: -15.5, z: 3.0 },  { id: 6, x: -6.5, z: 3.0 },
+  { id: 1, x: -12.6, z: -4.5 }, { id: 2, x: -4.4, z: -4.5 },
+  { id: 3, x: -12.6, z: -0.5 }, { id: 4, x: -4.4, z: -0.5 },
+  { id: 5, x: -12.6, z: 3.5 },  { id: 6, x: -4.4, z: 3.5 },
 ]
 export const MEADOWVIEW_HOUSES = [
-  { id: 'lot_4148', addr: '4148 Meadowview Ln', x: 46.0, z: -22.0, rotY: -Math.PI / 2, brick: '#9a4c38', stone: '#e5dac3', price: 2500, style: 'Brick & Stone Villa' },
-  { id: 'lot_4150', addr: '4150 Meadowview Ln', x: 46.0, z: -6.0,  rotY: -Math.PI / 2, brick: '#a3523d', stone: '#ede3ce', price: 2800, style: 'Flagship Sunny Home' },
-  { id: 'lot_4152', addr: '4152 Meadowview Ln', x: 46.0, z: 10.0,  rotY: -Math.PI / 2, brick: '#7e3f32', stone: '#e3d8c1', price: 2600, style: 'Oak Shade Residence' },
-  { id: 'lot_4154', addr: '4154 Meadowview Ln', x: 46.0, z: 26.0,  rotY: -Math.PI / 2, brick: '#8f4736', stone: '#e8dec9', price: 2400, style: 'Garden Corner Home' },
+  { id: 'lot_4148', addr: '4148 Meadowview Ln', x: 38.2, z: -18.0, rotY: -Math.PI / 2, brick: '#9a4c38', stone: '#e5dac3', price: 2500, style: 'Brick & Stone Villa' },
+  { id: 'lot_4150', addr: '4150 Meadowview Ln', x: 38.2, z: -6.0,  rotY: -Math.PI / 2, brick: '#a3523d', stone: '#ede3ce', price: 2800, style: 'Flagship Sunny Home' },
+  { id: 'lot_4152', addr: '4152 Meadowview Ln', x: 38.2, z: 6.0,   rotY: -Math.PI / 2, brick: '#7e3f32', stone: '#e3d8c1', price: 2600, style: 'Oak Shade Residence' },
+  { id: 'lot_4154', addr: '4154 Meadowview Ln', x: 38.2, z: 18.0,  rotY: -Math.PI / 2, brick: '#8f4736', stone: '#e8dec9', price: 2400, style: 'Garden Corner Home' },
 ]
 export const MEDSNACK_TV_POSITIONS = [
-  { id: 'tv-lobby', floor: 1, x: 0.0, z: -6.6, label: '📺 Giant Quiz TV (1F Lobby)' },
-  { id: 'tv-er', floor: 1, x: 12.2, z: 18.0, label: '📺 Med Snack TV (1F ER)' },
-  { id: 'tv-canteen', floor: 1, x: 12.2, z: 31.5, label: '📺 Med Snack TV (1F Canteen)' },
-  { id: 'tv-2f', floor: 2, x: 0.0, z: -20.5, label: '📺 Med Snack TV (2F Maternity/Spa)' },
-  { id: 'tv-3f', floor: 3, x: -16.0, z: -17.5, label: '📺 Med Snack TV (3F Family)' },
+  { id: 'tv-lobby', floor: 1, x: 0.0, z: -6.5, label: '📺 Giant Quiz TV (1F Lobby)' },
+  { id: 'tv-er', floor: 1, x: 10.2, z: 15.0, label: '📺 Med Snack TV (1F ER)' },
+  { id: 'tv-2f', floor: 2, x: 0.0, z: -14.2, label: '📺 Med Snack TV (2F Maternity/Spa)' },
+  { id: 'tv-3f', floor: 3, x: -11.5, z: -14.0, label: '📺 Med Snack TV (3F Family)' },
 ]
 export const HALLWAY_ROOMS_5 = {
-  er:        { id: 'er',        side: 'left',  doorX: -4.0, doorZ: -15.0, minX: -24.0, maxX: -4.0, minZ: -22.0, maxZ: -8.0, deskX: -18.5, chairX: -14.5 },
-  internal:  { id: 'internal',  side: 'left',  doorX: -4.0, doorZ: -15.0, minX: -24.0, maxX: -4.0, minZ: -22.0, maxZ: -8.0, deskX: -18.5, chairX: -14.5 },
-  surgery:   { id: 'surgery',   side: 'left',  doorX: -4.0, doorZ: -15.0, minX: -24.0, maxX: -4.0, minZ: -22.0, maxZ: -8.0, deskX: -18.5, chairX: -14.5 },
-  ent_derm:  { id: 'ent_derm',  side: 'right', doorX:  4.0, doorZ: -15.0, minX:   4.0, maxX: 24.0, minZ: -22.0, maxZ: -8.0, deskX:  18.5, chairX:  14.5 },
-  uro_psych: { id: 'uro_psych', side: 'right', doorX:  4.0, doorZ: -15.0, minX:   4.0, maxX: 24.0, minZ: -22.0, maxZ: -8.0, deskX:  18.5, chairX:  14.5 },
+  er:        { id: 'er',        side: 'left',  doorX: -3.6, doorZ: -14.2, minX: -21.5, maxX: -3.6, minZ: -20.5, maxZ: -7.2, deskX: -16.8, chairX: -12.5 },
+  internal:  { id: 'internal',  side: 'left',  doorX: -3.6, doorZ: -14.2, minX: -21.5, maxX: -3.6, minZ: -20.5, maxZ: -7.2, deskX: -16.8, chairX: -12.5 },
+  surgery:   { id: 'surgery',   side: 'left',  doorX: -3.6, doorZ: -14.2, minX: -21.5, maxX: -3.6, minZ: -20.5, maxZ: -7.2, deskX: -16.8, chairX: -12.5 },
+  ent_derm:  { id: 'ent_derm',  side: 'right', doorX:  3.6, doorZ: -14.2, minX:   3.6, maxX: 21.5, minZ: -20.5, maxZ: -7.2, deskX:  16.8, chairX:  12.5 },
+  uro_psych: { id: 'uro_psych', side: 'right', doorX:  3.6, doorZ: -14.2, minX:   3.6, maxX: 21.5, minZ: -20.5, maxZ: -7.2, deskX:  16.8, chairX:  12.5 },
 }
 export function getDeptRoomPositions(deptId) {
   const r = HALLWAY_ROOMS_5[deptId] || HALLWAY_ROOMS_5.internal, isL = r.side === 'left'
-  return { side: r.side, doorX: r.doorX, doorZ: r.doorZ, hallwaySpot: { x: isL ? -2.2 : 2.2, z: r.doorZ }, doctorDesk: { x: r.deskX, z: r.doorZ }, patientChair: { x: r.chairX, z: r.doorZ }, patientFacing: isL ? -Math.PI / 2 : Math.PI / 2, doctorFacing: isL ? Math.PI / 2 : -Math.PI / 2, waitChair1: { x: isL ? -9.0 : 9.0, z: r.doorZ - 3.2 }, waitChair2: { x: isL ? -9.0 : 9.0, z: r.doorZ + 3.2 } }
+  return { side: r.side, doorX: r.doorX, doorZ: r.doorZ, hallwaySpot: { x: isL ? -2.0 : 2.0, z: r.doorZ }, doctorDesk: { x: r.deskX, z: r.doorZ }, patientChair: { x: r.chairX, z: r.doorZ }, patientFacing: isL ? -Math.PI / 2 : Math.PI / 2, doctorFacing: isL ? Math.PI / 2 : -Math.PI / 2, waitChair1: { x: isL ? -8.5 : 8.5, z: r.doorZ - 2.8 }, waitChair2: { x: isL ? -8.5 : 8.5, z: r.doorZ + 2.8 } }
 }
 export function isPositionInsideExamRoom(x, z, floor = 1) {
-  return floor === 1 && z < -8.2 && z > -21.8 && ((x < -4.2 && x > -23.8) || (x > 4.2 && x < 23.8))
+  return floor === 1 && z < -7.4 && z > -20.3 && ((x < -3.8 && x > -21.5) || (x > 3.8 && x < 21.5))
 }
 export const AI_DOCTOR_DESK_POS = getDeptRoomPositions('internal').doctorDesk
 export const PATIENT_MAIN_CHAIR_POS = getDeptRoomPositions('internal').patientChair
-export const SIDE_CHAIR_SLOTS = [{ slot: 1, x: -9.0, z: -18.2 }, { slot: 2, x: -9.0, z: -11.8 }, { slot: 3, x: 9.0, z: -18.2 }]
+export const SIDE_CHAIR_SLOTS = [{ slot: 1, x: -8.5, z: -17.0 }, { slot: 2, x: -8.5, z: -11.4 }, { slot: 3, x: 8.5, z: -17.0 }]
 
 export const FLOOR_MAP_ZONES_V263 = {
   1: [
-    { id: 'xray',    x1: -24, z1: -36, x2: -2,  z2: -22, tx: -12, tz: -28, fill: '#dbeafe', stroke: '#0284c7', full: '📸 1F X-Ray & CT', short: 'X-Ray' },
-    { id: 'clinic1', x1: -24, z1: -22, x2: -4,  z2: -8,  tx: -12, tz: -15, fill: '#e0f2fe', stroke: '#0d9488', full: '🩺 Clinic A + Lab', short: 'Clinic A' },
-    { id: 'clinic2', x1: 4,   z1: -22, x2: 24,  z2: -8,  tx: 12,  tz: -15, fill: '#e0f2fe', stroke: '#0d9488', full: '🩺 Clinic B + Lab', short: 'Clinic B' },
-    { id: 'boss',    x1: 4,   z1: -36, x2: 24,  z2: -22, tx: 12,  tz: -28, fill: '#f0fdfa', stroke: '#134e4a', full: '👑 Boss Sunny Office', short: 'Boss' },
-    { id: 'wc',      x1: -26, z1: -6,  x2: -14, z2: 10,  tx: -20, tz: 3,   fill: '#bae6fd', stroke: '#0369a1', full: '🚻 1F WC (Urine)', short: 'WC' },
-    { id: 'lobby',   x1: -14, z1: -8,  x2: 14,  z2: 10,  tx: 0,   tz: 4,   fill: '#ffffff', stroke: '#2a9d8f', full: '🏥 Lobby · Reception · TV · Mia', short: 'Lobby' },
-    { id: 'surgery', x1: -26, z1: 10,  x2: -13, z2: 26,  tx: -19, tz: 18,  fill: '#cffafe', stroke: '#0891b2', full: '🔪 Surgery OR', short: 'OR' },
-    { id: 'er',      x1: -13, z1: 10,  x2: 13,  z2: 26,  tx: 0,   tz: 18,  fill: '#fee2e2', stroke: '#dc2626', full: '🛏️ 10-Bed ER Ward', short: 'ER (10)' },
-    { id: 'canteen', x1: -13, z1: 26,  x2: 13,  z2: 38,  tx: 0,   tz: 31,  fill: '#ffedd5', stroke: '#f97316', full: '🍽️ Canteen', short: 'Canteen' },
-    { id: 'gym',     x1: 14,  z1: 10,  x2: 26,  z2: 38,  tx: 20,  tz: 22,  fill: '#dcfce7', stroke: '#16a34a', full: '🏋️ Separate Gym (10)', short: 'Gym' },
-    { id: 'city',    x1: 28,  z1: -32, x2: 52,  z2: 34,  tx: 34,  tz: 2,   fill: '#ecfccb', stroke: '#65a30d', full: '🏡 Meadowview Ln View', short: 'City' },
+    { id: 'xray',    x1: -22, z1: -30, x2: -2,  z2: -20.5, tx: -11.5, tz: -23.0, fill: '#bae6fd', stroke: '#0284c7', full: '📸 1F X-Ray & CT', short: 'X-Ray' },
+    { id: 'clinic1', x1: -22, z1: -20.5, x2: -3.6, z2: -7.2, tx: -10.5, tz: -14.2, fill: '#ccfbf1', stroke: '#0d9488', full: '🩺 Clinic A + 1F Lab', short: 'Clinic A' },
+    { id: 'clinic2', x1: 3.6, z1: -20.5, x2: 22,  z2: -7.2, tx: 10.5,  tz: -14.2, fill: '#ccfbf1', stroke: '#0d9488', full: '🩺 Clinic B + 1F Lab', short: 'Clinic B' },
+    { id: 'boss',    x1: 2,   z1: -30, x2: 22,  z2: -20.5, tx: 11.0,  tz: -23.0, fill: '#fef3c7', stroke: '#92400e', full: '👑 Boss Sunny Office', short: 'Boss' },
+    { id: 'wc',      x1: -22, z1: -7.2, x2: -13.4, z2: 8.8, tx: -16.8, tz: 3.0,  fill: '#bae6fd', stroke: '#0369a1', full: '🚻 1F WC (Urine)', short: 'WC' },
+    { id: 'lobby',   x1: -13.4, z1: -7.2, x2: 22, z2: 8.8, tx: 0.0,   tz: 4.8,   fill: '#fef3c7', stroke: '#d97706', full: '🏥 Lobby · Reception · TV · Mia', short: 'Lobby' },
+    { id: 'surgery', x1: -22, z1: 8.8,  x2: -11.4, z2: 21, tx: -14.2, tz: 15.0,  fill: '#dbeafe', stroke: '#0891b2', full: '🔪 Surgery OR', short: 'OR' },
+    { id: 'er',      x1: -11.4, z1: 8.8, x2: 11.4, z2: 21, tx: 0.0,   tz: 15.0,  fill: '#fee2e2', stroke: '#dc2626', full: '🛏️ 10-Bed ER Ward', short: 'ER (10)' },
+    { id: 'canteen', x1: -11.4, z1: 21,  x2: 11.4, z2: 30, tx: 0.0,   tz: 24.0,  fill: '#fed7aa', stroke: '#ea580c', full: '🍽️ Bistro Canteen', short: 'Canteen' },
+    { id: 'gym',     x1: 11.4, z1: 8.8,  x2: 22,   z2: 30, tx: 16.8,  tz: 15.0,  fill: '#bbf7d0', stroke: '#15803d', full: '🏋️ Separate Gym (10)', short: 'Gym' },
+    { id: 'city',    x1: 22,  z1: -26,  x2: 44,   z2: 26, tx: 28.5,  tz: 2.0,   fill: '#bef264', stroke: '#4d7c0f', full: '🏡 Meadowview Ln (4 Homes)', short: 'City' },
   ],
   2: [
-    { id: 'maternity', x1: -24, z1: -20, x2: -2, z2: 4,  tx: -13, tz: -8, fill: '#fce7f3', stroke: '#db2777', full: '🤰 Maternity Delivery', short: 'Maternity' },
-    { id: 'nicu',      x1: 2,   z1: -20, x2: 24, z2: 4,  tx: 13,  tz: -8, fill: '#fef3c7', stroke: '#ec4899', full: '👶 Newborn NICU', short: 'NICU' },
-    { id: 'spa',       x1: -24, z1: 6,   x2: 24, z2: 19, tx: 0,   tz: 12, fill: '#ccfbf1', stroke: '#0d9488', full: '🛁 Grand Spa · Sauna · Tubs · Massage', short: 'Grand Spa' },
+    { id: 'maternity', x1: -18, z1: -15, x2: 0,  z2: 1.2, tx: -9.5, tz: -7.5, fill: '#fbcfe8', stroke: '#db2777', full: '🤰 2F Maternity Delivery', short: 'Maternity' },
+    { id: 'nicu',      x1: 0,   z1: -15, x2: 18, z2: 1.2, tx: 9.5,  tz: -5.2, fill: '#fef08a', stroke: '#ec4899', full: '👶 2F Newborn NICU', short: 'NICU' },
+    { id: 'spa',       x1: -18, z1: 1.2, x2: 18, z2: 15,  tx: 0.0,  tz: 8.0,  fill: '#99f6e4', stroke: '#0f766e', full: '🛁 2F Grand Spa · Sauna · Tubs · Massage', short: 'Grand Spa' },
   ],
   3: [
-    { id: 'kids',    x1: -24, z1: -18, x2: -8, z2: 12, tx: -16, tz: -4, fill: '#fce7f3', stroke: '#db2777', full: '🎡 Kids Zone (Candy & Balloons)', short: 'Kids' },
-    { id: 'karaoke', x1: -8,  z1: -18, x2: 8,  z2: 12, tx: 0,   tz: -4, fill: '#ede9fe', stroke: '#7c3aed', full: '🎤 Group Karaoke Lounge', short: 'Karaoke' },
-    { id: 'imax',    x1: 8,   z1: -18, x2: 24, z2: 12, tx: 16,  tz: -4, fill: '#1e1b4b', stroke: '#fbbf24', full: '🎬 IMAX Cinema & Popcorn', short: 'IMAX', dark: true },
+    { id: 'kids',    x1: -18, z1: -15, x2: -6.2, z2: 15, tx: -11.5, tz: 0.0, fill: '#fbcfe8', stroke: '#db2777', full: '🎡 3F Kids Zone (Candy & Balloons)', short: 'Kids' },
+    { id: 'karaoke', x1: -6.2, z1: -15, x2: 6.2, z2: 15, tx: 0.0,   tz: -1.5, fill: '#312e81', stroke: '#a855f7', full: '🎤 3F Group Karaoke Lounge', short: 'Karaoke', dark: true },
+    { id: 'imax',    x1: 6.2,  z1: -15, x2: 18,  z2: 15, tx: 12.0,  tz: 4.0,  fill: '#450a0a', stroke: '#fbbf24', full: '🎬 3F IMAX Cinema & Popcorn', short: 'IMAX', dark: true },
   ],
   4: [
-    { id: 'chapel',  x1: -24, z1: -20, x2: 2,  z2: 14, tx: -11, tz: -4, fill: '#fef3c7', stroke: '#b45309', full: '🙏 Grand Chapel (3D Candles)', short: 'Chapel' },
-    { id: 'rooftop', x1: 2,   z1: -20, x2: 25, z2: 14, tx: 13,  tz: -4, fill: '#dcfce7', stroke: '#15803d', full: '🐾 Rooftop Rescue (9 Pets)', short: 'Pets (9)' },
+    { id: 'chapel',  x1: -18, z1: -15, x2: 1.0, z2: 15, tx: -8.5, tz: -6.8, fill: '#fde68a', stroke: '#92400e', full: '🕯️ 4F Grand Chapel (3D Candles)', short: 'Chapel' },
+    { id: 'rooftop', x1: 1.0, z1: -15, x2: 18,  z2: 15, tx: 9.5,  tz: -2.0, fill: '#86efac', stroke: '#15803d', full: '🐾 4F Rooftop Pet Rescue (9)', short: 'Pets (9)' },
   ],
 }
 
 export const WEST_WALL_SEGMENTS_1F = []
 export function setCustomWalkBounds() {}
 
+// Solid AABB obstacles [x1, z1, x2, z2] per floor (prevents walking through desks, benches, beds, tables, walls!)
+const SOLID_AABBS_BY_FLOOR = {
+  1: [
+    [-9.55, -3.05, -4.85, -1.35],
+    [5.65, -3.05, 9.95, -1.35],
+    [-5.35, 2.32, -1.85, 3.28],
+    [1.85, 2.32, 5.35, 3.28],
+    [11.3, 3.4, 13.1, 4.6],
+    [-13.6, -4.8, -13.2, 3.8],
+    [-22.0, -7.4, -9.0, -7.0],
+    [9.0, -7.4, 22.0, -7.0],
+    [-3.8, -20.5, -3.4, -15.6],
+    [-3.8, -12.6, -3.4, -7.2],
+    [3.4, -20.5, 3.8, -15.6],
+    [3.4, -12.6, 3.8, -7.2],
+    [-22.0, -20.7, -3.6, -20.3],
+    [3.6, -20.7, 22.0, -20.3],
+    [-16.25, -15.8, -14.75, -12.6],
+    [14.75, -15.8, 16.25, -12.6],
+    [9.05, -25.75, 12.95, -24.25],
+    [-17.6, 13.6, -16.0, 16.4],
+    [-4.9, 27.1, 4.9, 28.9],
+    ...WARD_BED_POSITIONS.map((b) => [b.x - 0.9, b.z - 1.3, b.x + 0.9, b.z + 1.3]),
+    ...CANTEEN_TABLES_6.map((t) => [t.x - 0.92, t.z - 0.92, t.x + 0.92, t.z + 0.92]),
+    ...MEADOWVIEW_HOUSES.map((h) => [h.x - 4.0, h.z - 4.2, h.x + 4.0, h.z + 4.2]),
+  ],
+  2: [
+    [-0.22, -15.0, 0.22, -10.1],
+    [-0.22, -3.8, 0.22, 1.2],
+    [-18.0, 1.0, -3.5, 1.45],
+    [3.5, 1.0, 18.0, 1.45],
+    [-14.9, -12.4, -12.1, -10.6], [-7.4, -12.4, -4.6, -10.6],
+    [-14.9, -4.9, -12.1, -3.1],   [-7.4, -4.9, -4.6, -3.1],
+    [-17.2, 7.6, -10.8, 13.6],
+    [-9.1, 9.3, -5.3, 13.1], [-4.1, 9.3, -0.3, 13.1], [-6.6, 3.5, -2.8, 7.3],
+    [2.0, 4.9, 4.4, 6.3], [6.4, 4.9, 8.8, 6.3], [10.8, 4.9, 13.2, 6.3],
+    [2.0, 10.5, 4.4, 11.9], [6.4, 10.5, 8.8, 11.9], [10.8, 10.5, 13.2, 11.9],
+  ],
+  3: [
+    [-6.4, -15.0, -6.0, 4.5],
+    [6.0, -15.0, 6.4, 4.5],
+    [-15.7, -12.4, -12.7, -8.6],
+    [-16.0, 1.0, -11.6, 5.4],
+    [-4.8, -13.1, 4.8, -7.9],
+    [-2.7, 5.3, 2.7, 7.1],
+    [9.9, 7.6, 14.1, 9.4],
+  ],
+  4: [
+    [0.8, -15.0, 1.2, -4.6],
+    [0.8, 4.6, 1.2, 15.0],
+    [-10.9, -13.7, -6.1, -11.9],
+    [-12.4, -10.1, -4.6, -8.3],
+    ...CHAPEL_PEW_SEATS.map((p) => [p.x - 2.1, p.z - 0.45, p.x + 2.1, p.z + 0.45]),
+    [3.2, -12.4, 5.2, -10.6], [13.8, -12.4, 15.8, -10.6], [13.8, 9.6, 15.8, 11.4],
+  ],
+}
+
 export function computeHospitalPath(x1, z1, x2, z2, floor = 1) {
-  if (Math.hypot(x2 - x1, z2 - z1) < 3.0) return [{ x: x2, z: z2 }]
-  if (floor === 4 && ((x1 <= 2 && x2 > 2) || (x1 > 2 && x2 <= 2))) return [{ x: 2.0, z: 0.0 }, { x: x2, z: z2 }]
+  if (Math.hypot(x2 - x1, z2 - z1) < 2.8) return [{ x: x2, z: z2 }]
+  if (floor === 4 && ((x1 <= 1 && x2 > 1) || (x1 > 1 && x2 <= 1))) return [{ x: 1.0, z: 0.0 }, { x: x2, z: z2 }]
+  if (floor === 2 && ((z1 < 1.2 && z2 > 1.2) || (z1 > 1.2 && z2 < 1.2))) return [{ x: 0.0, z: 1.2 }, { x: x2, z: z2 }]
+  if (floor === 3 && ((x1 < -6.2 && x2 > -6.2) || (x1 > -6.2 && x2 < -6.2))) return [{ x: -6.2, z: 7.5 }, { x: x2, z: z2 }]
+  if (floor === 3 && ((x1 < 6.2 && x2 > 6.2) || (x1 > 6.2 && x2 < 6.2))) return [{ x: 6.2, z: 7.5 }, { x: x2, z: z2 }]
   if (floor !== 1) return [{ x: x2, z: z2 }]
   const pts = []
-  if ((z1 < -8 && z2 > -8) || (z1 > -8 && z2 < -8)) pts.push({ x: 0.0, z: -8.0 })
-  if ((z1 < 10 && z2 > 10) || (z1 > 10 && z2 < 10)) pts.push({ x: 0.0, z: 10.0 })
-  if ((z1 < 26 && z2 > 26) || (z1 > 26 && z2 < 26)) pts.push({ x: 0.0, z: 26.0 })
-  if ((x1 < 26.5 && x2 > 26.5) || (x1 > 26.5 && x2 < 26.5)) pts.push({ x: 26.5, z: 2.0 })
+  if ((z1 < -7.2 && z2 > -7.2) || (z1 > -7.2 && z2 < -7.2)) pts.push({ x: 0.0, z: -7.2 })
+  if ((z1 < 8.8 && z2 > 8.8) || (z1 > 8.8 && z2 < 8.8)) pts.push({ x: 0.0, z: 8.8 })
+  if ((x1 < 22.0 && x2 > 22.0) || (x1 > 22.0 && x2 < 22.0)) pts.push({ x: 22.0, z: 2.0 })
   pts.push({ x: x2, z: z2 })
   return pts
 }
 
 export function resolveHospitalMovement(prevX, prevZ, rawX, rawZ, { floor = 1 } = {}) {
-  if (floor >= 2) {
-    let x = Math.max(-24.8, Math.min(24.8, rawX)), z = Math.max(-20.5, Math.min(18.0, rawZ))
-    if (floor === 4 && !(z >= -5.2 && z <= 5.2)) {
-      if (prevX <= 2.0 && x > 1.55) x = 1.55
-      else if (prevX > 2.0 && x < 2.45) x = 2.45
-    }
-    return { x, z }
+  const fl = Number(floor || 1)
+  const r = 0.52
+  let x = fl === 1 ? Math.max(-21.2, Math.min(43.2, rawX)) : Math.max(-17.2, Math.min(17.2, rawX))
+  let z = fl === 1 ? Math.max(-29.2, Math.min(29.2, rawZ)) : Math.max(-14.2, Math.min(14.2, rawZ))
+  if (fl === 1 && !(z >= -1.8 && z <= 5.8)) {
+    if (prevX <= 22.0 && x > 21.45) x = 21.45
+    else if (prevX > 22.0 && x < 22.55) x = 22.55
   }
-  let x = Math.max(-26.2, Math.min(51.5, rawX)), z = Math.max(-36.8, Math.min(37.2, rawZ))
-  if (!(z >= -1.8 && z <= 5.8)) {
-    if (prevX <= 26.5 && x > 26.0) x = 26.0
-    else if (prevX > 26.5 && x < 27.0) x = 27.0
+  const boxes = SOLID_AABBS_BY_FLOOR[fl] || []
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i]
+    const x1 = b[0] - r, z1 = b[1] - r, x2 = b[2] + r, z2 = b[3] + r
+    if (x > x1 && x < x2 && z > z1 && z < z2) {
+      if (prevX <= x1) x = x1
+      else if (prevX >= x2) x = x2
+      else if (prevZ <= z1) z = z1
+      else if (prevZ >= z2) z = z2
+      else {
+        const dL = x - x1, dR = x2 - x, dT = z - z1, dB = z2 - z
+        const m = Math.min(dL, dR, dT, dB)
+        if (m === dL) x = x1
+        else if (m === dR) x = x2
+        else if (m === dT) z = z1
+        else z = z2
+      }
+    }
   }
   return { x, z }
 }

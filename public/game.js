@@ -1,4 +1,4 @@
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=263'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=264'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -12,7 +12,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=263'
+} from '/i18n.js?v=264'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -61,7 +61,8 @@ import {
   FLOOR_MAP_ZONES_V263,
   CHAPEL_CANDLE_ALTAR_POS,
   LAB_DESK_1F_POS,
-} from '/world.js?v=263'
+  ELEVATOR_POS_BY_FLOOR,
+} from '/world.js?v=264'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -2335,7 +2336,7 @@ function refreshPopPlayerCard() {
   if (!poppedPlayer) return
   const rel = getFriendRelation(poppedPlayer.id)
   document.getElementById('pop-plr-name').textContent = `👤 ${poppedPlayer.nickname}`
-  const relBadge = rel === 'friends' ? ' · 💚 Bạn bè' : rel === 'outgoing' ? ' · ⏳ Chờ đồng ý' : rel === 'incoming' ? ' · 📩 Đã mời bạn' : ''
+  const relBadge = rel === 'friends' ? (uiLang === 'vi' ? ' · 💚 Bạn bè' : ' · 💚 Friends') : rel === 'outgoing' ? (uiLang === 'vi' ? ' · ⏳ Chờ đồng ý' : ' · ⏳ Pending') : rel === 'incoming' ? (uiLang === 'vi' ? ' · 📩 Đã mời bạn' : ' · 📩 Invited you') : ''
   document.getElementById('pop-plr-sub').textContent = `${uiLang === 'vi' ? 'Người chơi thật' : 'Real Player'} · ⭐ Lv.${poppedPlayer.level}${relBadge}`
   const fBtn = document.getElementById('btn-pop-friend')
   fBtn.textContent = getFriendBtnLabel(rel)
@@ -2600,7 +2601,7 @@ function openWardBedModal(bedNum) {
     socialRow.style.cssText = 'display:flex;gap:8px;margin-top:4px;'
     socialRow.innerHTML = `
       <button type="button" id="bed-sayhi-btn" class="btn btn-amber" style="flex:1;padding:9px;">👋 Say Hi (+5 XP)</button>
-      <button type="button" id="bed-friend-btn" class="btn btn-teal" style="flex:1;padding:9px;">🤝 Kết Bạn</button>
+      <button type="button" id="bed-friend-btn" class="btn btn-teal" style="flex:1;padding:9px;">🤝 ${uiLang === 'vi' ? 'Kết Bạn' : 'Add Friend'}</button>
     `
     actWrap.appendChild(socialRow)
     socialRow.querySelector('#bed-sayhi-btn').onclick = () => void doSayHiToPlayer(b.playerId, b.nickname)
@@ -3555,7 +3556,7 @@ async function onInteractRestroom() {
   if (!carryingTask) {
     setCarryingTask({ type: 'urine_lab', bed: 0, label: uiLang === 'vi' ? '🧪 Mẫu nước tiểu → Lên 2F Blood Lab (+15 XP)' : '🧪 Urine Cup → Deliver to 2F Blood Lab (+15 XP)' })
     playDingDong([587, 784])
-    showToast(uiLang === 'vi' ? '🧪 Đã lấy mẫu nước tiểu! Đi Thang Máy lên 2F → Blood Lab giao Y tá Lin (+15 XP)!' : '🧪 Urine sample ready! Take Elevator to 2F → Blood Lab (+15 XP)!', 4200)
+    showToast(uiLang === 'vi' ? '🧪 Đã lấy mẫu nước tiểu! Đi tới Bàn Lab 1F (trong Phòng Khám 1F) để nộp (+18 XP)!' : '🧪 Urine sample collected! Submit it at the 1F Clinic Lab Desk (+18 XP)!', 5200)
     return
   }
   const r = await fetch('/api/player/restroom', {
@@ -3809,9 +3810,9 @@ document.getElementById('btn-pet-care').onclick = async () => {
   if (r && r.ok) {
     const d = await r.json()
     if (d.profile) applyPlayerProfile(d.profile, d.leveledUp)
-    showAvatarShout(me, `❤️ Vuốt ve ${activeRooftopPet.name}!`, '', 2500)
+    showAvatarShout(me, uiLang === 'vi' ? `❤️ Vuốt ve ${activeRooftopPet.name}!` : `❤️ Cared for ${activeRooftopPet.name}!`, '', 2500)
     playDingDong([659, 880])
-    showToast(d.xpAdded > 0 ? `🐾 Bé ${activeRooftopPet.name} rất thích được bạn vuốt ve & thay băng! +${d.xpAdded} XP` : `🐾 Bé ${activeRooftopPet.name} vẫy đuôi vui vẻ! (Hôm nay bạn đã chăm sóc bé này rồi)`, 3500)
+    showToast(d.xpAdded > 0 ? (uiLang === 'vi' ? `🐾 Bé ${activeRooftopPet.name} rất thích được bạn chăm sóc! +${d.xpAdded} XP` : `🐾 ${activeRooftopPet.name} loved your gentle care! +${d.xpAdded} XP`) : (uiLang === 'vi' ? `🐾 Bé ${activeRooftopPet.name} vẫy đuôi vui vẻ!` : `🐾 ${activeRooftopPet.name} wags happily!`), 3500)
   }
 }
 
@@ -3834,11 +3835,11 @@ document.getElementById('btn-pet-adopt').onclick = async () => {
     body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, petId: targetPetId, buyCollar }),
   }).catch(() => null)
   const d = r ? await r.json().catch(() => ({})) : {}
-  if (!r || !r.ok) { showToast(d.error || 'Chưa thể nhận nuôi'); return }
+  if (!r || !r.ok) { showToast(d.error || (uiLang === 'vi' ? 'Chưa thể nhận nuôi' : 'Could not adopt yet')); return }
   document.getElementById('modal-rooftop-pet').classList.add('hidden')
   if (d.profile) applyPlayerProfile(d.profile)
   playDingDong([523, 659, 784, 1046])
-  showToast(targetPetId ? `🏡 Chúc mừng! Bé ${activeRooftopPet.name} đã khỏe lại và sẽ chạy lon ton đi theo bạn khắp 4 tầng SunnyCare! ❤️` : `🐾 Đã đưa Bé ${activeRooftopPet.name} về Sân Thượng nghỉ ngơi.`, 4800)
+  showToast(targetPetId ? (uiLang === 'vi' ? `🏡 Chúc mừng! Bé ${activeRooftopPet.name} đã khỏe và đi theo bạn khắp 4 tầng! ❤️` : `🏡 Adopted! ${activeRooftopPet.name} is healed and will follow you across all 4 floors! ❤️`) : (uiLang === 'vi' ? `🐾 Đã đưa Bé ${activeRooftopPet.name} về Sân Thượng 4F.` : `🐾 ${activeRooftopPet.name} is resting back on 4F Rooftop.`), 4800)
 }
 
 function syncMyCompanionPet(petId) {
@@ -4597,7 +4598,7 @@ function openRestroomModalV16(stall = 1) {
       label: isVi ? '🧪 Ống Nước Tiểu → Nộp 2F Blood Lab' : '🧪 Urine Sample → Deliver to 2F Lab',
     })
     playDingDong([587, 784])
-    showToast(isVi ? '🧪 Đã lấy ống nước tiểu! Lên Thang Máy 2F → Blood Lab nộp nhận +18 XP!' : '🧪 Got Urine Cup! Take Elevator to 2F → Blood Lab for +18 XP!', 4400)
+    showToast(isVi ? '🧪 Đã lấy ống nước tiểu! Nộp ngay tại Bàn Lab 1F (Phòng Khám 1F) nhận +18 XP!' : '🧪 Got Urine Cup! Submit at the 1F Clinic Lab Desk for +18 XP!', 5000)
     renderNurseNextPill()
   }
   document.getElementById('wcv16-clean').onclick = () => void doCleanToiletV16(stall)
@@ -4959,7 +4960,7 @@ openNurseGuideCard = function () {
   const gridEl = document.getElementById('nurse-card-actions')
   const actions = []
   if (currentFloor === 2) {
-    msgEl.textContent = isVi ? '🧪 Tầng 2 Chẩn Đoán! Cả 6 phòng Xét Nghiệm, X-Quang & Nhà Thuốc đều cày XP lặp lại được!' : '🧪 2F Diagnostics! All 6 Lab, X-Ray & Pharmacy rooms award repeatable XP!'
+    msgEl.textContent = isVi ? '🤰 Tầng 2 Sản Nhi NICU & Đại Spa! Đỡ đẻ, ngắm bé sơ sinh, xông hơi & massage (+12 XP)!' : '🤰 2F Maternity, NICU & Grand Spa! Delivery, newborn cribs, cedar sauna & massage (+12 XP)!'
     actions.push(
       { label: '🩸 Blood Lab (+12 XP)', cls: 'btn-teal', run: () => guidePlayerWithNurse(2, 'floor2_task', null, { taskId: 'lab' }) },
       { label: '📸 X-Ray & CT (+15 XP)', cls: 'btn-amber', run: () => guidePlayerWithNurse(2, 'floor2_task', null, { taskId: 'xray' }) },
@@ -4967,7 +4968,7 @@ openNurseGuideCard = function () {
       { label: isVi ? '🛗 Thang Máy' : '🛗 Elevator', cls: '', run: () => { document.getElementById('nurse-guide-card').classList.add('hidden'); openElevatorModalV16() } },
     )
   } else if (currentFloor === 3) {
-    msgEl.textContent = isVi ? '🙏 Nhà Nguyện Tầng 3. Ngồi ghế gỗ mình sẽ ngồi cạnh bạn, hoặc lên Bàn Thờ viết lời nguyện ẩn danh 24h.' : '🙏 3F Prayer Chapel. Sit on a pew and I will sit right beside you, or visit the Altar for 24h anonymous prayers.'
+    msgEl.textContent = isVi ? '🎬 Tầng 3 Gia Đình & Giải Trí! Khu Trẻ Em, Karaoke Tập Thể & Rạp IMAX miễn phí bắp rang!' : '🎬 3F Family & IMAX! Kids Zone, Group Karaoke Lounge & IMAX Theater with free popcorn!'
     actions.push(
       { label: isVi ? '🕯️ Bàn Thờ Cầu Nguyện' : '🕯️ Prayer Altar', cls: 'btn-amber', run: () => guidePlayerWithNurse(3, 'chapel') },
       { label: isVi ? '🪑 Ngồi Ghế Gỗ' : '🪑 Sit on Pew', cls: 'btn-teal', run: () => { document.getElementById('nurse-guide-card').classList.add('hidden'); sitOnChapelPew(-4.2, -3.2) } },
@@ -4975,7 +4976,7 @@ openNurseGuideCard = function () {
       { label: isVi ? '🛗 Thang Máy' : '🛗 Elevator', cls: '', run: () => { document.getElementById('nurse-guide-card').classList.add('hidden'); openElevatorModalV16() } },
     )
   } else if (currentFloor === 4) {
-    msgEl.textContent = isVi ? '🐾 Sân Thượng Cứu Hộ Tầng 4! Vuốt ve 8 bé chó mèo quấn băng — đạt Lv.4 nhận nuôi 1 bé theo bạn khắp nơi!' : '🐾 4F Rooftop Rescue Pets! Pet all 8 bandaged dogs & cats — adopt 1 healed buddy at Lv.4!'
+    msgEl.textContent = isVi ? '🕯️ Tầng 4 Đại Nhà Thờ & Sân Thượng Thú Cưng! Thắp nến 3D ẩn danh hoặc sang cửa kính chăm 9 bé chó mèo!' : '🕯️ 4F Grand Chapel & Rooftop Pet Rescue! Light a real 3D candle or step through the glass door to heal 9 pets!'
     actions.push(
       { label: '🐱 Snowy', cls: 'btn-teal', run: () => guidePlayerWithNurse(4, 'rooftop_pet', null, { petId: 'pet-bong' }) },
       { label: '🐶 Biscuit', cls: 'btn-amber', run: () => guidePlayerWithNurse(4, 'rooftop_pet', null, { petId: 'pet-muc' }) },
@@ -8442,3 +8443,234 @@ try {
   const _mInit = document.getElementById('minimap-canvas')
   if (_mInit && typeof renderFloorPlanOnCanvasV19 === 'function') renderFloorPlanOnCanvasV19(_mInit, currentFloor, false)
 } catch {}
+
+
+// =========================================================================
+// V26_STEP3D2_RESTORE_SYNC: 4F LABELS 100%, LIGHT A CANDLE 4F, MEI REALTIME FIX,
+// DEDUP RECEPTION CLICK, RELOAD BANNER HIDE, SMART GREETER, EXACT MINIMAP BOUNDS
+// =========================================================================
+var initializedIncomingTrackerV263d = ''
+
+// 1. Sync Minimap & Full Map bounds to restored 4-floor sizes (1F 44x60 + city; 2F-4F 36x30)
+renderFloorPlanOnCanvasV19 = function (canvas, floorNum, isFull = false) {
+  if (!canvas) return
+  const ctx = canvas.getContext('2d')
+  const W = canvas.width, H = canvas.height
+  ctx.clearRect(0, 0, W, H)
+  ctx.fillStyle = floorNum === 1 ? '#ecfccb' : '#f8fafc'
+  ctx.fillRect(0, 0, W, H)
+  const minX = floorNum === 1 ? -23 : -19, maxX = floorNum === 1 ? 45 : 19
+  const minZ = floorNum === 1 ? -31 : -16, maxZ = floorNum === 1 ? 31 : 16
+  const mx = (x) => ((x - minX) / (maxX - minX)) * (W - 14) + 7
+  const mz = (z) => ((z - minZ) / (maxZ - minZ)) * (H - 14) + 7
+  const zones = FLOOR_MAP_ZONES_V263[floorNum] || FLOOR_MAP_ZONES_V263[1]
+  zones.forEach((z) => {
+    const rx = mx(z.x1), ry = mz(z.z1), rw = mx(z.x2) - rx, rh = mz(z.z2) - ry
+    ctx.fillStyle = z.fill; ctx.fillRect(rx, ry, rw, rh)
+    ctx.strokeStyle = z.stroke; ctx.lineWidth = isFull ? 1.8 : 1.0; ctx.strokeRect(rx, ry, rw, rh)
+    ctx.fillStyle = z.dark ? '#fde047' : '#0f172a'
+    ctx.font = isFull ? 'bold 10px sans-serif' : 'bold 7px sans-serif'
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.fillText(isFull ? z.full : z.short, rx + rw / 2, ry + rh / 2, Math.max(18, rw - 4))
+  })
+  const elPos = (ELEVATOR_POS_BY_FLOOR && ELEVATOR_POS_BY_FLOOR[floorNum]) || ELEVATOR_POS
+  ctx.fillStyle = '#0f766e'; ctx.beginPath(); ctx.arc(mx(elPos.x), mz(elPos.z), isFull ? 5 : 3, 0, Math.PI * 2); ctx.fill()
+  if (floorNum === currentFloor && me?.group) {
+    const px = mx(me.group.position.x), pz = mz(me.group.position.z)
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(px, pz, isFull ? 6.5 : 4.2, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke()
+  }
+}
+
+const _fmC3d = document.getElementById('full-map-canvas')
+if (_fmC3d) {
+  const _fmN = _fmC3d.cloneNode(true); _fmC3d.parentNode.replaceChild(_fmN, _fmC3d)
+  _fmN.style.cursor = 'pointer'
+  _fmN.addEventListener('click', (e) => {
+    const fl = Number(fullMapFloorV19 || 1)
+    const minX = fl === 1 ? -23 : -19, maxX = fl === 1 ? 45 : 19
+    const minZ = fl === 1 ? -31 : -16, maxZ = fl === 1 ? 31 : 16
+    const rect = _fmN.getBoundingClientRect()
+    const cx = ((e.clientX - rect.left) / rect.width) * _fmN.width
+    const cy = ((e.clientY - rect.top) / rect.height) * _fmN.height
+    const wx = ((cx - 7) / (_fmN.width - 14)) * (maxX - minX) + minX
+    const wz = ((cy - 7) / (_fmN.height - 14)) * (maxZ - minZ) + minZ
+    const hit = (FLOOR_MAP_ZONES_V263[fl] || []).find((z) => wx >= z.x1 && wx <= z.x2 && wz >= z.z1 && wz <= z.z2)
+    if (!hit) return
+    if (currentFloor !== fl) switchHospitalFloor(fl)
+    warpPlayerTo(hit.tx, hit.tz, 0)
+    document.getElementById('modal-full-map')?.classList.add('hidden')
+    playDingDong([523, 659])
+    showToast(uiLang === 'vi' ? `⚡ Đã di chuyển tới ${hit.full}!` : `⚡ Moved to ${hit.full}!`, 2400)
+  })
+}
+
+// 2. Sync ALL 4-floor transitions, elevator landing coords, floor chip & accurate toasts!
+const _origSwitch3d = switchHospitalFloor
+switchHospitalFloor = function (targetFloor) {
+  _origSwitch3d(targetFloor)
+  const f = currentFloor
+  const ep = (ELEVATOR_POS_BY_FLOOR && ELEVATOR_POS_BY_FLOOR[f]) || ELEVATOR_POS
+  me.group.position.set(ep.x + 2.1, 0, ep.z)
+  me.group.rotation.y = Math.PI / 2
+  if (typeof camCtrl.snapCamera === 'function') camCtrl.snapCamera(me.group.position.x, 0, me.group.position.z, 0.35, 0.44, 8.6, camera)
+  const chip = document.getElementById('btn-floor-chip')
+  if (chip) chip.textContent = f === 1 ? '🛗 1F' : f === 2 ? '🤰 2F' : f === 3 ? '🎬 3F' : '🕯️ 4F'
+  const isVi = uiLang === 'vi'
+  if (f === 1) showToast(isVi ? '🏥 Tầng 1 · Sảnh Chính, Phòng Khám+Lab, X-Quang, Phẫu Thuật↔ER, Căn Tin & Gym.' : '🏥 1F · Main Lobby, Clinics+Lab, X-Ray, Surgery↔ER, Bistro Canteen & Gym.', 3200)
+  else if (f === 2) showToast(isVi ? '🤰 Tầng 2 · Phòng Sinh ↔ Sơ Sinh NICU & Đại Tổ Hợp Spa (Xông Hơi, Bồn Tắm, Massage)!' : '🤰 2F · Maternity Delivery ↔ Newborn NICU & Grand Spa Sanctuary!', 3600)
+  else if (f === 3) showToast(isVi ? '🎬 Tầng 3 · Khu Trẻ Em, Karaoke Tập Thể & Rạp IMAX (Bắp Rang Miễn Phí)!' : '🎬 3F · Kids Zone, Group Karaoke Lounge & IMAX Cinema (Free Popcorn)!', 3600)
+  else if (f === 4) {
+    showToast(isVi ? '🕯️ Tầng 4 · Đại Nhà Thờ Nến 3D ↔ Cửa Kính Sang 9 Bé Chó Mèo Cứu Hộ!' : '🕯️ 4F · Grand Chapel (3D Candles) ↔ Glass Door to 9 Rooftop Rescue Pets!', 3800)
+    setTimeout(() => void syncChapelCandlesLiveV263(), 120)
+  }
+  const m = document.getElementById('minimap-canvas'); if (m) renderFloorPlanOnCanvasV19(m, f, false)
+}
+
+// 3. Accurate Zone Guide Pill for ALL 4 floors (100% matched to restored layout!)
+detectCurrentZoneV23 = function () {
+  const x = me?.group?.position?.x ?? 0, z = me?.group?.position?.z ?? 0, isVi = uiLang === 'vi'
+  if (currentFloor === 2) {
+    if (z > 1.2) return { icon: '🛁', name: isVi ? '2F · Đại Tổ Hợp Spa' : '2F · Grand Spa', hint: isVi ? 'Xông hơi tuyết tùng, 3 bồn ngâm & 6 giường Massage (+12 XP)!' : 'Cedar sauna, 3 soaking tubs & 6 Massage beds (+12 XP)!' }
+    if (x < 0) return { icon: '🤰', name: isVi ? '2F · Phòng Sinh Sản' : '2F · Maternity', hint: isVi ? 'Chạm giường sinh / BS. Sophia đỡ đẻ · Y tá Hannah đưa bé qua vòm kính sang NICU!' : 'Tap delivery bed / Dr. Sophia · Watch Nurse Hannah carry newborns through the glass arch!' }
+    return { icon: '👶', name: isVi ? '2F · Sơ Sinh NICU' : '2F · Newborn NICU', hint: isVi ? '8 nôi gỗ & 4 lồng ấp ấm áp · Chăm em bé (+12 XP)!' : '8 wooden cribs & 4 warm incubators · Visit newborns (+12 XP)!' }
+  }
+  if (currentFloor === 3) {
+    if (x < -6.2) return { icon: '🎡', name: isVi ? '3F · Khu Trẻ Em' : '3F · Kids Zone', hint: isVi ? 'Cầu trượt, nhà nhún, vòng xoay & phát kẹo dỗ bé (+12 XP)!' : 'Rainbow slide, trampoline, carousel & comfort kids with candy (+12 XP)!' }
+    if (x < 6.2) return { icon: '🎤', name: isVi ? '3F · Karaoke Tập Thể' : '3F · Group Karaoke', hint: isVi ? 'Chạm Sân Khấu chọn bài hát & nhảy dưới đèn disco (+12 XP)!' : 'Tap the Stage to pick a song & dance under the disco ball (+12 XP)!' }
+    return { icon: '🎬', name: isVi ? '3F · Rạp IMAX' : '3F · IMAX Cinema', hint: isVi ? 'Ngồi ghế nhung đỏ xem phim & lấy Bắp Rang miễn phí (+10 XP)!' : 'Grab free Popcorn at the counter & enjoy the IMAX screen (+10 XP)!' }
+  }
+  if (currentFloor === 4) {
+    if (x <= 1.0) return { icon: '🕯️', name: isVi ? '4F · Đại Nhà Thờ' : '4F · Grand Chapel', hint: isVi ? 'Viết ước nguyện ẩn danh, châm nến 3D & bấm vào nến để Tiếp Lửa (+10 XP)!' : 'Post an anonymous wish, light a 3D candle & tap any candle to Boost Flame (+10 XP)!' }
+    return { icon: '🐾', name: isVi ? '4F · Cứu Hộ Thú Cưng' : '4F · Rooftop Pets', hint: isVi ? 'Cúi xuống chữa trị/cho ăn 9 bé chó mèo · Chăm 3 lần để nhận nuôi!' : 'Crouch to heal/feed 9 rescue pets · Care 3x to adopt across all 4 floors!' }
+  }
+  if (x > 22) return { icon: '🏡', name: 'Meadowview Ln', hint: isVi ? 'Dạo phố 4 căn nhà gạch đá · Bấm vào nhà để xem chi tiết!' : 'Stroll past 4 brick & stone homes · Tap any house to inspect!' }
+  if (z < -20.5) return x < 2 ? { icon: '📸', name: isVi ? '1F · X-Quang & CT' : '1F · X-Ray & CT', hint: isVi ? 'Chụp X-Quang / CT cùng BS. Ray (+15 XP)!' : 'Take an X-Ray / CT scan with Dr. Ray (+15 XP)!' } : { icon: '👑', name: 'Boss Sunny Office', hint: isVi ? 'Văn phòng Viện Trưởng Sunny.' : 'Hospital Director Sunny Booth.' }
+  if (z < -7.2) return { icon: '🩺', name: isVi ? '1F · Phòng Khám & Lab' : '1F · Clinics & Lab', hint: isVi ? 'Vào phòng khám của bạn hoặc nộp mẫu tại Bàn Lab 1F (+18 XP)!' : 'Enter your clinic room or submit Urine/Blood at the 1F Lab Desk (+18 XP)!' }
+  if (z > 21) return x > 11.4 ? { icon: '🏋️', name: '1F · Gym', hint: isVi ? '10 máy tập thể hình (+5 XP/máy)!' : '10 fitness machines (+5 XP/machine)!' } : { icon: '🍽️', name: isVi ? '1F · Căn Tin' : '1F · Bistro Canteen', hint: isVi ? 'Nhận khay giao cơm ER (+25~60 XP) & ăn cùng bạn bè!' : 'Deliver ER meal trays (+25~60 XP) & dine with friends!' }
+  if (z > 8.8) return x < -11.4 ? { icon: '🔪', name: isVi ? '1F · Phòng Phẫu Thuật' : '1F · Surgery OR', hint: isVi ? 'Thông trực tiếp sang 10 giường Cấp Cứu ER!' : 'Connects directly to the 10-Bed ER Ward!' } : x > 11.4 ? { icon: '🏋️', name: '1F · Gym', hint: isVi ? '10 máy tập (+5 XP/máy)!' : '10 machines (+5 XP/machine)!' } : { icon: '🛏️', name: isVi ? '1F · Cấp Cứu (10 Giường)' : '1F · ER Ward (10)', hint: isVi ? 'Giao nước miễn phí (+15 XP) & xem Bệnh Án EBM (+20 XP)!' : 'Deliver free drinks (+15 XP) & solve EBM charts (+20 XP)!' }
+  if (x < -13.4) return { icon: '🚻', name: '1F · WC', hint: isVi ? 'Lấy mẫu nước tiểu rồi nộp ở Bàn Lab 1F (+18 XP)!' : 'Collect urine sample & submit at 1F Clinic Lab Desk (+18 XP)!' }
+  return { icon: '🏥', name: isVi ? '1F · Sảnh Chính' : '1F · Main Lobby', hint: isVi ? 'Lễ Tân · Siêu TV Quiz · Shop Mia · Thang Máy Kính 4 Tầng!' : 'Reception · Giant Quiz TV · Shop Mia · 4-Floor Glass Elevator!' }
+}
+
+// 4. Fix "3 Fun Things Today" — Light a Candle (4F) actually switches to 4F, walks to Candle Stand & opens Chapel!
+renderFun3CardV26 = function () {
+  const card = document.getElementById('fun3-card'), listEl = document.getElementById('fun3-list'), titleEl = document.getElementById('fun3-title')
+  if (!card || !listEl || !titleEl) return
+  if (fun3CollapsedV26 || !session.nickname || inExamRoom || exitedGameFlag) { card.classList.add('hidden'); return }
+  const isVi = uiLang === 'vi'
+  titleEl.textContent = isVi ? '✨ 3 Việc Vui Hôm Nay' : '✨ 3 Fun Things Today'
+  const cd = playerProfile?.cooldowns || {}, petsCared = Number(playerProfile?.petCareCountToday || 0)
+  const items = [
+    { id: 'candle', done: Boolean(cd.chapelDoneToday), icon: '🕯️', label: isVi ? 'Thắp nến Nhà Thờ (4F)' : 'Light a Candle (4F)', floor: 4 },
+    { id: 'pet',    done: petsCared > 0,               icon: '🐾', label: isVi ? 'Chăm chó mèo cứu hộ (4F)' : 'Heal a Stray Pet (4F)', floor: 4 },
+    { id: 'er',     done: Number(playerProfile?.deliveriesCount || 0) > 0, icon: '🍲', label: isVi ? 'Giao nước/cơm ER (1F)' : 'Deliver ER Meal (1F)', floor: 1 },
+  ]
+  listEl.innerHTML = items.map((it) => `<button type="button" data-fun3-id="${it.id}" data-fun3-fl="${it.floor}" style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:5px 7px;border-radius:9px;border:1px solid ${it.done ? '#bbf7d0' : '#f1f5f9'};background:${it.done ? '#f0fdf4' : '#ffffff'};cursor:pointer;font-size:11.5px;font-weight:700;color:${it.done ? '#15803d' : '#1e293b'};text-decoration:${it.done ? 'line-through' : 'none'};"><span>${it.done ? '✅' : it.icon}</span><span style="flex:1;">${it.label}</span></button>`).join('')
+  listEl.querySelectorAll('button[data-fun3-fl]').forEach((btn) => {
+    btn.onclick = () => {
+      const fl = Number(btn.dataset.fun3Fl || 1), id = btn.dataset.fun3Id
+      if (fl !== currentFloor) switchHospitalFloor(fl)
+      if (id === 'candle') {
+        warpPlayerTo(-8.5, -6.8, Math.PI)
+        void syncChapelCandlesLiveV263()
+        setTimeout(() => void openChapelModal(), 220)
+      } else if (id === 'pet') {
+        warpPlayerTo(9.5, -2.0, 0)
+      } else if (id === 'er') {
+        warpPlayerTo(0, 15.0, 0)
+      }
+    }
+  })
+  card.classList.remove('hidden')
+}
+
+const _origOpenChapel3d = openChapelModal
+openChapelModal = async function () {
+  await _origOpenChapel3d()
+  void syncChapelCandlesLiveV263()
+}
+document.getElementById('chapel-prayers-list')?.addEventListener('click', () => {
+  setTimeout(() => void syncChapelCandlesLiveV263(), 350)
+})
+
+// 5. Fix Mei 3-4m realtime ping & unread badge (NEVER swallow first Mei nudge when Explore Freely / Walk Around!)
+checkDoctorPagerBuzzV26 = function (tkt) {
+  if (!tkt || !Array.isArray(tkt.messages)) { updateDoctorPagerV26(); return }
+  const incoming = tkt.messages.filter((m) =>
+    (m.role === 'doctor' || m.role === 'director' || m.kind === 'mei_nudge' || m.kind === 'urgent_warning') &&
+    !(m.kind === 'screening_questions' || m.kind === 'screening_done')
+  )
+  const latest = incoming[incoming.length - 1]
+  const latestId = latest ? latest.id : '__EMPTY__'
+  if (initializedIncomingTrackerV263d !== tkt.id) {
+    initializedIncomingTrackerV263d = tkt.id
+    lastSeenIncomingMsgIdV263b = latestId
+  } else if (latest && latestId !== lastSeenIncomingMsgIdV263b) {
+    const prevIdx = incoming.findIndex((m) => m.id === lastSeenIncomingMsgIdV263b)
+    const newlyArrived = prevIdx >= 0 ? Math.max(1, incoming.length - 1 - prevIdx) : 1
+    lastSeenIncomingMsgIdV263b = latestId
+    const chatVisible = !document.getElementById('consult-panel')?.classList.contains('hidden')
+    if (chatVisible) {
+      renderConsultHud()
+    } else {
+      unreadConsultCountV263b += newlyArrived
+      pagerHasUnreadV26 = true
+      playDingDong([659, 880, 1046])
+      const isMei = latest.kind === 'mei_nudge'
+      showToast(
+        uiLang === 'vi'
+          ? (isMei ? '👩‍⚕️ Y tá Mei vừa nhắn cập nhật hàng chờ! Bấm Mở Chat để xem.' : '📟 Bác Sĩ SunnyCare vừa nhắn tin cho bạn!')
+          : (isMei ? '👩‍⚕️ Nurse Mei sent a queue update! Tap Open Doctor Chat.' : '📟 Your SunnyCare doctor just replied!'),
+        5200
+      )
+    }
+  }
+  renderQueueAndUrgentBadgesV263b()
+  updateDoctorPagerV26()
+}
+
+// 6. Fix Reception click Dedup UX (always show active #ticket + "Go to My Clinic Room" + "Urgent" when active!)
+const _origHandleInteract3d = handleInteract
+handleInteract = function (kind, deptId = null, extra = {}) {
+  if (kind === 'checkin' && session.ticketId && ticketData && ['waiting', 'called', 'in_consult'].includes(ticketData.status)) {
+    openCheckinModal(false)
+    return
+  }
+  return _origHandleInteract3d(kind, deptId, extra)
+}
+
+// 7. Permanent mission banner hide after check-in (even after reload!)
+const _origUpdateMission3d = updateMissionHud
+updateMissionHud = function () {
+  _origUpdateMission3d()
+  if (session.ticketId || playerProfile?.hasCheckedIn) {
+    document.getElementById('urgent-banner')?.classList.add('hidden')
+    document.getElementById('checkin-remind-bar')?.classList.add('hidden')
+  }
+}
+
+// 8. Smart NPC Greeter (>8s idle in public 1F zone, <=6 words, 60s cooldown, never during consult/chat/screening!)
+getSmartGreetContextV263 = function (nowMs, isMoving) {
+  const px = me.group.position.x, pz = me.group.position.z
+  if (!_lastIdlePosV263) _lastIdlePosV263 = { x: px, z: pz }
+  if (!lastMoveAtV263) lastMoveAtV263 = nowMs
+  if (isMoving || Math.hypot(px - _lastIdlePosV263.x, pz - _lastIdlePosV263.z) > 0.15) {
+    lastMoveAtV263 = nowMs; _lastIdlePosV263 = { x: px, z: pz }
+  }
+  const chatOpen = !document.getElementById('consult-panel')?.classList.contains('hidden')
+  const anyModal = Array.from(document.querySelectorAll('.modal-backdrop')).some((m) => !m.classList.contains('hidden'))
+  const inScreening = Boolean(ticketData && !ticketData.screeningComplete && ['waiting', 'called', 'in_consult'].includes(ticketData.status))
+  const inPublicZone = currentFloor === 1 && !inExamRoom && px >= -13 && px <= 13 && pz >= -6.5 && pz <= 27
+  const idleMs = nowMs - lastMoveAtV263
+  return { x: px, z: pz, canSmartGreet: Boolean(inPublicZone && !chatOpen && !anyModal && !inScreening && idleMs >= 8000) }
+}
+
+const _wL3d = document.getElementById('warp-lobby'); if (_wL3d) _wL3d.onclick = () => { if (currentFloor !== 1) switchHospitalFloor(1); warpPlayerTo(0, 4.8, Math.PI) }
+const _wW3d = document.getElementById('warp-ward'); if (_wW3d) _wW3d.onclick = () => { if (currentFloor !== 1) switchHospitalFloor(1); warpPlayerTo(0, 15.0, 0) }
+const _wC3d = document.getElementById('warp-canteen'); if (_wC3d) _wC3d.onclick = () => { if (currentFloor !== 1) switchHospitalFloor(1); warpPlayerTo(0, 24.0, 0) }
+const _wG3d = document.getElementById('warp-gym'); if (_wG3d) _wG3d.onclick = () => { if (currentFloor !== 1) switchHospitalFloor(1); warpPlayerTo(16.8, 15.0, -Math.PI / 2) }
+
+updateMissionHud()
+renderFun3CardV26()
+try { const _m3d = document.getElementById('minimap-canvas'); if (_m3d) renderFloorPlanOnCanvasV19(_m3d, currentFloor, false) } catch {}
