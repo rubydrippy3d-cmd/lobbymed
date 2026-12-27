@@ -148,6 +148,7 @@ const publicShouts = [] // RAM-only, auto-pruned after ~4s
 const recentJoins = [] // V24: RAM-only online join announcements (26s TTL)
 const recentEvents = [] // V25.3: RAM-only live celebration triggers (checkin, market_buy · 14s TTL)
 const strikeCounts = new Map()
+let lastDoctorPollAt = 0
 
 const ABUSIVE_RX = /(?<!\p{L})(?:fuck(?:ing|er)?|shit(?:ty)?|bitch|asshole|cunt|retard|slut|whore|kys|kill\s*yourself|dickhead|motherfucker|nigger|faggot|địt|đụ|lồn|cặc|đéo|đĩ|chó\s*đẻ|óc\s*chó|ngu\s*lồn|vcl|đmm|đm|dm\s+mày|cmm|cút\s+mẹ)(?!\p{L})/iu
 
@@ -208,6 +209,160 @@ function detectBandageZone(text) {
 }
 
 const ALLOWED_DEPARTMENTS = new Set(['er', 'internal', 'surgery', 'ent_derm', 'uro_psych'])
+
+
+// =========================================================================
+// V26 STEP 1: MUSE INSTANT SERVER SCREENING (0s, 0 VND, 0 AI, 5 DEPTS EN+VI)
+// =========================================================================
+const MUSE_SCREENING_FLOWS = {
+  er: {
+    en: [
+      { q: 'What worries you most right now?', opts: ['Chest pain/pressure', 'Trouble breathing', 'Severe pain', 'Fever', 'Bleeding', 'Dizziness/fainting', 'Injury', 'Something else'], redOpts: ['Chest pain/pressure', 'Trouble breathing', 'Bleeding', 'Dizziness/fainting'] },
+      { q: 'When did it start?', opts: ['Just now', 'Today', '1-3 days', 'Over a week'], redOpts: [] },
+      { q: 'How bad is it right now, 0-10?', opts: ['0-3 mild', '4-6 moderate', '7-10 severe'], redOpts: ['7-10 severe'] },
+    ],
+    vi: [
+      { q: 'Điều gì làm bạn lo nhất lúc này?', opts: ['Đau/tức ngực', 'Khó thở', 'Đau dữ dội', 'Sốt', 'Chảy máu', 'Chóng mặt/ngất', 'Chấn thương', 'Khác'], redOpts: ['Đau/tức ngực', 'Khó thở', 'Chảy máu', 'Chóng mặt/ngất'] },
+      { q: 'Bắt đầu từ khi nào?', opts: ['Vừa mới', 'Hôm nay', '1-3 ngày', 'Hơn 1 tuần'], redOpts: [] },
+      { q: 'Hiện tại mức độ nặng khoảng bao nhiêu, 0-10?', opts: ['0-3 nhẹ', '4-6 vừa', '7-10 nặng'], redOpts: ['7-10 nặng'] },
+    ],
+  },
+  internal: {
+    en: [
+      { q: 'Which best describes your main symptom?', opts: ['Fever/chills', 'Cough/breathing', 'Stomach/bowel', 'Chest/heart', 'Tiredness/weight change', 'Headache', 'Other'], redOpts: [] },
+      { q: 'How long has it been going on?', opts: ['Under a day', '1-3 days', '1-4 weeks', 'Over a month'], redOpts: [] },
+      { q: 'Any of these right now?', opts: ['High fever', 'Shortness of breath', 'Chest pain', 'Vomiting blood/black stools', 'Fainting', 'None of these'], redAllExcept: 'None of these' },
+    ],
+    vi: [
+      { q: 'Triệu chứng chính của bạn gần nhất với nhóm nào?', opts: ['Sốt/ớn lạnh', 'Ho/hô hấp', 'Bụng/tiêu hóa', 'Ngực/tim', 'Mệt/thay đổi cân nặng', 'Đau đầu', 'Khác'], redOpts: [] },
+      { q: 'Đã kéo dài bao lâu?', opts: ['Dưới 1 ngày', '1-3 ngày', '1-4 tuần', 'Hơn 1 tháng'], redOpts: [] },
+      { q: 'Hiện bạn có dấu hiệu nào sau đây không?', opts: ['Sốt cao', 'Khó thở', 'Đau ngực', 'Nôn ra máu/đi ngoài phân đen', 'Ngất', 'Không có'], redAllExcept: 'Không có' },
+    ],
+  },
+  surgery: {
+    en: [
+      { q: 'Where is the problem?', opts: ['Belly', 'Groin', 'Rectum/anus', 'Lump/swelling', 'Wound/injury', 'Other'], redOpts: [] },
+      { q: 'Is the pain getting worse quickly?', opts: ['Yes, much worse', 'Slowly worse', 'Stable', 'Getting better'], redOpts: ['Yes, much worse'] },
+      { q: 'Any of these?', opts: ['Fever', 'Vomiting', 'Bleeding', 'Cannot pass stool/gas', 'None of these'], redOpts: ['Fever', 'Vomiting', 'Bleeding', 'Cannot pass stool/gas'] },
+    ],
+    vi: [
+      { q: 'Vấn đề nằm ở vùng nào?', opts: ['Bụng', 'Bẹn', 'Trực tràng/hậu môn', 'U/cục/sưng', 'Vết thương/chấn thương', 'Khác'], redOpts: [] },
+      { q: 'Cơn đau có đang nặng lên nhanh không?', opts: ['Có, nặng nhanh', 'Nặng dần', 'Ổn định', 'Đang đỡ'], redOpts: ['Có, nặng nhanh'] },
+      { q: 'Bạn có dấu hiệu nào sau đây không?', opts: ['Sốt', 'Nôn', 'Chảy máu', 'Không đi ngoài/trung tiện được', 'Không có'], redOpts: ['Sốt', 'Nôn', 'Chảy máu', 'Không đi ngoài/trung tiện được'] },
+    ],
+  },
+  ent_derm: {
+    en: [
+      { q: 'Which area is bothering you?', opts: ['Ear', 'Nose/sinus', 'Throat', 'Skin', 'Eye', 'Hair/nails'], redOpts: [] },
+      { q: 'What does it feel/look like?', opts: ['Pain', 'Itchy', 'Rash/redness', 'Discharge', 'Swelling', 'Hearing/vision change'], redOpts: [] },
+      { q: 'Any of these?', opts: ['Fever', 'Trouble breathing/swallowing', 'Vision loss', 'Spreading redness', 'None of these'], redAllExcept: 'None of these' },
+    ],
+    vi: [
+      { q: 'Vùng nào đang làm bạn khó chịu?', opts: ['Tai', 'Mũi/xoang', 'Họng', 'Da', 'Mắt', 'Tóc/móng'], redOpts: [] },
+      { q: 'Cảm giác/hình dạng thế nào?', opts: ['Đau', 'Ngứa', 'Phát ban/đỏ', 'Chảy dịch', 'Sưng', 'Nghe/nhìn thay đổi'], redOpts: [] },
+      { q: 'Bạn có dấu hiệu nào sau đây không?', opts: ['Sốt', 'Khó thở/khó nuốt', 'Mất thị lực', 'Vùng đỏ lan nhanh', 'Không có'], redAllExcept: 'Không có' },
+    ],
+  },
+  uro_psych: {
+    en: [
+      { q: 'What brings you in today?', opts: ['Urination problem', 'Lower belly/flank pain', 'Genital concern', 'Mood/anxiety', 'Sleep', 'Other'], redOpts: [] },
+      { q: 'How long has this been going on?', opts: ['Under a day', '1-3 days', '1-4 weeks', 'Over a month'], redOpts: [] },
+      { q: 'Any of these right now?', opts: ['Cannot urinate', 'Blood in urine', 'Fever', 'Thoughts of harming myself', 'None of these'], redOpts: ['Cannot urinate', 'Blood in urine', 'Fever', 'Thoughts of harming myself'], selfHarmOpt: 'Thoughts of harming myself' },
+    ],
+    vi: [
+      { q: 'Hôm nay bạn đến khám vì vấn đề gì?', opts: ['Tiểu tiện', 'Đau bụng dưới/hông', 'Vùng sinh dục', 'Tâm trạng/lo âu', 'Giấc ngủ', 'Khác'], redOpts: [] },
+      { q: 'Đã kéo dài bao lâu?', opts: ['Dưới 1 ngày', '1-3 ngày', '1-4 tuần', 'Hơn 1 tháng'], redOpts: [] },
+      { q: 'Hiện bạn có dấu hiệu nào sau đây không?', opts: ['Bí tiểu', 'Tiểu ra máu', 'Sốt', 'Ý nghĩ tự làm hại bản thân', 'Không có'], redOpts: ['Bí tiểu', 'Tiểu ra máu', 'Sốt', 'Ý nghĩ tự làm hại bản thân'], selfHarmOpt: 'Ý nghĩ tự làm hại bản thân' },
+    ],
+  },
+}
+
+function getScreeningQuestions(dept, lang) {
+  const flow = MUSE_SCREENING_FLOWS[dept] || MUSE_SCREENING_FLOWS.internal
+  return lang === 'vi' ? flow.vi : flow.en
+}
+
+function buildScreeningGreetingMsg(ticket) {
+  const isVi = ticket.language === 'vi'
+  const qs = getScreeningQuestions(ticket.department, ticket.language)
+  const q1 = qs[0]
+  const sympShort = String(ticket.bodySystemLabel || (ticket.selectedSymptoms || [])[0] || ticket.symptoms || (isVi ? 'triệu chứng của bạn' : 'your symptoms')).slice(0, 80)
+  const under18Line = ticket.isUnder18
+    ? (isVi ? '\n\n👨‍👩‍👧 Bạn dưới 18 tuổi nên nhờ người lớn ở cạnh trong buổi khám này nhé.' : '\n\n👨‍👩‍👧 Since you\'re under 18, please have an adult beside you during this visit.')
+    : ''
+  const greeting = isVi
+    ? `Chào ${ticket.nickname}, mình là bác sĩ tại SunnyCare. Mình đã nhận đăng ký khám "${sympShort}" của bạn. Trong lúc mình xem hồ sơ, bạn trả lời nhanh 3 câu ngắn dưới đây để mình thu hẹp nguyên nhân nhanh hơn nhé (bấm chọn hoặc gõ tự do đều được).${under18Line}\n\n1/3. ${q1.q}`
+    : `Hi ${ticket.nickname}, I'm your doctor at SunnyCare. I've received your check-in for "${sympShort}". While I review your case, please answer 3 quick questions so I can narrow things down faster (tap an answer or type your own).${under18Line}\n\n1/3. ${q1.q}`
+  return {
+    id: `msg-${randomUUID().slice(0, 8)}`,
+    role: 'doctor',
+    kind: 'screening_questions',
+    screeningAuto: true,
+    text: greeting,
+    choices: [{ question: `1/3. ${q1.q}`, options: q1.opts }],
+    at: new Date().toISOString(),
+  }
+}
+
+function detectScreeningRedFlag(dept, lang, qIdx, answerText) {
+  const qs = getScreeningQuestions(dept, lang)
+  const q = qs[qIdx]
+  if (!q) return { red: false, selfHarm: false }
+  const lower = String(answerText || '').trim().toLowerCase()
+  const selfHarm = Boolean(q.selfHarmOpt && lower.includes(q.selfHarmOpt.toLowerCase())) || /self.?harm|suicid|tự\s*(?:hại|làm\s*hại|tử)/i.test(lower)
+  if (selfHarm) return { red: true, selfHarm: true }
+  if (q.redAllExcept) {
+    const safeMatch = lower === q.redAllExcept.toLowerCase() || /^(none|no|không|ko|không có)$/i.test(lower)
+    if (!safeMatch) {
+      const matchedAnyOpt = q.opts.some((o) => o !== q.redAllExcept && lower.includes(o.toLowerCase()))
+      if (matchedAnyOpt) return { red: true, selfHarm: false }
+    }
+  }
+  if (Array.isArray(q.redOpts) && q.redOpts.some((ro) => lower.includes(ro.toLowerCase()))) {
+    return { red: true, selfHarm: false }
+  }
+  return { red: false, selfHarm: false }
+}
+
+function buildRedFlagWarningMsg(lang, isSelfHarm) {
+  const isVi = lang === 'vi'
+  let txt = isVi
+    ? '⚠️ Dấu hiệu bạn vừa chọn có thể nghiêm trọng. Nếu đang xảy ra lúc này, hãy gọi cấp cứu hoặc đến khoa cấp cứu gần nhất ngay — đừng chờ buổi khám online này. Mình đã đánh dấu ca của bạn là khẩn và sẽ xem trước.'
+    : '⚠️ What you described can be serious. If it is happening right now, please call your local emergency number or go to the nearest emergency department immediately — do not wait for this online visit. I\'ve marked your case urgent and will review it first.'
+  if (isSelfHarm) {
+    txt += isVi
+      ? '\n\n🆘 Đường dây hỗ trợ khẩn cấp 24/7 (miễn phí): Việt Nam 111 / Cấp cứu 115 · Pháp 3114 / SAMU 15 · Mỹ & Canada 988 · Quốc tế: findahelpline.com'
+      : '\n\n🆘 Free 24/7 Crisis Support: France 3114 (SAMU 15) · US/Canada 988 · Vietnam 111/115 · International: findahelpline.com'
+  }
+  return {
+    id: `msg-${randomUUID().slice(0, 8)}`,
+    role: 'doctor',
+    kind: 'urgent_warning',
+    screeningAuto: true,
+    text: txt,
+    at: new Date().toISOString(),
+  }
+}
+
+function maybeInjectMeiNudge(ticket) {
+  if (!ticket || ticket.meiNudgeSent || ticket.doctorRepliedYet) return false
+  if (ticket.screeningStage !== 1 || !['waiting', 'called', 'in_consult'].includes(ticket.status)) return false
+  const ageMs = Date.now() - Date.parse(ticket.createdAt || 0)
+  if (ageMs < 210000) return false
+  ticket.meiNudgeSent = true
+  const isVi = ticket.language === 'vi'
+  ticket.messages.push({
+    id: `msg-${randomUUID().slice(0, 8)}`,
+    role: 'system',
+    kind: 'mei_nudge',
+    text: isVi
+      ? `Chào ${ticket.nickname}, mình là y tá Mei. Bác sĩ đang xem hồ sơ của bạn — trả lời nhanh mấy câu trên sẽ giúp bác sĩ hỗ trợ bạn nhanh hơn nhé.`
+      : `Hi ${ticket.nickname}, Nurse Mei here. Your doctor is reviewing your case — answering the quick questions above helps them help you faster.`,
+    at: new Date().toISOString(),
+  })
+  ticket.updatedAt = new Date().toISOString()
+  return true
+}
 
 function assignDepartment(bodySystem, selectedSymptoms, rawText) {
   const sys = String(bodySystem || '').trim().toLowerCase()
@@ -658,6 +813,7 @@ function summarizeProfile(p) {
     petCareCountToday: p.petCareDoneToday && p.petCareDoneToday.date === today ? (p.petCareDoneToday.ids || []).length : 0,
     checkinCooldownUntil: 0,
     adoptedPetId: String(p.adoptedPetId || ''),
+    petCareCounts: p.petCareCounts && typeof p.petCareCounts === 'object' ? p.petCareCounts : {},
     storyChapterSeen: Math.max(Number(p.storyChapterSeen || 0), p.storyLv3Seen ? 3 : 0),
     storyLv3Seen: Boolean(p.storyLv3Seen || Number(p.storyChapterSeen || 0) >= 3),
     deliveriesCount: Number(p.deliveriesCount || 0),
@@ -1057,8 +1213,9 @@ function computeMuseWakeStatus(store) {
     return false
   })
   const occupiedDepts = new Set(pending.map((t) => t.department || 'internal'))
-  const threshold = Math.max(1, Math.min(5, Number(cfg.minRoomsToWake || 3)))
-  const shouldWake = !store.aiPausedGlobal && pending.length >= threshold
+  // V26 Step 1: Continuous Pax polling active — AI Doctor is ALWAYS on duty (never waiting for 3 patients!)
+  const threshold = 1
+  const shouldWake = !store.aiPausedGlobal && pending.length >= 1
   return {
     autoWake: cfg.autoWake !== false,
     minRoomsToWake: threshold,
@@ -1369,6 +1526,7 @@ function countUnreadPatientMsgs(ticket) {
   let count = 0
   for (let i = msgs.length - 1; i >= 0; i--) {
     if (msgs[i].role === 'patient') count += 1
+    else if (msgs[i].screeningAuto || msgs[i].role === 'system') continue
     else break
   }
   return count
@@ -2628,9 +2786,8 @@ const server = createServer(async (req, res) => {
       const store = readStore()
       const p = ensurePlayerProfile(store, pid, body.nickname)
       const lvl = computePlayerLevel(p).level
-      if (lvl >= 4 || Number(p.cinemaPassUnlockedUntil || 0) > Date.now()) {
-        return sendJson(res, 200, { ok: true, unlocked: true, profile: summarizeProfile(p) })
-      }
+      // V26 Step 1: Cinema open to all players Lv.1+!
+      return sendJson(res, 200, { ok: true, unlocked: true, profile: summarizeProfile(p) })
       if (Number(p.inventory?.cinema_pass || 0) > 0) {
         p.inventory.cinema_pass -= 1
         p.cinemaPassUnlockedUntil = Date.now() + 30 * 60000
@@ -2891,8 +3048,9 @@ const server = createServer(async (req, res) => {
           const mw = computeMuseWakeStatus(store)
           return {
             pendingCount: mw.pendingCount,
-            minRoomsToWake: mw.minRoomsToWake,
-            isBreakTime: !mw.shouldWake,
+            minRoomsToWake: 1,
+            isBreakTime: false,
+            lastDoctorPollAt,
             aiPausedGlobal: Boolean(store.aiPausedGlobal),
           }
         })(),
@@ -3189,7 +3347,7 @@ const server = createServer(async (req, res) => {
       const store = readStore()
       const p = ensurePlayerProfile(store, pid, body.nickname)
       const curLvl = computePlayerLevel(p).level
-      if (curLvl < 2) return sendJson(res, 403, { error: 'Reach Lv.2 (120 XP) first to deliver Free ER Ward drinks!' })
+      // V26 Step 1: All zones & activities unlocked for Lv.1!
       const now = Date.now()
       p.drinkTripTimes = (p.drinkTripTimes || []).filter((ts) => now - ts < 600000)
       const isLastInBatch = body.isLastInBatch !== false
@@ -3234,7 +3392,7 @@ const server = createServer(async (req, res) => {
       const store = readStore()
       const p = ensurePlayerProfile(store, pid, body.nickname)
       const curLvl = computePlayerLevel(p).level
-      if (curLvl < 3) return sendJson(res, 403, { error: 'Reach Lv.3 to take ER Meal Delivery jobs!' })
+      // V26 Step 1: Unlocked for Lv.1!
       const now = Date.now()
       p.foodTripTimes = (p.foodTripTimes || []).filter((ts) => now - ts < 900000)
       if (p.activeDeliveries.length === 0 && p.foodTripTimes.length >= 3) {
@@ -3298,7 +3456,7 @@ const server = createServer(async (req, res) => {
       const store = readStore()
       const p = ensurePlayerProfile(store, pid, body.nickname)
       const curLvl = computePlayerLevel(p).level
-      if (curLvl < 3) return sendJson(res, 403, { error: 'Reach Lv.3 to deliver Canteen meals!' })
+      // V26 Step 1: Unlocked for Lv.1!
       const idx = (p.activeDeliveries || []).findIndex((d) => Number(d.bed) === bedNum)
       if (idx < 0) return sendJson(res, 400, { error: `You are not carrying a Canteen meal for Bed #${bedNum}!` })
       const [order] = p.activeDeliveries.splice(idx, 1)
@@ -3347,9 +3505,7 @@ const server = createServer(async (req, res) => {
       const store = readStore()
       const p = pid ? ensurePlayerProfile(store, pid) : null
       const curLvl = p ? computePlayerLevel(p).level : 3
-      if (p && curLvl < 3) {
-        return sendJson(res, 403, { error: reqLang === 'vi' ? 'Cần đạt Lv.3 (350 XP) để nhận nhiệm vụ Tình Nguyện Viên đọc bệnh án Y học chứng cứ (EBM)!' : 'Reach Lv.3 (350 XP) to unlock Volunteer EBM Clinical Cases!' })
-      }
+      // V26 Step 1: EBM cases open for all levels!
       const item = await fetchEbmCaseMedSnackAware(p?.completedEbmIds || [], bedNum, reqLang)
       const { verdict: _v, explanationEn: _ee, explanationVi: _ev, ...safeCase } = item
       return sendJson(res, 200, { ok: true, ebmCase: safeCase })
@@ -3529,15 +3685,24 @@ const server = createServer(async (req, res) => {
       if (!pid || !ALLOWED_ROOFTOP_PET_IDS.has(petId)) return sendJson(res, 400, { error: 'Invalid pet' })
       const store = readStore()
       const p = ensurePlayerProfile(store, pid, body.nickname)
+      if (!p.petCareCounts || typeof p.petCareCounts !== 'object') p.petCareCounts = {}
+      if (!p.petCareLastAt || typeof p.petCareLastAt !== 'object') p.petCareLastAt = {}
+      const now = Date.now()
+      const last = Number(p.petCareLastAt[petId] || 0)
+      if (now - last < 8000) {
+        return sendJson(res, 200, { ok: true, xpAdded: 0, cooldownSec: Math.ceil((8000 - (now - last)) / 1000), careCount: Number(p.petCareCounts[petId] || 0), profile: summarizeProfile(p) })
+      }
+      p.petCareLastAt[petId] = now
+      p.petCareCounts[petId] = Number(p.petCareCounts[petId] || 0) + 1
       const today = new Date().toISOString().slice(0, 10)
       if (!p.petCareDoneToday || p.petCareDoneToday.date !== today) p.petCareDoneToday = { date: today, ids: [] }
-      if (p.petCareDoneToday.ids.includes(petId)) {
-        return sendJson(res, 200, { ok: true, xpAdded: 0, alreadyCared: true, profile: summarizeProfile(p) })
-      }
-      p.petCareDoneToday.ids.push(petId)
-      const resXp = awardPlayerXp(store, pid, 3, body.nickname)
+      const firstToday = !p.petCareDoneToday.ids.includes(petId)
+      if (firstToday) p.petCareDoneToday.ids.push(petId)
+      const xpGain = firstToday ? 10 : 4
+      const coinsGain = firstToday ? 12 : 5
+      const resXp = awardPlayerXp(store, pid, xpGain, body.nickname, coinsGain)
       writeStore(store)
-      return sendJson(res, 200, { ok: true, xpAdded: 5, alreadyCared: false, ...resXp })
+      return sendJson(res, 200, { ok: true, xpAdded: xpGain, coinsAdded: coinsGain, careCount: p.petCareCounts[petId], canAdoptNow: p.petCareCounts[petId] >= 3, ...resXp })
     }
 
     if (path === '/api/rooftop/adopt' && req.method === 'POST') {
@@ -3549,8 +3714,14 @@ const server = createServer(async (req, res) => {
       const p = ensurePlayerProfile(store, pid, body.nickname)
       const curLvl = computePlayerLevel(p).level
       if (petId && !ALLOWED_ROOFTOP_PET_IDS.has(petId)) return sendJson(res, 400, { error: 'Invalid petId' })
-      if (petId && curLvl < 4) {
-        return sendJson(res, 403, { error: '🔒 Reach Lv.4 (1200 XP) to adopt a rescue pet on 4F Rooftop!' })
+      const cares = Number(p.petCareCounts?.[petId] || 0)
+      const canAdoptFree = cares >= 3 || curLvl >= 2
+      if (petId && !canAdoptFree) {
+        if (body.buyCollar && Number(p.coins || 0) >= 150) {
+          p.coins = Math.max(0, Number(p.coins || 0) - 150)
+        } else {
+          return sendJson(res, 403, { error: `🐾 Care for this pet ${Math.max(1, 3 - cares)} more time(s) (or reach Lv.2 / buy Pet Collar 150 🪙) to adopt!` })
+        }
       }
       p.adoptedPetId = petId
       writeStore(store)
@@ -3794,6 +3965,17 @@ const server = createServer(async (req, res) => {
       if (nickname.length < 2) return sendJson(res, 400, { error: 'Please enter a nickname (2+ chars).' })
       if (symptoms.length < 2 && selectedSymptoms.length === 0) return sendJson(res, 400, { error: 'Please select at least one symptom or briefly describe how you feel.' })
 
+      // V26 Step 1: Duplicate Ticket Guard — reuse active ticket instead of spawning duplicates!
+      const activeExisting = (store.tickets || []).find(
+        (t) => t.playerId === playerId && ['waiting', 'called', 'in_consult'].includes(t.status)
+      )
+      if (activeExisting) {
+        const curSess = getAuthorizedPlayerSession(req, urlObj)
+        const issuedTok = curSess && curSess.playerId === playerId ? extractPlayerToken(req, urlObj) : issuePlayerToken(playerId, '', playerId.startsWith('guest-'))
+        const { clientIp: _cip, ...safeExisting } = activeExisting
+        return sendJson(res, 200, { ticket: safeExisting, playerToken: issuedTok, duplicateMerged: true })
+      }
+
       const num = store.nextTicketNum
       store.nextTicketNum = num + 1
       store.hospitalXp = Number(store.hospitalXp || 0) + 10
@@ -3805,6 +3987,7 @@ const server = createServer(async (req, res) => {
       const nowYear = new Date().getFullYear()
       const birthYear = Number.isInteger(byNum) && byNum >= 1900 && byNum <= nowYear ? byNum : null
       const age = birthYear ? nowYear - birthYear : null
+      const isUnder18 = Boolean(body.isUnder18) || (age !== null && age < 18)
       const explicitDept = String(body.department || '').trim().toLowerCase()
       const department = ALLOWED_DEPARTMENTS.has(explicitDept) ? explicitDept : assignDepartment(bodySystem, selectedSymptoms, symptoms)
 
@@ -3816,16 +3999,24 @@ const server = createServer(async (req, res) => {
         selectedSymptoms,
         department,
         language,
-        intake: { birth_year: birthYear, age, duration: null, severity: null },
+        isUnder18,
+        intake: { birth_year: birthYear, age, is_under_18: isUnder18, duration: null, severity: null },
         normalizedTerms: null,
         searchHistory: [],
         bandageZone: 'none',
-        status: 'waiting',
+        status: 'in_consult',
+        screeningStage: 1,
+        screeningComplete: false,
+        screeningAnswers: [],
+        urgentFlag: false,
+        doctorRepliedYet: false,
+        meiNudgeSent: false,
         createdAt: nowIso, updatedAt: nowIso,
         messages: [{ id: `msg-${randomUUID().slice(0, 8)}`, role: 'patient', kind: 'intake', text: symptoms, at: nowIso }],
         clinicAdvice: null, labSubmission: null, labResult: null, notification: '',
         sideChair: null, sideChairReason: null, turnDeadlineAt: null, lastDoctorMessageAt: null, pingedAt: null,
       }
+      ticket.messages.push(buildScreeningGreetingMsg(ticket))
       store.tickets.unshift(ticket)
       const ciProf = ensurePlayerProfile(store, playerId, nickname)
       ciProf.hasCheckedIn = true
@@ -3859,6 +4050,7 @@ const server = createServer(async (req, res) => {
       if (!staffOk && (!pSess || pSess.playerId !== ticket.playerId)) {
         return sendJson(res, 401, { error: 'Unauthorized: ticket belongs to another session.' })
       }
+      if (maybeInjectMeiNudge(ticket)) writeStore(store)
       const { clientIp: _cip, ...safe } = ticket
       if (!staffOk) delete safe.email
       if (safe.labResult) { const { emailDrafts: _ed, ...pubLab } = safe.labResult; safe.labResult = pubLab }
@@ -3974,8 +4166,48 @@ const server = createServer(async (req, res) => {
       if (!ticket) return sendJson(res, 404, { error: 'Ticket not found' })
       const _pSess = getAuthorizedPlayerSession(req, urlObj)
       if (!getAuthorizedStaff(req, urlObj) && (!_pSess || _pSess.playerId !== ticket.playerId)) return sendJson(res, 403, { error: 'Unauthorized ticket action' })
-      ticket.messages.push({ id: `msg-${randomUUID().slice(0, 8)}`, role: 'patient', kind: 'reply', text, at: new Date().toISOString() })
+      const nowIso = new Date().toISOString()
+      ticket.messages.push({ id: `msg-${randomUUID().slice(0, 8)}`, role: 'patient', kind: 'reply', text, at: nowIso })
       clearTurnTimer(ticket)
+      if (!ticket.doctorRepliedYet && typeof ticket.screeningStage === 'number' && ticket.screeningStage >= 1 && ticket.screeningStage <= 3) {
+        const curStageIdx = ticket.screeningStage - 1
+        const qs = getScreeningQuestions(ticket.department, ticket.language)
+        if (!Array.isArray(ticket.screeningAnswers)) ticket.screeningAnswers = []
+        ticket.screeningAnswers.push({ q: qs[curStageIdx]?.q || `Q${ticket.screeningStage}`, a: text, at: nowIso })
+        const rf = detectScreeningRedFlag(ticket.department, ticket.language, curStageIdx, text)
+        if (rf.red && !ticket.urgentFlag) {
+          ticket.urgentFlag = true
+          ticket.urgency = 'urgent'
+          ticket.messages.push(buildRedFlagWarningMsg(ticket.language, rf.selfHarm))
+        }
+        if (ticket.screeningStage < 3 && qs[ticket.screeningStage]) {
+          ticket.screeningStage += 1
+          const nextQ = qs[ticket.screeningStage - 1]
+          ticket.messages.push({
+            id: `msg-${randomUUID().slice(0, 8)}`,
+            role: 'doctor',
+            kind: 'screening_questions',
+            screeningAuto: true,
+            text: `${ticket.screeningStage}/3. ${nextQ.q}`,
+            choices: [{ question: `${ticket.screeningStage}/3. ${nextQ.q}`, options: nextQ.opts }],
+            at: new Date().toISOString(),
+          })
+        } else {
+          ticket.screeningStage = 'done'
+          ticket.screeningComplete = true
+          const isVi = ticket.language === 'vi'
+          ticket.messages.push({
+            id: `msg-${randomUUID().slice(0, 8)}`,
+            role: 'doctor',
+            kind: 'screening_done',
+            screeningAuto: true,
+            text: isVi
+              ? `Cảm ơn ${ticket.nickname}! Mình đã ghi đủ thông tin sàng lọc và đang xem kỹ hồ sơ của bạn — bác sĩ sẽ phản hồi trong ít phút tới. Trong lúc chờ, bạn cứ bấm Quiz y khoa (+12 XP) hoặc đóng khung chat đi dạo SunnyCare tự do, 📟 Máy Nhắn Tin sẽ kêu Ting-Tong ngay khi bác sĩ nhắn!`
+              : `Thank you, ${ticket.nickname}! I have your quick screening answers and am reviewing your chart — your doctor will reply in a few minutes. While you wait, feel free to try a quick Medical Quiz (+12 XP) or close chat and explore SunnyCare — your 📟 Doctor Pager will chime the moment the doctor messages you!`,
+            at: new Date().toISOString(),
+          })
+        }
+      }
       ticket.updatedAt = new Date().toISOString()
       pushEvent(store, 'patient_reply', ticket)
       triggerMuseWakeIfReady(store)
@@ -4093,6 +4325,7 @@ const server = createServer(async (req, res) => {
       }
 
       if (path === '/api/doctor/queue' && req.method === 'GET') {
+        lastDoctorPollAt = Date.now()
         pruneEphemeral()
         const store = readStore()
         const queue = store.tickets.map((t) => ({
@@ -4108,6 +4341,10 @@ const server = createServer(async (req, res) => {
           body_system: t.bodySystem || 'general',
           selected_symptoms: Array.isArray(t.selectedSymptoms) ? t.selectedSymptoms : [],
           troll_strikes: Number(store.trollStrikes?.[t.playerId] || 0),
+          urgent_flag: Boolean(t.urgentFlag),
+          screening_stage: t.screeningStage ?? 'done',
+          screening_complete: t.screeningComplete !== false,
+          is_under_18: Boolean(t.isUnder18),
           created_at: t.createdAt,
           unread_count: countUnreadPatientMsgs(t),
           lab_upload_count: Array.isArray(t.labSubmission?.files) ? t.labSubmission.files.length : 0,
@@ -4157,6 +4394,10 @@ const server = createServer(async (req, res) => {
           body_system: ticket.bodySystem || 'general',
           selected_symptoms: Array.isArray(ticket.selectedSymptoms) ? ticket.selectedSymptoms : [],
           troll_strikes: Number(store.trollStrikes?.[ticket.playerId] || 0),
+          urgent_flag: Boolean(ticket.urgentFlag),
+          screening_stage: ticket.screeningStage ?? 'done',
+          screening_complete: ticket.screeningComplete !== false,
+          is_under_18: Boolean(ticket.isUnder18),
           search_history: Array.isArray(ticket.searchHistory) ? ticket.searchHistory : [],
           chat: (ticket.messages || []).map((m) => ({ id: m.id, role: m.role, kind: m.kind || 'reply', text: m.text, ts: m.at })),
           normalized_terms: Array.isArray(ticket.normalizedTerms) ? ticket.normalizedTerms : null,
@@ -4215,9 +4456,11 @@ const server = createServer(async (req, res) => {
         const messageId = `msg-${randomUUID().slice(0, 8)}`
         if (ticket.status === 'waiting') { store.nowServing = ticket.ticketCode; ticket.status = 'called' }
         const choices = Array.isArray(body.choices) ? body.choices.slice(0, 8) : undefined
+        ticket.doctorRepliedYet = true
+        ticket.screeningComplete = true
         ticket.messages.push({ id: messageId, role: 'doctor', kind, text, ...(choices ? { choices } : {}), at: nowIso })
         ticket.notification = 'NEW_QUESTIONS'
-        if (!ticket.sideChair) startTurnTimer(ticket, TURN_DURATION_MS)
+        // V26 Step 1: No stressful 3-minute timer push; patient has Doctor Pager!
         setDoctorActivity(ticket.id, 'idle')
         ticket.updatedAt = nowIso
         pushEvent(store, 'ai_doctor_reply', ticket)
@@ -5033,7 +5276,7 @@ const server = createServer(async (req, res) => {
     const ext = extname(filePath).toLowerCase()
     const ctype = MIME[ext] || 'application/octet-stream'
     const hasVer = Boolean(urlObj.searchParams.get('v'))
-    const cacheHdr = hasVer && ext !== '.html' ? 'no-store, no-cache, must-revalidate' : 'no-store, no-cache, must-revalidate'
+    const cacheHdr = 'no-store, no-cache, must-revalidate'
     const ae = String(req.headers['accept-encoding'] || '')
     const compressible = ['.js', '.html', '.css', '.json', '.svg'].includes(ext) && rawBuf.length > 1024
     if (compressible && ae.includes('gzip')) {

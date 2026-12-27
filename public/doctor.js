@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { DEPARTMENTS_5, createTranslator, getLocalizedNpcLines } from '/i18n.js?v=254c'
+import { DEPARTMENTS_5, createTranslator, getLocalizedNpcLines } from '/i18n.js?v=261'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -16,7 +16,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=254c'
+} from '/world.js?v=261'
 
 // --- AUTH STATE ---
 const AUTH_TOKEN_KEY = 'lobbymed_staff_token_v1'

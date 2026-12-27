@@ -814,7 +814,7 @@ export const MEDSNACK_TV_POSITIONS = [
   { id: 'tv-connector', floor: 1, x: -28.0, z: 34.2, label: '📺 Med Snack TV (Grand Connector)' },
   { id: 'tv-2f', floor: 2, x: 0.0, z: 7.8, label: '📺 Med Snack TV (2F Lab)' },
 ]
-export const OUTDOOR_SPAWN_POS = { x: 29.2, z: 3.0 }
+export const OUTDOOR_SPAWN_POS = { x: 0.0, z: 4.5 }
 export const MAIN_GATE_POS = { x: 15.0, z: 3.0 }
 export const CANTEEN_TABLES_6 = [
   { id: 1, x: -8.5, z: 31.2 }, { id: 2, x: 0.0, z: 31.2 }, { id: 3, x: 8.5, z: 31.2 },
@@ -1205,7 +1205,8 @@ export function resolveHospitalMovement(prevX, prevZ, rawX, rawZ, {
     const inLobbyKidsArch = z >= 0.5 && z <= 7.2
     const inWardNurseryArch = z >= 14.8 && z <= 21.2
     const inCanteenConnArch = z >= 34.5 && z <= 41.5
-    const effLvl = (allDoorsOpen || bypassLevelGates) ? 99 : Number(playerLevel || 1)
+    // V26 Step 1: 100% zones open to Lv.1 (zero locked-door bounce-back!)
+    const effLvl = 99
     const canCanteen = effLvl >= 3
     const canWard = effLvl >= 2
     const canNursery = effLvl >= 2
@@ -1351,7 +1352,7 @@ export function resolveHospitalMovement(prevX, prevZ, rawX, rawZ, {
   if (floor === 2) return { x, z }
 
   // 4. Wall between Main Lobby (z < 10) and ER Inpatient Ward (z > 10 · Lv.2)
-  const _lvl1 = (allDoorsOpen || bypassLevelGates) ? 99 : Number(playerLevel || 1)
+  const _lvl1 = 99
   const inWardArch = Math.abs(x) <= 4.5
   if (prevZ <= 10.0 && z > 9.55) {
     if (!inWardArch || _lvl1 < 2) {
@@ -3623,6 +3624,8 @@ export function buildHospitalWorld(rootScene) {
   // --- H. DIMMED LEVEL-LOCKED VEILS ---
   const levelLockVeils = []
   function addLockedZoneVeil(id, reqLevel, cx, cz, w, d, doorX, doorZ, doorRotY = 0) {
+    // V26 Step 1: All zones open to everyone — no blocking lock veils!
+    return
     const grp = new THREE.Group()
     const veil = new THREE.Mesh(
       new THREE.BoxGeometry(w, 4.6, d),
@@ -5891,14 +5894,62 @@ export function buildHospitalWorld(rootScene) {
           }
         })
       }
+      // V26 Step 1: Alive Circle Actions for Surgery Doctors (walk around OR table, check monitor, scrub & operate!)
       if (Array.isArray(surgDocs)) {
         surgDocs.forEach((sd, i) => {
-          animateAvatarLocomotion(sd.av, false, 0, tSec + i)
-          if (sd.av.docHands) {
-            sd.av.docHands.handL.position.set(-0.24, 1.08 + Math.sin(tSec * 5.2 + i) * 0.06, 0.56)
-            sd.av.docHands.handR.position.set(0.24, 1.08 - Math.sin(tSec * 4.8 + i) * 0.06, 0.56)
+          if (!sd.basePos) sd.basePos = { x: sd.av.group.position.x, z: sd.av.group.position.z }
+          const phase = (tSec * 0.35 + i * 2.1) % (Math.PI * 2)
+          const isChecking = Math.sin(phase * 2) > 0.35
+          if (isChecking) {
+            const tx = sd.basePos.x + Math.cos(phase) * 1.15
+            const tz = sd.basePos.z + Math.sin(phase) * 0.75
+            const dx = tx - sd.av.group.position.x, dz = tz - sd.av.group.position.z, d = Math.hypot(dx, dz)
+            if (d > 0.08) {
+              sd.av.group.position.x += (dx / d) * Math.min(d, 1.35 * dt)
+              sd.av.group.position.z += (dz / d) * Math.min(d, 1.35 * dt)
+              sd.av.group.rotation.y = Math.atan2(dx, dz)
+              animateAvatarLocomotion(sd.av, true, 0, tSec + i)
+            } else {
+              animateAvatarLocomotion(sd.av, false, 0, tSec + i)
+            }
+          } else {
+            sd.av.group.rotation.y = Math.atan2(sd.basePos.x - sd.av.group.position.x, (sd.basePos.z - 1.2) - sd.av.group.position.z)
+            animateAvatarLocomotion(sd.av, false, 0, tSec + i)
+            if (sd.av.docHands) {
+              sd.av.docHands.handL.position.set(-0.24, 1.08 + Math.sin(tSec * 5.2 + i) * 0.07, 0.56)
+              sd.av.docHands.handR.position.set(0.24, 1.08 - Math.sin(tSec * 4.8 + i) * 0.07, 0.56)
+            }
           }
         })
+      }
+      // V26 Step 1: Alive Circle Actions for Dr. Ray (X-Ray/CT) & Nurse Ava (2F Lab)
+      if (typeof drRay !== 'undefined' && drRay?.group) {
+        const rayPts = [[3.2, -35.8], [-2.4, -35.5], [0.4, -32.2], [3.6, -33.2]]
+        if (drRay._wpIdx === undefined) { drRay._wpIdx = 0; drRay._pauseUntil = 0 }
+        if (nowMs < drRay._pauseUntil) {
+          animateAvatarLocomotion(drRay, false, 0, tSec + 0.7)
+          if (drRay.docHands) {
+            drRay.docHands.handL.position.set(-0.22, 1.12 + Math.sin(tSec * 4.2) * 0.06, 0.54)
+            drRay.docHands.handR.position.set(0.22, 1.12 - Math.sin(tSec * 4.2) * 0.06, 0.54)
+          }
+        } else {
+          const [rx, rz] = rayPts[drRay._wpIdx]
+          const rdx = rx - drRay.group.position.x, rdz = rz - drRay.group.position.z, rd = Math.hypot(rdx, rdz)
+          if (rd < 0.25) { drRay._wpIdx = (drRay._wpIdx + 1) % rayPts.length; drRay._pauseUntil = nowMs + 3400; drRay.group.rotation.y = Math.atan2(-drRay.group.position.x, -36.0 - drRay.group.position.z) }
+          else { drRay.group.position.x += (rdx / rd) * 1.75 * dt; drRay.group.position.z += (rdz / rd) * 1.75 * dt; drRay.group.rotation.y = Math.atan2(rdx, rdz); animateAvatarLocomotion(drRay, true, 0, tSec + 0.7) }
+        }
+      }
+      if (typeof f2Nurse !== 'undefined' && f2Nurse?.group) {
+        const avaPts = [[2.2, -4.2], [-2.2, -10.5], [2.2, -17.5], [-2.2, -24.5], [0.0, -4.2]]
+        if (f2Nurse._wpIdx === undefined) { f2Nurse._wpIdx = 0; f2Nurse._pauseUntil = 0 }
+        if (nowMs < f2Nurse._pauseUntil) {
+          animateAvatarLocomotion(f2Nurse, false, 0, tSec + 1.3)
+        } else {
+          const [ax, az] = avaPts[f2Nurse._wpIdx]
+          const adx = ax - f2Nurse.group.position.x, adz = az - f2Nurse.group.position.z, ad = Math.hypot(adx, adz)
+          if (ad < 0.28) { f2Nurse._wpIdx = (f2Nurse._wpIdx + 1) % avaPts.length; f2Nurse._pauseUntil = nowMs + 2800 }
+          else { f2Nurse.group.position.x += (adx / ad) * 1.9 * dt; f2Nurse.group.position.z += (adz / ad) * 1.9 * dt; f2Nurse.group.rotation.y = Math.atan2(adx, adz); animateAvatarLocomotion(f2Nurse, true, 0, tSec + 1.3) }
+        }
       }
       if (Array.isArray(nurserySlots) && nurserySlots.length > 0) {
         const occSlots = nurserySlots.filter((s) => s.occupied)

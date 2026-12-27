@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=254c" />
+  <link rel="stylesheet" href="/styles.css?v=261" />
   <script type="importmap">
   {
     "imports": {
@@ -309,6 +309,10 @@
     <div id="chat-box" class="chat-box"></div>
 
     <div id="doc-activity-pill" class="hidden" style="padding:6px 11px;border-radius:999px;background:#eef9f7;border:1px solid #bfe6df;font-size:12px;font-weight:700;color:#1d4e4a;align-self:flex-start;"></div>
+    <div id="consult-wait-actions" class="hidden" style="display:flex;gap:6px;flex-wrap:wrap;padding:7px 9px;border-radius:12px;background:#f0fdfa;border:1.5px solid #99f6e4;">
+      <button id="btn-consult-quiz" type="button" class="btn btn-amber" style="flex:1;padding:7px 9px;font-size:12px;">🧠 Quick Quiz (+12 XP)</button>
+      <button id="btn-consult-pager-roam" type="button" class="btn btn-teal" style="flex:1;padding:7px 9px;font-size:12px;">📟 Explore (Pager On)</button>
+    </div>
 
     <!-- INTERACTIVE MULTIPLE-CHOICE QUICK ANSWERS FOR DOCTOR'S 1. 2. 3. QUESTIONS -->
     <div id="quick-ans-box" class="quick-ans-box hidden"></div>
@@ -329,6 +333,21 @@
   <div id="reopen-controls" class="reopen-controls hidden">
     <button id="btn-sit-back" class="btn btn-amber" data-i18n="btnSitBack">🪑 Ngồi Lại Ghế</button>
     <button id="btn-reopen-consult" class="btn btn-teal" data-i18n="btnOpenChat">💬 Mở Khung Chat</button>
+  </div>
+
+  <!-- V26 STEP 1: FLOATING DOCTOR PAGER PILL (RINGS ON ANY FLOOR WHEN DOCTOR REPLIES!) -->
+  <button id="doctor-pager-pill" type="button" class="hidden" style="position:fixed;bottom:86px;left:50%;transform:translateX(-50%);z-index:48;display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;border:2px solid #0d9488;background:#ffffff;color:#134e4a;font-weight:800;font-size:13px;box-shadow:0 8px 24px rgba(13,148,136,0.28);cursor:pointer;">
+    <span id="doctor-pager-icon">📟</span>
+    <span id="doctor-pager-text">Doctor reviewing your chart…</span>
+  </button>
+
+  <!-- V26 STEP 1: COMPACT "3 FUN THINGS TODAY" STARTER CARD (1-TAP COLLAPSIBLE, ZERO CLUTTER!) -->
+  <div id="fun3-card" class="hidden" style="position:fixed;top:64px;left:12px;z-index:32;max-width:248px;background:rgba(255,253,248,0.94);backdrop-filter:blur(8px);border:1.5px solid #e7dfd0;border-radius:14px;padding:8px 10px;box-shadow:0 6px 18px rgba(31,26,23,0.10);font-size:12px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
+      <strong id="fun3-title" style="color:#134e4a;font-size:12px;">✨ 3 Fun Things Today</strong>
+      <button id="btn-fun3-toggle" type="button" style="border:none;background:transparent;cursor:pointer;font-size:12px;color:#64748b;padding:0 3px;">✕</button>
+    </div>
+    <div id="fun3-list" style="display:flex;flex-direction:column;gap:4px;"></div>
   </div>
 
   <!-- COMPACT 1-LINE PUBLIC SHOUT BAR + QUICK EMOTES POPOVER (V12) -->
@@ -440,6 +459,13 @@
         <p style="margin:0 0 10px;font-size:11.5px;color:var(--muted);line-height:1.4;" data-i18n="ciDisclaimer">
           🎓 Mô phỏng phòng khám giáo dục — luôn đi khám trực tiếp với bác sĩ có chứng chỉ hành nghề để chẩn đoán chính xác.
         </p>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:8px;font-size:12px;">
+          <span id="ci-age-label" style="font-weight:700;color:#334155;">👤 Age group:</span>
+          <div style="display:flex;gap:6px;">
+            <button id="btn-ci-age-18plus" type="button" class="btn btn-teal" style="padding:4px 10px;font-size:11.5px;">18+</button>
+            <button id="btn-ci-age-u18" type="button" class="btn" style="padding:4px 10px;font-size:11.5px;">&lt; 18</button>
+          </div>
+        </div>
         <div id="ci-err" class="err hidden"></div>
         <button id="btn-submit-checkin" class="btn btn-accent" style="width:100%;padding:11px 14px;font-size:14px;" data-i18n="ciSubmit">Lấy Số &amp; Nhận Phòng Khám →</button>
       </div>
@@ -494,6 +520,7 @@
       <div id="sum-bandage-note" class="hidden" style="background:#fff8eb;border:1px solid #f4d29c;border-radius:12px;padding:8px 11px;font-size:12px;color:#8a4f00;margin-bottom:10px;"></div>
       <div class="disclaimer" data-i18n="sumDisclaimer"></div>
       <div style="display:flex;flex-direction:column;gap:8px;">
+        <a id="btn-sum-doctolib" href="https://www.doctolib.fr/medecin-generaliste" target="_blank" rel="noopener noreferrer" class="btn" style="width:100%;padding:10px 14px;text-align:center;text-decoration:none;background:#eff6ff;color:#1d4ed8;border:1.5px solid #bfdbfe;font-weight:800;">🔎 Find a Real Specialist on Doctolib ↗</a>
         <button id="btn-sum-upload-lab" class="btn btn-teal" style="width:100%;padding:10px 14px;" data-i18n="sumUploadBtn">📄 Mình đã có sẵn kết quả xét nghiệm (Nộp ngay)</button>
         <button id="btn-sum-explore" class="btn btn-primary" style="width:100%;padding:10px 14px;" data-i18n="sumExploreBtn">🚶 Quay Lại Sảnh &amp; Dạo Bệnh Viện</button>
       </div>
@@ -895,7 +922,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=254c"></script>
+  <script type="module" src="/game.js?v=261"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>

@@ -1,4 +1,4 @@
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=254c'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -12,7 +12,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=254c'
+} from '/i18n.js?v=261'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -58,7 +58,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=254c'
+} from '/world.js?v=261'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -213,7 +213,7 @@ let currentBedModalNum = 1
 let lastLockedCanteenToastAt = 0
 let lastLockedExamToastAt = 0
 let currentFloor = 1
-let museStatus = { pendingCount: 0, minRoomsToWake: 3, isBreakTime: true }
+let museStatus = { pendingCount: 0, minRoomsToWake: 1, isBreakTime: false }
 let urineQuest = { active: false, collected: false, deadlineAt: 0 }
 let chapelSeatPos = null
 let activeFloor2Task = null
@@ -709,6 +709,7 @@ document.getElementById('btn-submit-checkin').onclick = async () => {
       symptoms: note,
       language: uiLang,
       color: selectedColor,
+      isUnder18: Boolean(checkinIsUnder18V26),
     }),
   })
   const data = await res.json().catch(() => ({}))
@@ -734,9 +735,16 @@ document.getElementById('btn-submit-checkin').onclick = async () => {
   updateSpriteText(me.nameTag, `#${session.ticketCode} ${session.nickname}`, 'rgba(255,255,255,0.95)', '#1f1a17')
   document.getElementById('modal-checkin').classList.add('hidden')
   playDingDong([523, 659, 784])
-  showToast(t('deptAssignedToast', { dept: getDeptLabel(session.department) }), 4500)
   refreshQueueTv3D()
   updateMissionHud()
+  // V26 Step 1: Open consult chat immediately so patient sees 0-second Doctor Greeting + Q1 buttons!
+  if (typeof enterExamRoom === 'function') {
+    await enterExamRoom(true)
+  } else {
+    document.getElementById('consult-panel')?.classList.remove('hidden')
+    renderConsultHud()
+  }
+  if (typeof updateDoctorPagerV26 === 'function') updateDoctorPagerV26()
   } finally {
     _submittingCheckinV25 = false
     if (submitBtnEl) submitBtnEl.disabled = false
@@ -1056,6 +1064,10 @@ function renderQuickAnswerBuilder() {
       b.className = 'qa-opt-btn' + (quickAnsSelections.get(item.idx) === opt ? ' picked' : '')
       b.textContent = opt
       b.onclick = () => {
+        if (qs.length === 1 && lastMsg?.kind === 'screening_questions') {
+          void sendConsultReply(opt)
+          return
+        }
         if (quickAnsSelections.get(item.idx) === opt) quickAnsSelections.delete(item.idx)
         else quickAnsSelections.set(item.idx, opt)
         renderQuickAnswerBuilder()
@@ -1106,6 +1118,16 @@ function renderConsultHud() {
   }).join('')
   if (atBottom) box.scrollTop = box.scrollHeight
   renderQuickAnswerBuilder()
+  const waitAct = document.getElementById('consult-wait-actions')
+  if (waitAct) {
+    const doneScr = ticketData.screeningComplete === true || ticketData.screeningStage === 'done'
+    waitAct.classList.toggle('hidden', !doneScr)
+    const bQ = document.getElementById('btn-consult-quiz')
+    const bR = document.getElementById('btn-consult-pager-roam')
+    if (bQ) bQ.textContent = uiLang === 'vi' ? '🧠 Chơi 1 câu Quiz (+12 XP)' : '🧠 Quick Medical Quiz (+12 XP)'
+    if (bR) bR.textContent = uiLang === 'vi' ? '📟 Đi Chơi Tự Do (Bật Pager)' : '📟 Explore Freely (Pager On)'
+  }
+  if (typeof updateDoctorPagerV26 === 'function') updateDoctorPagerV26()
 }
 
 const chatInputEl = document.getElementById('chat-input')
@@ -1705,6 +1727,10 @@ function applyUiLanguage(newLang) {
   const _lt = document.getElementById('lost-modal-title'); if (_lt) _lt.textContent = uiLang === 'vi' ? '🧭 Khách Hỏi Đường (+15 🪙 · +8 XP)' : '🧭 Lost Visitor (+15 🪙 · +8 XP)'
   const _bb = document.getElementById('btn-pop-beckon'); if (_bb) _bb.textContent = uiLang === 'vi' ? '🫶 Quắc Lại Đây' : '🫶 Beckon Over'
   const _bp = document.getElementById('btn-pop-paybill'); if (_bp) _bp.textContent = uiLang === 'vi' ? '💊 Trả Viện Phí' : '💊 Pay Bill'
+  const _al = document.getElementById('ci-age-label'); if (_al) _al.textContent = uiLang === 'vi' ? '👤 Độ tuổi:' : '👤 Age group:'
+  const _u18 = document.getElementById('btn-ci-age-u18'); if (_u18) _u18.textContent = uiLang === 'vi' ? 'Dưới 18' : 'Under 18'
+  if (typeof renderFun3CardV26 === 'function') renderFun3CardV26()
+  if (typeof updateDoctorPagerV26 === 'function') updateDoctorPagerV26()
   refreshQueueTv3D()
   renderSnackGrid()
   syncSoundBtns()
@@ -1888,6 +1914,7 @@ async function pollServer() {
           openSummaryModal()
         }
         if (inExamRoom) { renderConsultHud(); updateReplyTimerUi() }
+        if (typeof checkDoctorPagerBuzzV26 === 'function') checkDoctorPagerBuzzV26(ticketData)
         updateMissionHud()
       }
     }
@@ -2071,7 +2098,7 @@ function animate() {
   else world.updateWayfinder(0, 0, null, null, '#f4a261', tSec)
 
   // AI Doctor NPC stands up & performs interactive 3D stethoscope exam when patient is in room!
-  world.animateAiDoctor(doctorActivity, tSec, { dt, deptId: myDeptId, patientPresent: inExamRoom && !ticketData?.sideChair, isBreakTime: museStatus.isBreakTime, breakLabel: `☕ Break (${museStatus.pendingCount}/${museStatus.minRoomsToWake})` })
+  world.animateAiDoctor(doctorActivity, tSec, { dt, deptId: myDeptId, patientPresent: inExamRoom && !ticketData?.sideChair, isBreakTime: false, breakLabel: '' })
   if (typeof world.updateFloatingXps === 'function') world.updateFloatingXps(dt)
   if (typeof world.animateRooftopPets === 'function') world.animateRooftopPets(tSec, dt)
   if (typeof world.animateHospitalNurses === 'function') world.animateHospitalNurses(tSec, dt, nowMs, { x: me.group.position.x, z: me.group.position.z })
@@ -3430,7 +3457,7 @@ document.querySelectorAll('#shout-emotes-pop .emote-btn').forEach((b) => {
 function renderBreakTimeBanner() {
   const pill = document.getElementById('breaktime-pill')
   if (!pill) return
-  const show = currentFloor === 1 && !inExamRoom && Boolean(museStatus?.isBreakTime) && (!ticketData || ticketData.status === 'waiting')
+  const show = false // V26 Step 1: AI Doctor Break Time removed
   pill.classList.toggle('hidden', !show)
   if (show) {
     document.getElementById('breaktime-text').textContent = t('breakChip', {
@@ -3744,12 +3771,19 @@ function openRooftopPetModal(petId) {
   if (isMine) {
     adoptBtn.className = 'btn btn-danger'
     adoptBtn.textContent = uiLang === 'vi' ? `🐾 Đang đồng hành cùng ${pet.name} (Cho về vườn nghỉ)` : `🐾 ${pet.name} is following you (Tap to let rest)`
-  } else if (lvl >= 4) {
-    adoptBtn.className = 'btn btn-teal'
-    adoptBtn.textContent = uiLang === 'vi' ? `🏡 Nhận Nuôi ${pet.name} (Đi Theo Khắp Bệnh Viện!)` : `🏡 Adopt ${pet.name} (Follows You Everywhere!)`
   } else {
-    adoptBtn.className = 'btn'
-    adoptBtn.textContent = uiLang === 'vi' ? `🔒 Cần Đạt Lv.4 (1200 XP) Để Nhận Nuôi ${pet.name}` : `🔒 Reach Lv.4 (1200 XP) to Adopt ${pet.name}`
+    const cares = Number(playerProfile?.petCareCounts?.[pet.id] || 0)
+    const coins = Number(playerProfile?.coins || 0)
+    if (cares >= 3 || lvl >= 2) {
+      adoptBtn.className = 'btn btn-teal'
+      adoptBtn.textContent = uiLang === 'vi' ? `🏡 Nhận Nuôi ${pet.name} Ngay! (Đi Theo Cả 4 Tầng)` : `🏡 Adopt ${pet.name} Now! (Follows All 4 Floors)`
+    } else if (coins >= 150) {
+      adoptBtn.className = 'btn btn-amber'
+      adoptBtn.textContent = uiLang === 'vi' ? `🎀 Mua Vòng Cổ Nhận Nuôi ${pet.name} (150 🪙 · Hoặc chăm ${cares}/3)` : `🎀 Adopt ${pet.name} with Collar (150 🪙 · or Care ${cares}/3)`
+    } else {
+      adoptBtn.className = 'btn'
+      adoptBtn.textContent = uiLang === 'vi' ? `🐾 Chăm ${pet.name} ${cares}/3 lần để Nhận Nuôi!` : `🐾 Care for ${pet.name} (${cares}/3) to Adopt!`
+    }
   }
   document.getElementById('modal-rooftop-pet').classList.remove('hidden')
 }
@@ -3775,14 +3809,19 @@ document.getElementById('btn-pet-adopt').onclick = async () => {
   if (!activeRooftopPet) return
   const lvl = Number(playerProfile?.level || 1)
   const isMine = playerProfile?.adoptedPetId === activeRooftopPet.id
-  if (!isMine && lvl < 4) {
-    showToast(`🔒 Bạn đang ở Lv.${lvl} (${playerProfile.xp || 0}/1200 XP) — hãy đạt Lv.4 để nhận nuôi Bé ${activeRooftopPet.name} nhé!`, 4200)
+  const cares = Number(playerProfile?.petCareCounts?.[activeRooftopPet.id] || 0)
+  const canFree = cares >= 3 || lvl >= 2
+  const buyCollar = !isMine && !canFree && Number(playerProfile?.coins || 0) >= 150
+  if (!isMine && !canFree && !buyCollar) {
+    showToast(uiLang === 'vi'
+      ? `🐾 Hãy chăm Bé ${activeRooftopPet.name} thêm ${Math.max(1, 3 - cares)} lần nữa (hiện ${cares}/3) để nhận nuôi nhé!`
+      : `🐾 Care for ${activeRooftopPet.name} ${Math.max(1, 3 - cares)} more time(s) (${cares}/3) to adopt!`, 4200)
     return
   }
   const targetPetId = isMine ? '' : activeRooftopPet.id
   const r = await fetch('/api/rooftop/adopt', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, petId: targetPetId }),
+    body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, petId: targetPetId, buyCollar }),
   }).catch(() => null)
   const d = r ? await r.json().catch(() => ({})) : {}
   if (!r || !r.ok) { showToast(d.error || 'Chưa thể nhận nuôi'); return }
@@ -4099,14 +4138,7 @@ document.getElementById('btn-ni-next').onclick = () => {
 const _origWelGo = document.getElementById('btn-welcome-go').onclick
 document.getElementById('btn-welcome-go').onclick = () => {
   if (typeof _origWelGo === 'function') _origWelGo()
-  if (session.nickname && !localStorage.getItem('sunnycare_nurse_intro_seen_v14')) {
-    const _waitStoryClear = () => {
-      const sm = document.getElementById('btn-replay-story')
-      if (sm && !sm.classList.contains('hidden')) { setTimeout(_waitStoryClear, 600); return }
-      openNurseIntroStory()
-    }
-    setTimeout(_waitStoryClear, 1200)
-  }
+  // V26 Step 1: No forced 3-slide Nurse Mei popup on boot!
 }
 
 function getActiveNurseStep() {
@@ -4375,14 +4407,15 @@ const _v16PrevWelGo = document.getElementById('btn-welcome-go').onclick
 document.getElementById('btn-welcome-go').onclick = () => {
   if (_v16PrevWelGo) _v16PrevWelGo()
   document.getElementById('modal-nurse-intro')?.classList.add('hidden')
-  if (!hasEnteredHospitalV16) {
-    me.group.position.set(OUTDOOR_SPAWN_POS.x, 0, OUTDOOR_SPAWN_POS.z)
-    me.group.rotation.y = -Math.PI / 2
-    if (typeof camCtrl.snapCamera === 'function') {
-      camCtrl.snapCamera(OUTDOOR_SPAWN_POS.x, 0, OUTDOOR_SPAWN_POS.z, Math.PI / 2, 0.36, 8.8, camera)
-    }
-    showToast(t('outsideHint'), 5200)
+  // V26 Step 1: Spawn directly inside Main Lobby facing Reception, Giant TV & Elevator!
+  hasEnteredHospitalV16 = true
+  try { localStorage.setItem('sunnycare_v16_entered', '1') } catch {}
+  me.group.position.set(OUTDOOR_SPAWN_POS.x, 0, OUTDOOR_SPAWN_POS.z)
+  me.group.rotation.y = Math.PI
+  if (typeof camCtrl.snapCamera === 'function') {
+    camCtrl.snapCamera(OUTDOOR_SPAWN_POS.x, 0, OUTDOOR_SPAWN_POS.z, 0, 0.34, 9.5, camera)
   }
+  if (typeof renderFun3CardV26 === 'function') renderFun3CardV26()
 }
 
 const _origUpdateNurseV16 = updateCompanionNurse
@@ -6825,10 +6858,9 @@ function updateExploreTimerPillV23() {
   const pill = document.getElementById('explore-timer-pill')
   const txt = document.getElementById('explore-timer-text')
   if (!pill || !txt) return
-  if (!exploreDeadlineV23 || session.ticketId || inExamRoom || exitedGameFlag || !session.nickname) {
-    pill.classList.add('hidden')
-    return
-  }
+  // V26 Step 1: Explore countdown removed permanently (zero pressure!)
+  pill.classList.add('hidden')
+  return
   const remMs = exploreDeadlineV23 - Date.now()
   if (remMs <= 0) {
     pill.classList.add('hidden')
@@ -7723,3 +7755,146 @@ applyPlayerProfile = function (prof, announceLevelUp = false) {
   _origApplyProfV253(prof, announceLevelUp)
   if (typeof updateAccountChipV19 === 'function') updateAccountChipV19()
 }
+
+
+// =========================================================================
+// V26 STEP 1: DOCTOR PAGER + UNDER-18 TOGGLE + "3 FUN THINGS TODAY" + NEUTRAL DOCTOLIB LINK
+// =========================================================================
+let checkinIsUnder18V26 = false
+let lastDoctorRealMsgIdV26 = ''
+let pagerHasUnreadV26 = false
+let fun3CollapsedV26 = false
+
+const _bAge18 = document.getElementById('btn-ci-age-18plus')
+const _bAgeU18 = document.getElementById('btn-ci-age-u18')
+function syncCiAgeButtonsV26() {
+  if (!_bAge18 || !_bAgeU18) return
+  _bAge18.className = checkinIsUnder18V26 ? 'btn' : 'btn btn-teal'
+  _bAgeU18.className = checkinIsUnder18V26 ? 'btn btn-amber' : 'btn'
+}
+if (_bAge18) _bAge18.onclick = () => { checkinIsUnder18V26 = false; syncCiAgeButtonsV26() }
+if (_bAgeU18) _bAgeU18.onclick = () => { checkinIsUnder18V26 = true; syncCiAgeButtonsV26() }
+
+function getDoctolibSearchUrlV26(dept) {
+  const map = {
+    er: 'https://www.doctolib.fr/medecin-generaliste',
+    internal: 'https://www.doctolib.fr/medecin-generaliste',
+    surgery: 'https://www.doctolib.fr/chirurgien-visceral-et-digestif',
+    ent_derm: 'https://www.doctolib.fr/dermatologue',
+    uro_psych: 'https://www.doctolib.fr/urologue',
+  }
+  return map[dept] || 'https://www.doctolib.fr/medecin-generaliste'
+}
+
+function updateDoctorPagerV26() {
+  const pill = document.getElementById('doctor-pager-pill')
+  const txtEl = document.getElementById('doctor-pager-text')
+  const docLink = document.getElementById('btn-sum-doctolib')
+  if (docLink) {
+    docLink.href = getDoctolibSearchUrlV26(ticketData?.department || session.department || 'internal')
+    docLink.textContent = uiLang === 'vi' ? '🔎 Tìm bác sĩ chuyên khoa thật trên Doctolib ↗' : '🔎 Find a Real Specialist on Doctolib ↗'
+  }
+  if (!pill || !txtEl) return
+  const chatVisible = !document.getElementById('consult-panel')?.classList.contains('hidden')
+  const hasActive = Boolean(ticketData && ['waiting', 'called', 'in_consult'].includes(ticketData.status))
+  if (!hasActive || chatVisible) {
+    pill.classList.add('hidden')
+    return
+  }
+  pill.classList.remove('hidden')
+  if (pagerHasUnreadV26) {
+    pill.style.background = '#0d9488'
+    pill.style.color = '#ffffff'
+    pill.style.borderColor = '#fef08a'
+    txtEl.textContent = uiLang === 'vi' ? '🔔 Bác Sĩ vừa nhắn! Bấm Mở Chat ngay' : '🔔 Doctor replied! Tap to Open Chat'
+  } else {
+    pill.style.background = '#ffffff'
+    pill.style.color = '#134e4a'
+    pill.style.borderColor = '#0d9488'
+    txtEl.textContent = uiLang === 'vi' ? '📟 Bác Sĩ đang xem hồ sơ · Tự do dạo chơi!' : '📟 Doctor reviewing chart · Explore freely!'
+  }
+}
+
+function checkDoctorPagerBuzzV26(tkt) {
+  if (!tkt || !Array.isArray(tkt.messages)) { updateDoctorPagerV26(); return }
+  const realDocMsgs = tkt.messages.filter((m) => (m.role === 'doctor' || m.role === 'director') && !m.screeningAuto)
+  const latest = realDocMsgs[realDocMsgs.length - 1]
+  if (latest && latest.id !== lastDoctorRealMsgIdV26) {
+    const firstBoot = !lastDoctorRealMsgIdV26
+    lastDoctorRealMsgIdV26 = latest.id
+    const chatVisible = !document.getElementById('consult-panel')?.classList.contains('hidden')
+    if (!firstBoot && !chatVisible) {
+      pagerHasUnreadV26 = true
+      playDingDong([659, 880, 1046])
+      showToast(uiLang === 'vi' ? '📟 Ting-Tong! Bác Sĩ SunnyCare vừa nhắn tin cho bạn!' : '📟 Ting-Tong! Your SunnyCare doctor just replied!', 5200)
+    }
+  }
+  updateDoctorPagerV26()
+}
+
+const _bPagerPill = document.getElementById('doctor-pager-pill')
+if (_bPagerPill) {
+  _bPagerPill.onclick = () => {
+    pagerHasUnreadV26 = false
+    document.getElementById('consult-panel')?.classList.remove('hidden')
+    renderConsultHud()
+    updateDoctorPagerV26()
+  }
+}
+
+const _bMinConsultV26 = document.getElementById('btn-min-consult')
+if (_bMinConsultV26) {
+  _bMinConsultV26.addEventListener('click', () => setTimeout(updateDoctorPagerV26, 40))
+}
+
+const _bConsultQuiz = document.getElementById('btn-consult-quiz')
+if (_bConsultQuiz) {
+  _bConsultQuiz.onclick = () => {
+    if (typeof openMedSnackTvModalV18 === 'function') void openMedSnackTvModalV18()
+  }
+}
+const _bConsultRoam = document.getElementById('btn-consult-pager-roam')
+if (_bConsultRoam) {
+  _bConsultRoam.onclick = () => {
+    document.getElementById('consult-panel')?.classList.add('hidden')
+    if (inExamRoom && typeof exitExamRoom === 'function') exitExamRoom()
+    updateDoctorPagerV26()
+    showToast(uiLang === 'vi' ? '📟 Đã bật Máy Nhắn Tin! Bạn cứ đi chơi cả 4 tầng, khi bác sĩ nhắn sẽ báo ngay.' : '📟 Doctor Pager On! Explore all 4 floors freely — we\'ll chime when your doctor replies.', 4500)
+  }
+}
+
+function renderFun3CardV26() {
+  const card = document.getElementById('fun3-card')
+  const listEl = document.getElementById('fun3-list')
+  const titleEl = document.getElementById('fun3-title')
+  if (!card || !listEl || !titleEl) return
+  if (fun3CollapsedV26 || !session.nickname || inExamRoom || exitedGameFlag) {
+    card.classList.add('hidden')
+    return
+  }
+  const isVi = uiLang === 'vi'
+  titleEl.textContent = isVi ? '✨ 3 Việc Vui Hôm Nay' : '✨ 3 Fun Things Today'
+  const cd = playerProfile?.cooldowns || {}
+  const petsCared = Number(playerProfile?.petCareCountToday || 0)
+  const items = [
+    { done: Boolean(cd.chapelDoneToday), icon: '🕯️', label: isVi ? 'Thắp nến Nhà Thờ (3F)' : 'Light a Candle (3F)', floor: 3 },
+    { done: petsCared > 0, icon: '🐾', label: isVi ? 'Chăm chó mèo hoang (4F)' : 'Heal a Stray Pet (4F)', floor: 4 },
+    { done: Number(playerProfile?.deliveriesCount || 0) > 0, icon: '🍲', label: isVi ? 'Giao nước/cơm ER (1F)' : 'Deliver ER Meal (1F)', floor: 1 },
+  ]
+  listEl.innerHTML = items.map((it) => `
+    <button type="button" data-fun3-fl="${it.floor}" style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:5px 7px;border-radius:9px;border:1px solid ${it.done ? '#bbf7d0' : '#f1f5f9'};background:${it.done ? '#f0fdf4' : '#ffffff'};cursor:pointer;font-size:11.5px;font-weight:700;color:${it.done ? '#15803d' : '#1e293b'};text-decoration:${it.done ? 'line-through' : 'none'};">
+      <span>${it.done ? '✅' : it.icon}</span>
+      <span style="flex:1;">${it.label}</span>
+    </button>
+  `).join('')
+  listEl.querySelectorAll('button[data-fun3-fl]').forEach((btn) => {
+    btn.onclick = () => {
+      const fl = Number(btn.dataset.fun3Fl || 1)
+      if (typeof switchFloor === 'function' && fl !== currentFloor) switchFloor(fl)
+    }
+  })
+  card.classList.remove('hidden')
+}
+const _bFun3Toggle = document.getElementById('btn-fun3-toggle')
+if (_bFun3Toggle) _bFun3Toggle.onclick = () => { fun3CollapsedV26 = true; renderFun3CardV26() }
+setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
