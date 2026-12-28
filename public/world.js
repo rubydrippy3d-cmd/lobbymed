@@ -1872,7 +1872,7 @@ export function buildHospitalWorld(rootScene) {
     docAv.group.rotation.y = pos.doctorFacing
     scene.add(docAv.group)
 
-    deptDoors[dept.id] = { dept, side: pos.side, pivot, doorMesh, signMesh, mat }
+    deptDoors[dept.id] = { dept, side: pos.side, pivot, doorMesh, signMesh, deskSign, mat }
     deptDoctors[dept.id] = { dept, side: pos.side, avatar: docAv, screenMat, deskPos: pos.doctorDesk, chairPos: pos.patientChair, homeRotY: pos.doctorFacing }
   })
 
@@ -1985,7 +1985,7 @@ export function buildHospitalWorld(rootScene) {
     return lbl
   }
 
-  const vendLabel = buildVendingMachine(13.0, -1.2, -Math.PI / 2, '#2a9d8f', 'vending', '🧃 Snack & Drink Bar')
+  const vendLabel = buildVendingMachine(13.0, -1.2, -Math.PI / 2, '#2a9d8f', 'vending', '🧃 Snack Bar · Support SunnyCare')
 
   addBench(scene, -3.2, 0.8); addBench(scene, 3.6, 0.8)
   addBench(scene, -3.2, 4.6); addBench(scene, 3.6, 4.6)
@@ -2538,7 +2538,7 @@ export function buildHospitalWorld(rootScene) {
     if (tFn) {
       updateSpriteText(recepNpc.nameTag, isVi ? '💁‍♀️ Lễ Tân' : '💁‍♀️ Reception', 'rgba(255,255,255,0.94)', '#1f1a17')
       // [V26_1B_WORLD_NO_AI_AND_STAFF_I18N]
-      updateSpriteText(vendLabel, isVi ? '🧃 Quầy Nước SunnyCare' : '🧃 Snack Bar', 'rgba(255,248,235,0.96)', '#1d4e4a')
+      updateSpriteText(vendLabel, isVi ? '🧃 Quầy Nước · Ủng Hộ SunnyCare' : '🧃 Snack Bar · Support SunnyCare', 'rgba(255,248,235,0.96)', '#1d4e4a')
       if (typeof wardVendLabel !== 'undefined' && wardVendLabel) updateSpriteText(wardVendLabel, isVi ? '🥤 Máy Nước Miễn Phí' : '🥤 Free Drinks', 'rgba(255,248,235,0.96)', '#1d4e4a')
       swapMeshMap(deskFrontSign, makeSignTexture(isVi ? 'Lễ Tân' : 'Reception', ''))
       swapMeshMap(frameArt, makeRulesFrameTexture(tFn))
@@ -2547,6 +2547,8 @@ export function buildHospitalWorld(rootScene) {
     DEPT_LIST.forEach((dept) => {
       const obj = deptDoors[dept.id]
       if (obj) swapMeshMap(obj.signMesh, makeSignTexture(`${dept.icon} ${isVi ? (dept.shortVi || dept.shortEn) : dept.shortEn}`, '', dept.color, '#ffffff'))
+      // [V26_1B2_DESKSIGN_AND_STAFF_VI]
+      if (obj?.deskSign) swapMeshMap(obj.deskSign, makeSignTexture(isVi ? `BS. ${dept.shortVi || dept.shortEn}` : `Dr. ${dept.shortEn}`, '', dept.color, '#ffffff'))
       const dDoc = deptDoctors[dept.id]
       if (dDoc) updateSpriteText(dDoc.avatar.nameTag, isVi ? `${dept.icon} BS. ${dept.shortVi || dept.shortEn}` : `${dept.icon} Dr. ${dept.shortEn}`, 'rgba(42,157,143,0.95)', '#ffffff')
     })
@@ -2571,10 +2573,18 @@ export function buildHospitalWorld(rootScene) {
       staffNpcRegistry.forEach((e) => {
         if (!e?.av?.nameTag || String(e.id || '').startsWith('staff_doc_')) return
         let lbl = e.name
-        if (isVi) lbl = lbl.replace(/Reception/g, 'Lễ Tân').replace(/Vet Nurse/g, 'Y tá thú y').replace(/Nurse/g, 'Y tá').replace(/Chef /g, 'Đầu bếp ').replace(/\(Shop\)/g, '(Cửa hàng)').replace(/\(X-Ray\)/g, '(X-Quang)').replace(/\(OR Escort\)/g, '(Phẫu thuật)').replace(/\(OR\)/g, '(Phẫu thuật)').replace(/\bDr\./g, 'BS.')
+        // [V26_1B2_NAMEPLATES_DOCS_DR]
+        if (isVi) lbl = lbl.replace(/Reception/g, 'Lễ Tân').replace(/Vet Nurse/g, 'Y tá thú y').replace(/Nurse/g, 'Y tá').replace(/Chef /g, 'Đầu bếp ').replace(/\(Shop\)/g, '(Cửa hàng)').replace(/\(X-Ray\)/g, '(X-Quang)').replace(/\(OR Escort\)/g, '(Phẫu thuật)').replace(/\(OR\)/g, '(Phẫu thuật)').replace(/\(Docs\)/g, '(Hồ Sơ)').replace(/\(Break\)/g, '(Nghỉ ca)').replace(/\(Spa\/OB\)/g, '(Spa/Sản)').replace(/\(OB\/NICU\)/g, '(Sản/Sơ sinh)').replace(/\(2F Lab\)/g, '(XN 2F)').replace(/\(ER\)/g, '(Cấp cứu)').replace(/\(NICU\)/g, '(Sơ sinh)').replace(/Dr\.\s*/g, 'BS. ')
         const isDoc = e.role === 'doctor'
         updateSpriteText(e.av.nameTag, lbl, isDoc ? 'rgba(42,157,143,0.95)' : 'rgba(255,255,255,0.94)', isDoc ? '#ffffff' : '#1f1a17')
       })
+    }
+    if (typeof lostVisitorNpc !== 'undefined' && lostVisitorNpc?.nameTag) updateSpriteText(lostVisitorNpc.nameTag, isVi ? '❓ Sam (Khách hỏi đường)' : '❓ Sam (Lost Visitor)', 'rgba(255,255,255,0.94)', '#1f1a17')
+    if (typeof wardWalkerNpc !== 'undefined' && wardWalkerNpc?.nameTag) updateSpriteText(wardWalkerNpc.nameTag, isVi ? 'Lucas (Cấp cứu)' : 'Lucas (Ward)', 'rgba(255,255,255,0.94)', '#1f1a17')
+    if (typeof matMom !== 'undefined' && matMom?.nameTag) updateSpriteText(matMom.nameTag, isVi ? 'Mẹ Clara' : 'Mom Clara', 'rgba(255,255,255,0.94)', '#1f1a17')
+    if (typeof erDoctorNpc !== 'undefined' && erDoctorNpc?.nameTag) updateSpriteText(erDoctorNpc.nameTag, isVi ? '👨‍⚕️ BS. Ethan (Cấp cứu)' : '👨‍⚕️ Dr. Ethan (ER)', 'rgba(42,157,143,0.95)', '#ffffff')
+    if (typeof roamPairs !== 'undefined' && Array.isArray(roamPairs)) {
+      roamPairs.forEach((rp) => { if (rp?.nur?.nameTag) updateSpriteText(rp.nur.nameTag, isVi ? String(rp.nur.nameTag.lastKey?.split('|')[0] || '').replace(/Nurse/g, 'Y tá') : String(rp.nur.nameTag.lastKey?.split('|')[0] || '').replace(/Y tá/g, 'Nurse'), 'rgba(255,255,255,0.94)', '#1f1a17') })
     }
     gymLabels.forEach(({ gm, lbl }) => {
       updateSpriteText(lbl, `${gm.icon} ${isVi ? (gm.vi || gm.en) : gm.en}`, 'rgba(30,41,59,0.9)', '#ffd166')

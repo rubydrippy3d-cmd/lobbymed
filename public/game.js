@@ -1,4 +1,4 @@
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261b'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261b2'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -12,7 +12,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261b'
+} from '/i18n.js?v=261b2'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -58,7 +58,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261b'
+} from '/world.js?v=261b2'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -70,18 +70,27 @@ const I18N_OVERRIDES_V261B = {
     snackBar: '🧃 Snack Bar · Support SunnyCare', vendTitle: '🧃 Snack Bar · Support SunnyCare',
     vendSub: 'Pick a cozy snack or drink to support SunnyCare Hospital!',
     vendNote: 'Every treat helps keep SunnyCare cozy, vibrant & free for everyone!',
+    // [V26_1B2_I18N_OVERRIDES]
+    vendPayBtn: '💳 Support SunnyCare', hintVending: '🧃 Snack Bar · Support SunnyCare (E)',
     endVisitBtn: '🚪 End Visit (12h cooldown)', tipEndVisit: 'Ending early starts a 12h check-in cooldown',
-    endConsultYes: '🚪 End Visit (12h cooldown)', tipUniformQuick: 'Switch Patient Uniform / Original Outfit',
-    sumUrgRoutine: '🟢 Routine Visit',
+    endConsultTitle: 'End Visit Early?',
+    endConsultBody: 'Ending this visit early closes your current ticket and starts a 12-hour check-in cooldown. To keep exploring while waiting for your doctor, hide chat and use your Doctor Pager instead.',
+    endConsultNo: 'Stay & Keep Visit', endConsultYes: '🚪 End Visit (12h cooldown)',
+    tipUniformQuick: 'Switch Patient Uniform / Original Outfit', sumUrgRoutine: '🟢 Routine Visit',
+    cityViewBtn: '🗺️ Map View', followViewBtn: '🎥 Follow', povOff: '👁️ POV: Off', povOn: '👁️ POV: On',
   },
   vi: {
     withAiDoctor: 'Đang khám cùng Bác sĩ', aiDoctorName: 'Bác sĩ', prefixDoctor: '🩺 Bác sĩ: ',
-    snackBar: '🧃 Quầy Nước SunnyCare', vendTitle: '🧃 Quầy Nước · Ủng Hộ SunnyCare',
+    snackBar: '🧃 Quầy Nước · Ủng Hộ SunnyCare', vendTitle: '🧃 Quầy Nước · Ủng Hộ SunnyCare',
     vendSub: 'Chọn một món nước hoặc bánh nhỏ để ủng hộ Bệnh viện SunnyCare nhé!',
     vendNote: 'Mỗi món quà nhỏ giúp giữ SunnyCare luôn đông vui và miễn phí cho mọi người!',
+    vendPayBtn: '💳 Ủng Hộ SunnyCare', hintVending: '🧃 Quầy Nước · Ủng Hộ SunnyCare (E)',
     endVisitBtn: '🚪 Kết Thúc (Khóa 12h)', tipEndVisit: 'Kết thúc phiên khám sớm sẽ khóa check-in 12 tiếng!',
-    endConsultYes: '🚪 Kết Thúc (Khóa 12h)', tipUniformQuick: 'Đổi Đồng Phục Bệnh Nhân / Đồ Gốc',
-    sumUrgRoutine: '🟢 Khám thường quy',
+    endConsultTitle: 'Kết Thúc Phiên Khám Sớm?',
+    endConsultBody: 'Kết thúc phiên khám sớm sẽ đóng vé hiện tại và kích hoạt khóa check-in trong 12 giờ. Nếu bạn chỉ muốn đi dạo trong lúc chờ bác sĩ, hãy ẩn khung chat và bật Máy Nhắn Tin (Pager) thay vì kết thúc phiên.',
+    endConsultNo: 'Ở Lại Tiếp Tục Khám', endConsultYes: '🚪 Kết Thúc (Khóa 12h)',
+    tipUniformQuick: 'Đổi Đồng Phục Bệnh Nhân / Đồ Gốc', sumUrgRoutine: '🟢 Khám thường quy',
+    cityViewBtn: '🗺️ Xem Bản Đồ', followViewBtn: '🎥 Theo Nhân Vật', povOff: '👁️ Góc Nhìn: Tắt', povOn: '👁️ Góc Nhìn: Bật',
   },
 }
 function t(key, vars) {
@@ -2072,10 +2081,8 @@ function animate() {
           showToast(t('lockedInExamToast'), 4400)
         }
       },
-      canteenUnlocked: (playerProfile?.level || 1) >= 3,
-      cinemaUnlocked: (playerProfile?.level || 1) >= 4 || Boolean(playerProfile?.cinemaPassActive) || Number(playerProfile?.inventory?.cinema_pass || 0) > 0,
-      playerLevel: Number(playerProfile?.level || 1),
-      bypassLevelGates: false,
+      // [V26_1B2_UNLOCK_MOVE_ALL]
+      canteenUnlocked: true, cinemaUnlocked: true, playerLevel: Number(playerProfile?.level || 1), bypassLevelGates: true,
       onLockedZone: (reqLvl) => {
         if (nowMs - lastLockedCanteenToastAt > 1600) {
           lastLockedCanteenToastAt = nowMs
@@ -2311,12 +2318,8 @@ document.getElementById('warp-ward').onclick = () => {
   warpPlayerTo(0.0, 18.5, 0)
   showToast(uiLang === 'vi' ? '🛏️ Phòng Cấp Cứu & Theo Dõi (10 Giường) · Click giường hoặc máy nước!' : '🛏️ ER Inpatient Ward (10 Beds) · Tap any bed or drink machine!', 3400)
 }
+// [V26_1B2_UNLOCK_WARP_CANTEEN]
 document.getElementById('warp-canteen').onclick = () => {
-  if ((playerProfile?.level || 1) < 3) {
-    showToast(t('wardLockedCanteen'), 3800)
-    warpPlayerTo(0.0, 25.0, 0) // bring right up to the glass door so they can peek inside!
-    return
-  }
   warpPlayerTo(0.0, 33.5, 0)
   showToast(uiLang === 'vi' ? '🍽️ Căn Tin SunnyCare! Click Quầy Bếp để xem thực đơn hôm nay & nhận đơn.' : '🍽️ SunnyCare Canteen! Click the counter for today\'s daily menu.', 3400)
 }
@@ -2493,7 +2496,8 @@ function openWardDrinkModal() {
   const lvl = Number(playerProfile?.level || 1)
   const sub = document.getElementById('ward-drink-sub')
   const list = document.getElementById('ward-drink-list')
-  if (lvl < 2) {
+  // [V26_1B2_UNLOCK_WARD_DRINK]
+  if (false && lvl < 2) {
     sub.textContent = uiLang === 'vi'
       ? `🔒 Cần đạt Lv.2 (120 XP) sau khi hoàn thành chẩn đoán bệnh để nhận nhiệm vụ giao nước miễn phí cho Phòng Cấp Cứu! Hiện tại bạn có ${playerProfile.xp || 0}/120 XP.`
       : `🔒 Reach Lv.2 (120 XP) after your consultation to unlock Free ER Ward Drink Deliveries! You have ${playerProfile.xp || 0}/120 XP.`
@@ -2551,7 +2555,8 @@ function openWardBedModal(bedNum) {
   actWrap.innerHTML = ''
 
   // 1. Deliver Drink ONLY if carrying drink for THIS EXACT BED!
-  if (carryingTask?.type === 'drink' && carryingTask.bed === b.bed && lvl >= 2) {
+  // [V26_1B2_UNLOCK_WARD_DELIVER]
+  if (carryingTask?.type === 'drink' && carryingTask.bed === b.bed) {
     const btn = document.createElement('button')
     btn.className = 'btn btn-amber'
     btn.style.cssText = 'width:100%;padding:11px;font-size:13.5px;'
@@ -2585,7 +2590,8 @@ function openWardBedModal(bedNum) {
   }
 
   // 2. Deliver Canteen Food Tray ONLY if carrying food for THIS EXACT BED!
-  if (carryingTask?.type === 'food' && carryingTask.bed === b.bed && lvl >= 3) {
+  // [V26_1B2_UNLOCK_FOOD_DELIVER]
+  if (carryingTask?.type === 'food' && carryingTask.bed === b.bed) {
     const btn = document.createElement('button')
     btn.className = 'btn btn-teal'
     btn.style.cssText = 'width:100%;padding:11px;font-size:13.5px;'
@@ -2674,7 +2680,7 @@ document.getElementById('btn-close-ward-bed').onclick = () => document.getElemen
 
 // --- HOSPITAL CANTEEN DAILY MENU MODAL (LV.3!) ---
 function openCanteenModal() {
-  if ((playerProfile?.level || 1) < 3) { showToast(t('wardLockedCanteen'), 3800); return }
+  // [V26_1B2_UNLOCK_CANTEEN_MODAL]
   const menu = todayCanteenMenu || { dayVi: 'Thực Đơn Hôm Nay', items: [] }
   document.getElementById('canteen-day-label').textContent = `📅 ${uiLang === 'vi' ? menu.dayVi : menu.dayEn}`
   document.getElementById('canteen-menu-grid').innerHTML = (menu.items || []).map((it) => `
@@ -3289,7 +3295,7 @@ function findPovFrontTarget() {
   }))
   consider(13.0, -1.2, 4.2, () => ({
     key: 'obj:vending',
-    head: uiLang === 'vi' ? '🧃 Quầy Nước SunnyCare' : '🧃 Snack Bar · Support SunnyCare',
+    head: uiLang === 'vi' ? '🧃 Quầy Nước · Ủng Hộ SunnyCare' : '🧃 Snack Bar · Support SunnyCare',
     sub: uiLang === 'vi' ? 'Ủng hộ cộng đồng SunnyCare (+5 XP)' : 'Support SunnyCare community (+5 XP)',
     actions: [{ label: uiLang === 'vi' ? '🧃 Mở Quầy Nước' : '🧃 Open Snack Bar', run: () => handleInteract('vending') }],
   }))
@@ -3304,8 +3310,9 @@ function findPovFrontTarget() {
     consider(gm.x, gm.z, 3.2, () => ({
       key: `gym:${gm.id}`,
       head: `${gm.icon} ${uiLang === 'vi' ? gm.vi : gm.en}`,
-      sub: 'Tập thể dục trong Phòng Gym (+5 XP/máy/ngày)',
-      actions: [{ label: `💪 Tập ${uiLang === 'vi' ? gm.vi : gm.en} (+5 XP)`, run: () => void startGymWorkout(gm.id) }],
+      // [V26_1B2_POV_GYM_I18N]
+      sub: uiLang === 'vi' ? 'Tập thể dục trong Phòng Gym (+5 XP/máy/ngày)' : 'Train in the Gym (+5 XP/machine/day)',
+      actions: [{ label: uiLang === 'vi' ? `💪 Tập ${gm.vi} (+5 XP)` : `💪 Train ${gm.en} (+5 XP)`, run: () => void startGymWorkout(gm.id) }],
     }))
   })
 
@@ -3414,7 +3421,7 @@ function getInteractCoords(kind, deptId, extra, hitPoint = null) {
     return gm ? { x: gm.x, z: gm.z + 1.2, name: `${gm.icon} ${isVi ? gm.vi : gm.en}` } : null
   }
   if (kind === 'checkin') return { x: RECEPTION_FRONT_POS.x, z: RECEPTION_FRONT_POS.z, name: isVi ? '💁‍♀️ Bàn Lễ Tân' : '💁‍♀️ Reception Desk' }
-  if (kind === 'vending') return { x: 11.4, z: -1.2, name: isVi ? '🧃 Quầy Nước' : '🧃 Snack Bar' }
+  if (kind === 'vending') return { x: 11.4, z: -1.2, name: isVi ? '🧃 Quầy Nước · Ủng Hộ SunnyCare' : '🧃 Snack Bar · Support SunnyCare' }
   if (kind === 'rules') return { x: 13.0, z: 7.6, name: isVi ? '🖼️ Bảng Nội Quy' : '🖼️ Hospital Rules' }
   if (kind === 'restroom') return { x: RESTROOM_POS.x, z: RESTROOM_POS.z, name: isVi ? '🚻 Phòng Vệ Sinh' : '🚻 Restroom' }
   if (kind === 'wc_toilet') {
@@ -5437,10 +5444,7 @@ openCanteenModal = function (preselectGuestId = '') {
   const lvl = Number(playerProfile?.level || 1)
   const ordersEl = document.getElementById('canteen-orders-list')
   if (!ordersEl) return
-  if (lvl < 3) {
-    ordersEl.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:10px;border-radius:10px;background:#faf7f2;">${isVi ? '🔒 Nhiệm vụ giao khay Cấp Cứu mở khóa ở Lv.3 (350 XP) — nhưng bạn vẫn có thể gọi món & mời bạn bè ăn ở trên bất cứ lúc nào!' : '🔒 Volunteer ER Tray deliveries unlock at Lv.3 (350 XP) — you can still order food & treat friends above anytime!'}</div>`
-    return
-  }
+  // [V26_1B2_UNLOCK_CANTEEN_V17]
   ordersEl.innerHTML = wardBeds.map((b) => {
     const fo = b.foodOrder
     if (!fo) return ''
@@ -5873,10 +5877,7 @@ openCanteenModal = function (preselectGuestId = '') {
     }
   })
 
-  if (lvl < 3) {
-    ordersEl.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:10px;border-radius:10px;background:#faf7f2;">${isVi ? '🔒 Nhiệm vụ giao khay Cấp Cứu mở khóa ở Lv.3 (350 XP). Mua Khay lớn hơn ở Chợ SunnyCare để giao nhiều giường cùng lúc!' : '🔒 ER Meal Deliveries unlock at Lv.3 (350 XP). Upgrade your Tray at SunnyCare Market to carry up to 6 beds at once!'}</div>`
-    return
-  }
+  // [V26_1B2_UNLOCK_CANTEEN_V19]
 
   const cd = playerProfile?.cooldowns || {}
   const tripsLeft = cd.foodTripsLeft ?? 3
@@ -6324,7 +6325,8 @@ setInterval(() => {
   if (mini) {
     renderFloorPlanOnCanvasV19(mini, currentFloor, false)
     const cap = document.getElementById('minimap-cap')
-    if (cap) cap.textContent = `🗺️ ${currentFloor}F Map · Tap`
+    // [V26_1B2_MINIMAP_CAP_I18N]
+    if (cap) cap.textContent = uiLang === 'vi' ? `🗺️ Bản Đồ ${currentFloor}F · Chạm` : `🗺️ ${currentFloor}F Map · Tap`
   }
   const fullModal = document.getElementById('modal-full-map')
   if (fullModal && !fullModal.classList.contains('hidden')) {
@@ -6784,22 +6786,21 @@ renderFloorPlanOnCanvasV19 = function (canvas, floorNum, isFull = false) {
     // Corner Landmark
     box(86, 70, 102, 77, '#dc2626', '#7f1d1d', isFull ? "Church's TX" : '', '#fde047')
 
-    // Hospital Core Wings (Non-Overlapping Short Labels!)
-    box(-15, -44, 15, -28, '#dcfce7', '#16a34a', isFull ? '🏋️ Gym' : 'Gym')
-    box(-15, -28, 15, -7, '#e0f2fe', '#0284c7', isFull ? '🩺 5 Clinics' : 'Clinic')
-    box(-15, -7, 15, 10, '#fef9c3', '#ca8a04', isFull ? '🏥 Lobby' : 'Lobby')
+    // [V26_1B2_MAP_CANVAS_VI]
+    const _mVi = uiLang === 'vi'
+    box(-15, -44, 15, -28, '#dcfce7', '#16a34a', isFull ? (_mVi ? '🏋️ Phòng Gym' : '🏋️ Gym') : (_mVi ? 'Gym' : 'Gym'))
+    box(-15, -28, 15, -7, '#e0f2fe', '#0284c7', isFull ? (_mVi ? '🩺 5 Phòng Khám' : '🩺 5 Clinics') : (_mVi ? 'Khám' : 'Clinic'))
+    box(-15, -7, 15, 10, '#fef9c3', '#ca8a04', isFull ? (_mVi ? '🏥 Sảnh Chính' : '🏥 Lobby') : (_mVi ? 'Sảnh' : 'Lobby'))
     box(8, 3, 14.5, 9.5, '#fed7aa', '#ea580c', isFull ? '🏪' : '')
-    box(-15, 10, 15, 27, '#fee2e2', '#dc2626', isFull ? '🛏️ ER Ward' : 'ER')
-    box(-15, 27, 15, 44, '#ffedd5', '#f97316', isFull ? '🍽️ Canteen' : 'Food')
-    box(15, -14, 42, 24, '#d9f99d', '#65a30d', isFull ? '🌳 Park' : 'Park')
-
-    // West Wing + 3 Brand-New V22 Wings!
-    box(-34, -44, -15, -12, '#fce7f3', '#db2777', isFull ? '👶 Maternity' : 'Baby')
-    box(-34, -12, -15, 14, '#fdf4ff', '#c026d3', isFull ? '🎡 Kids' : 'Kids')
-    box(-49, -12, -34, 14, '#312e81', '#fbbf24', isFull ? '🎬 Cinema' : '🎬', '#fde047')
-    box(-74, -12, -49, 20, '#581c87', '#e879f9', isFull ? '🎤 Karaoke' : '🎤', '#fef08a')
-    box(-25, 14, -15, 23, '#bae6fd', '#0369a1', isFull ? '🚻 WC' : 'WC')
-    box(-49, 14, -25, 44, '#ccfbf1', '#0d9488', isFull ? '🛁 Spa' : 'Spa')
+    box(-15, 10, 15, 27, '#fee2e2', '#dc2626', isFull ? (_mVi ? '🛏️ Cấp Cứu' : '🛏️ ER Ward') : (_mVi ? 'Cấp Cứu' : 'ER'))
+    box(-15, 27, 15, 44, '#ffedd5', '#f97316', isFull ? (_mVi ? '🍽️ Căn Tin' : '🍽️ Canteen') : (_mVi ? 'Căn Tin' : 'Food'))
+    box(15, -14, 42, 24, '#d9f99d', '#65a30d', isFull ? (_mVi ? '🌳 Công Viên' : '🌳 Park') : (_mVi ? 'CViên' : 'Park'))
+    box(-34, -44, -15, -12, '#fce7f3', '#db2777', isFull ? (_mVi ? '👶 Hộ Sinh' : '👶 Maternity') : (_mVi ? 'Hộ Sinh' : 'Baby'))
+    box(-34, -12, -15, 14, '#fdf4ff', '#c026d3', isFull ? (_mVi ? '🎡 Khu Trẻ Em' : '🎡 Kids') : (_mVi ? 'Trẻ Em' : 'Kids'))
+    box(-49, -12, -34, 14, '#312e81', '#fbbf24', isFull ? (_mVi ? '🎬 Rạp Phim' : '🎬 Cinema') : '🎬', '#fde047')
+    box(-74, -12, -49, 20, '#581c87', '#e879f9', isFull ? (_mVi ? '🎤 Phòng Karaoke' : '🎤 Karaoke') : '🎤', '#fef08a')
+    box(-25, 14, -15, 23, '#bae6fd', '#0369a1', isFull ? (_mVi ? '🚻 Nhà VS' : '🚻 WC') : 'WC')
+    box(-49, 14, -25, 44, '#ccfbf1', '#0d9488', isFull ? (_mVi ? '🛁 Khu Spa' : '🛁 Spa') : 'Spa')
 
     // Med Snack TVs
     MEDSNACK_TV_POSITIONS.filter((tv) => tv.floor === 1).forEach((tv) => {
@@ -7021,17 +7022,18 @@ function detectCurrentZoneV23() {
   if (currentFloor === 4) return { icon: '🐾', name: isVi ? 'Tầng 4 · Thú Cưng' : '4F · Pets', hint: isVi ? 'Vuốt ve (+3 XP) · Cho ăn Pate/Xương (+15 XP) · Nhận nuôi ở Lv.4' : 'Pet rescue animals (+3 XP) · Feed Pate/Bone (+15 XP) · Adopt at Lv.4' }
   if (x > 43 || z > 44.5) return { icon: '🏡', name: 'Meadowview Ln · Ranch Rd', hint: isVi ? 'Chạm biển FOR SALE màu đỏ trước nhà (4150 Meadowview Ln) để xem lô đất!' : 'Tap any red FOR SALE yard sign (4150 Meadowview Ln) to preview homes!' }
   if (x > 15) return { icon: '🌳', name: isVi ? 'Công Viên Ngoài Cổng' : 'SunnyCare Park', hint: isVi ? 'Đi vào cổng chính Check-In Lễ Tân hoặc đi tiếp ra phố Meadowview Ln!' : 'Walk inside to Check In at Reception, or stroll east to Meadowview Ln!' }
-  if (x < -49) return { icon: '🎤', name: 'Karaoke', hint: isVi ? 'Bấm lên Sân Khấu chọn bài hát & nhảy cùng bạn bè/NPC (+12 XP · +18 🪙)' : 'Tap the Stage to pick a song & dance with friends/NPCs (+12 XP · +18 🪙)' }
-  if (x < -34 && z <= 14) return { icon: '🎬', name: 'Cinema', hint: isVi ? 'Ngồi xem phim & lấy Bắp Rang miễn phí tại quầy (+10 XP · +15 🪙)' : 'Watch a movie & grab free Popcorn at the counter (+10 XP · +15 🪙)' }
-  if (x < -25 && z > 14) return { icon: '🛁', name: 'Spa', hint: isVi ? 'Nhảy lên giường Massage (+12 XP) · Tắm/Ngâm bồn (+10 XP) · Tủ đồ lấy Uniform Free!' : 'Hop on a Massage Bed (+12 XP) · Shower/Soak (+10 XP) · Lockers for Free Uniform!' }
-  if (x < -15 && z > 14) return { icon: '🚻', name: 'WC', hint: isVi ? 'Rửa tay (+3 XP) · Dọn bồn cầu bẩn (+15~25 XP)' : 'Wash hands (+3 XP) · Clean dirty stalls (+15~25 XP)' }
-  if (x < -15 && z < -12) return { icon: '👶', name: 'Maternity', hint: isVi ? 'Bấm vào giường sinh/Bác sĩ để phụ đỡ đẻ (+15 XP · +20 🪙) & xem y tá bế bé!' : 'Tap a bed/Doctor to assist OB-GYN delivery (+15 XP · +20 🪙) & watch newborn!' }
-  if (x < -15) return { icon: '🎡', name: 'Kids', hint: isVi ? 'Click bé NPC để chọc bé khóc 😭 → Cho Kẹo Trái Cây dỗ bé nín (+12 XP)!' : 'Tap any Kid NPC to make them cry 😭 → Give Fruit Candy to comfort (+12 XP)!' }
-  if (z < -28) return { icon: '🏋️', name: 'Gym', hint: isVi ? 'Bấm vào 10 máy tập thể dục nhận +5 XP & +8 🪙 mỗi máy!' : 'Train on 10 fitness machines for +5 XP & +8 🪙 each!' }
-  if (z < -7) return { icon: '🩺', name: 'Clinics', hint: isVi ? 'Bước vào phòng khám của bạn khi cửa bật xanh · Hoặc đi thẳng lên Gym!' : 'Enter your clinic room when called · Or walk north to the Gym!' }
-  if (z > 27) return { icon: '🍽️', name: 'Canteen', hint: isVi ? 'Nhận khay giao cơm (+25~60 XP) · Mua đồ ăn & mời bạn bè ngồi ăn chung!' : 'Deliver ER meals (+25~60 XP) · Order food & invite friends to dine!' }
-  if (z > 10) return { icon: '🛏️', name: 'ER Ward', hint: isVi ? 'Giao nước Free (+15 XP) · Đọc Bệnh Án EBM (+20 XP) · Tặng Súp hồi phục!' : 'Deliver Free Drinks (+15 XP) · Solve EBM Charts (+20 XP) · Heal beds!' }
-  return { icon: '🏥', name: 'Lobby', hint: isVi ? 'Nhiệm vụ #1: Check-In Lễ Tân (+30 XP) · Xem TV Quiz (+8 XP) · Ghé Market!' : '#1 Mission: Check In at Reception (+30 XP) · Wall TV Quiz (+8 XP) · Visit Market!' }
+  // [V26_1B2_ZONE_PILL_VI]
+  if (x < -49) return { icon: '🎤', name: isVi ? 'Phòng Karaoke' : 'Karaoke', hint: isVi ? 'Bấm lên Sân Khấu chọn bài hát & nhảy cùng bạn bè/NPC (+12 XP · +18 🪙)' : 'Tap the Stage to pick a song & dance with friends/NPCs (+12 XP · +18 🪙)' }
+  if (x < -34 && z <= 14) return { icon: '🎬', name: isVi ? 'Rạp Phim' : 'Cinema', hint: isVi ? 'Ngồi xem phim & lấy Bắp Rang miễn phí tại quầy (+10 XP · +15 🪙)' : 'Watch a movie & grab free Popcorn at the counter (+10 XP · +15 🪙)' }
+  if (x < -25 && z > 14) return { icon: '🛁', name: isVi ? 'Khu Spa' : 'Spa', hint: isVi ? 'Nhảy lên giường Massage (+12 XP) · Tắm/Ngâm bồn (+10 XP) · Tủ đồ lấy Đồng Phục Free!' : 'Hop on a Massage Bed (+12 XP) · Shower/Soak (+10 XP) · Lockers for Free Uniform!' }
+  if (x < -15 && z > 14) return { icon: '🚻', name: isVi ? 'Nhà Vệ Sinh' : 'WC', hint: isVi ? 'Rửa tay (+3 XP) · Dọn bồn cầu bẩn (+15~25 XP)' : 'Wash hands (+3 XP) · Clean dirty stalls (+15~25 XP)' }
+  if (x < -15 && z < -12) return { icon: '👶', name: isVi ? 'Phòng Hộ Sinh' : 'Maternity', hint: isVi ? 'Bấm vào giường sinh/Bác sĩ để phụ đỡ đẻ (+15 XP · +20 🪙) & xem y tá bế bé!' : 'Tap a bed/Doctor to assist OB-GYN delivery (+15 XP · +20 🪙) & watch newborn!' }
+  if (x < -15) return { icon: '🎡', name: isVi ? 'Khu Trẻ Em' : 'Kids', hint: isVi ? 'Click bé NPC để chọc bé khóc 😭 → Cho Kẹo Trái Cây dỗ bé nín (+12 XP)!' : 'Tap any Kid NPC to make them cry 😭 → Give Fruit Candy to comfort (+12 XP)!' }
+  if (z < -28) return { icon: '🏋️', name: isVi ? 'Phòng Gym' : 'Gym', hint: isVi ? 'Bấm vào 10 máy tập thể dục nhận +5 XP & +8 🪙 mỗi máy!' : 'Train on 10 fitness machines for +5 XP & +8 🪙 each!' }
+  if (z < -7) return { icon: '🩺', name: isVi ? 'Phòng Khám' : 'Clinics', hint: isVi ? 'Bước vào phòng khám của bạn khi cửa bật xanh · Hoặc đi thẳng lên Phòng Gym!' : 'Enter your clinic room when called · Or walk north to the Gym!' }
+  if (z > 27) return { icon: '🍽️', name: isVi ? 'Căn Tin' : 'Canteen', hint: isVi ? 'Nhận khay giao cơm (+25~60 XP) · Mua đồ ăn & mời bạn bè ngồi ăn chung!' : 'Deliver ER meals (+25~60 XP) · Order food & invite friends to dine!' }
+  if (z > 10) return { icon: '🛏️', name: isVi ? 'Phòng Cấp Cứu' : 'ER Ward', hint: isVi ? 'Giao nước Free (+15 XP) · Đọc Bệnh Án EBM (+25 XP) · Tặng Súp hồi phục!' : 'Deliver Free Drinks (+15 XP) · Solve EBM Charts (+25 XP) · Heal beds!' }
+  return { icon: '🏥', name: isVi ? 'Sảnh Chính' : 'Lobby', hint: isVi ? 'Nhiệm vụ #1: Check-In Lễ Tân (+30 XP) · Xem TV Quiz (+12 XP) · Ghé Cửa Hàng!' : '#1 Mission: Check In at Reception (+30 XP) · Wall TV Quiz (+12 XP) · Visit Shop!' }
 }
 
 setInterval(() => {
@@ -7615,17 +7617,11 @@ if (_fullMapCanvasV252) {
     const rect = _fullMapCanvasV252.getBoundingClientRect()
     const cx = ((e.clientX - rect.left) / rect.width) * _fullMapCanvasV252.width
     const cy = ((e.clientY - rect.top) / rect.height) * _fullMapCanvasV252.height
-    const wx = ((cx - 7) / (_fullMapCanvasV252.width - 14)) * (45 - -102) + -102
-    const wz = ((cy - 7) / (_fullMapCanvasV252.height - 14)) * (46 - -46) + -46
+    // [V26_1B2_MAP_CLICK_UNLOCK_AND_ALIGN]
+    const wx = ((cx - 7) / (_fullMapCanvasV252.width - 14)) * (104 - -78) + -78
+    const wz = ((cy - 7) / (_fullMapCanvasV252.height - 14)) * (78 - -54) + -54
     const hit = FAST_TRAVEL_ZONES_1F.find((z) => wx >= z.x1 && wx <= z.x2 && wz >= z.z1 && wz <= z.z2)
     if (!hit) return
-    const myLvl = Number(playerProfile?.level || 1)
-    const hasPass = Boolean(playerProfile?.cinemaPassActive) || Number(playerProfile?.inventory?.cinema_pass || 0) > 0
-    const locked = hit.id === 'cinema' ? (myLvl < 4 && !hasPass) : myLvl < hit.req
-    if (locked) {
-      showToast(uiLang === 'vi' ? `🔒 Cần đạt Lv.${hit.req} để vào khu vực này!` : `🔒 Sorry, you need to reach Lv.${hit.req} to enter!`, 1050)
-      return
-    }
     if (currentFloor !== 1) switchHospitalFloor(1)
     warpPlayerTo(hit.tx, hit.tz, 0)
     document.getElementById('modal-full-map')?.classList.add('hidden')
@@ -8371,6 +8367,24 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     if (typeof world?.syncWardBedsVisual === 'function' && Array.isArray(wardBeds)) world.syncWardBedsVisual(wardBeds, playerProfile?.level || 1, uiLang)
     if (typeof renderSettingsControlsGuideV25 === 'function') renderSettingsControlsGuideV25()
     if (typeof renderLiveTaskGuidance === 'function') renderLiveTaskGuidance()
+    // [V26_1B2_INSTANT_LANG_SYNC]
+    const dShop = document.getElementById('btn-drawer-shop'); if (dShop) dShop.textContent = isVi ? '🏪 Cửa Hàng' : '🏪 Shop'
+    const dAcc = document.getElementById('btn-drawer-account'); if (dAcc) dAcc.textContent = isVi ? '👤 Tài Khoản' : '👤 Account'
+    const dPov = document.getElementById('btn-drawer-pov'); if (dPov) dPov.textContent = isVi ? '👁️ Góc Nhìn' : '👁️ POV'
+    const dUni = document.getElementById('btn-drawer-uniform'); if (dUni) dUni.textContent = isVi ? '👕 Đồng Phục' : '👕 Uniform'
+    const dEx = document.getElementById('btn-drawer-exit'); if (dEx) dEx.textContent = isVi ? '🚪 Thoát' : '🚪 Exit'
+    const hPov = document.getElementById('btn-toggle-pov'); if (hPov) hPov.textContent = camCtrl?.state?.povMode ? t('povOn') : t('povOff')
+    if (typeof updateMissionHud === 'function') updateMissionHud()
+    if (typeof updateCheckinRemindBarV17 === 'function') updateCheckinRemindBarV17()
+    if (typeof syncCityViewBtnV22 === 'function') syncCityViewBtnV22()
+    if (typeof updateAccountChipV19 === 'function') updateAccountChipV19()
+    if (typeof applyUniformVisualV23 === 'function') applyUniformVisualV23()
+    const zp = document.getElementById('zone-guide-pill')
+    if (zp && session.nickname && !inExamRoom && !exitedGameFlag && typeof detectCurrentZoneV23 === 'function') {
+      const z = detectCurrentZoneV23()
+      zp.innerHTML = `<div style="color:#0f766e;font-weight:900;">${z.icon} ${escapeHtml(z.name)}</div><div style="font-weight:600;color:#334155;">${escapeHtml(z.hint)}</div>`
+    }
+    const cap = document.getElementById('minimap-cap'); if (cap) cap.textContent = isVi ? `🗺️ Bản Đồ ${currentFloor}F · Chạm` : `🗺️ ${currentFloor}F Map · Tap`
     if (typeof syncLangFlagBtns === 'function') syncLangFlagBtns()
     if (typeof updateDoctorPagerV26 === 'function') updateDoctorPagerV26()
     if (ticketData && !document.getElementById('consult-panel')?.classList.contains('hidden')) renderConsultHud()

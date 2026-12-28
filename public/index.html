@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261b" />
+  <link rel="stylesheet" href="/styles.css?v=261b2" />
   <script type="importmap">
   {
     "imports": {
@@ -183,11 +183,11 @@
     </div>
 
     <div style="display:flex;gap:5px;flex-wrap:wrap;padding:6px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
-        <button type="button" class="btn" style="flex:1;min-width:74px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-open-market')?.click()">🏪 Shop</button>
-        <button type="button" class="btn" style="flex:1;min-width:74px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-open-account')?.click()">👤 Account</button>
-        <button type="button" class="btn" style="flex:1;min-width:64px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-toggle-pov')?.click()">👁️ POV</button>
-        <button type="button" class="btn" style="flex:1;min-width:74px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-hud-uniform-quick')?.click()">👕 Uniform</button>
-        <button type="button" class="btn btn-danger" style="flex:1;min-width:64px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-exit-game')?.click()">🚪 Exit</button>
+        <button id="btn-drawer-shop" type="button" class="btn" style="flex:1;min-width:74px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-open-market')?.click()">🏪 Shop</button>
+        <button id="btn-drawer-account" type="button" class="btn" style="flex:1;min-width:74px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-open-account')?.click()">👤 Account</button>
+        <button id="btn-drawer-pov" type="button" class="btn" style="flex:1;min-width:64px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-toggle-pov')?.click()">👁️ POV</button>
+        <button id="btn-drawer-uniform" type="button" class="btn" style="flex:1;min-width:74px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-hud-uniform-quick')?.click()">👕 Uniform</button>
+        <button id="btn-drawer-exit" type="button" class="btn btn-danger" style="flex:1;min-width:64px;padding:6px;font-size:11.5px;" onclick="document.getElementById('btn-exit-game')?.click()">🚪 Exit</button>
       </div>
       <div class="manual-tabs">
       <button type="button" class="manual-tab-btn active" data-mtab="guide" data-i18n="tabGuide">🎯 Level Up</button>
@@ -632,7 +632,7 @@
         </div>
         <div id="vending-total" style="font-size:18px;font-weight:900;color:var(--teal-dark);">$0</div>
       </div>
-      <button id="btn-vending-pay" class="btn btn-teal" style="width:100%;padding:11px 14px;" disabled data-i18n="vendPayBtn">💳 Ủng hộ qua thẻ</button>
+      <button id="btn-vending-pay" class="btn btn-teal" style="width:100%;padding:11px 14px;" disabled data-i18n="vendPayBtn">💳 Support SunnyCare</button>
       <p style="margin:8px 0 0;font-size:11.5px;color:var(--muted);text-align:center;" data-i18n="vendNote"></p>
     </div>
   </div>
@@ -982,7 +982,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261b"></script>
+  <script type="module" src="/game.js?v=261b2"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>

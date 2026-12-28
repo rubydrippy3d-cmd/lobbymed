@@ -1368,10 +1368,15 @@ function normalizeStoredStatus(rawStatus) {
   return map[s] || 'waiting'
 }
 
+// [V26_1B2_CANONICAL_STATUS]
 function getEffectiveStatus(ticket, isOnline) {
   const base = normalizeStoredStatus(ticket.status)
-  if (!isOnline && ['waiting', 'called', 'in_consult'].includes(base)) return 'left'
+  if (['waiting', 'called', 'in_consult'].includes(base) && (!isOnline || Boolean(ticket?.leftAt))) return 'left'
   return base
+}
+function getCanonicalDoctorStatusV261B2(ticket) {
+  pruneEphemeral()
+  return getEffectiveStatus(ticket, Boolean(ticket && !ticket.leftAt && activePlayers.has(ticket.playerId)))
 }
 
 function computeHospitalProgress(store, onlineCount) {
@@ -3197,18 +3202,34 @@ const server = createServer(async (req, res) => {
           })
           if (recentJoins.length > 20) recentJoins.shift()
         }
+        // [V26_1B2_HB_CLEAR_LEFT]
         const changed = recordPlayerVisit(store, id, !prev)
         const prof = ensurePlayerProfile(store, id, body.nickname || prev?.nickname || 'Visitor')
         profileSummary = summarizeProfile(prof)
-        if (changed) writeStore(store)
+        let leftCleared = false
+        for (const tk of store.tickets || []) {
+          if (tk.playerId === id && tk.leftAt && ['waiting', 'called', 'in_consult'].includes(tk.status)) { tk.leftAt = null; leftCleared = true }
+        }
+        if (changed || leftCleared) writeStore(store)
       }
       const pendingAlert = store.pendingAlerts?.[id] || null
       return sendJson(res, 200, { ok: true, pendingAlert, trollStrikes: Number(store.trollStrikes?.[id] || 0), profile: profileSummary })
     }
 
+    // [V26_1B2_LEAVE_MARK_LEFT]
     if (path === '/api/lobby/leave' && req.method === 'POST') {
       const body = await readBody(req)
-      if (body.playerId) activePlayers.delete(String(body.playerId).trim())
+      const pid = String(body.playerId || '').trim()
+      if (pid) {
+        activePlayers.delete(pid)
+        try {
+          const store = readStore(); let dirty = false; const nowIso = new Date().toISOString()
+          for (const tk of store.tickets || []) {
+            if (tk.playerId === pid && ['waiting', 'called', 'in_consult'].includes(tk.status) && !tk.leftAt) { tk.leftAt = nowIso; dirty = true }
+          }
+          if (dirty) writeStore(store)
+        } catch {}
+      }
       return sendJson(res, 200, { ok: true })
     }
 
@@ -4446,9 +4467,10 @@ const server = createServer(async (req, res) => {
         lastDoctorPollAt = Date.now()
         pruneEphemeral()
         const store = readStore()
-        // [V26_1A_QUEUE_URGENT_SORT]
+        // [V26_1B2_QUEUE_CANONICAL]
         const sortedForDoctor = [...(store.tickets || [])].sort((a, b) => {
-          const actDiff = (['waiting', 'called', 'in_consult'].includes(b.status) ? 1 : 0) - (['waiting', 'called', 'in_consult'].includes(a.status) ? 1 : 0)
+          const stA = getCanonicalDoctorStatusV261B2(a), stB = getCanonicalDoctorStatusV261B2(b)
+          const actDiff = (['waiting', 'called', 'in_consult'].includes(stB) ? 1 : 0) - (['waiting', 'called', 'in_consult'].includes(stA) ? 1 : 0)
           if (actDiff !== 0) return actDiff
           const uDiff = (b.urgentFlag ? 1 : 0) - (a.urgentFlag ? 1 : 0)
           if (uDiff !== 0) return uDiff
@@ -4458,7 +4480,7 @@ const server = createServer(async (req, res) => {
           ticket_id: t.id,
           ticket_no: t.ticketCode,
           nickname: t.nickname,
-          status: getEffectiveStatus(t, activePlayers.has(t.playerId)),
+          status: getCanonicalDoctorStatusV261B2(t),
           raw_symptom: t.symptoms,
           language: t.language || 'en',
           age: t.intake?.age ?? null,
@@ -4507,11 +4529,14 @@ const server = createServer(async (req, res) => {
         const freshTicket = freshStore.tickets.find((t) => t.id === ticket.id) || ticket
         recordTicketSearch(freshTicket, 'muse', queryToScan, scan, Array.isArray(freshTicket.normalizedTerms) && freshTicket.normalizedTerms.length ? freshTicket.normalizedTerms : null)
         writeStore(freshStore)
-        const labFiles = Array.isArray(ticket.labSubmission?.files) ? ticket.labSubmission.files : []
+        // [V26_1B2_CONTEXT_CANONICAL]
+        const ctxTkt = freshTicket || ticket
+        const labFiles = Array.isArray(ctxTkt.labSubmission?.files) ? ctxTkt.labSubmission.files : []
         const payload = {
-          ticket: { id: ticket.id, no: ticket.ticketCode, created_at: ticket.createdAt, updated_at: ticket.updatedAt },
-          nickname: ticket.nickname,
-          status: getEffectiveStatus(ticket, activePlayers.has(ticket.playerId)),
+          ticket: { id: ctxTkt.id, no: ctxTkt.ticketCode, created_at: ctxTkt.createdAt, updated_at: ctxTkt.updatedAt },
+          nickname: ctxTkt.nickname,
+          status: getCanonicalDoctorStatusV261B2(ctxTkt),
+          unread_count: countUnreadPatientMsgs(ctxTkt),
           language: ticket.language || detectLanguage(ticket.symptoms),
           raw_symptom: ticket.symptoms,
           intake: ticket.intake || { birth_year: null, age: null, duration: null, severity: null },
