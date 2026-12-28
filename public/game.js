@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261d3'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261d3'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261e'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261e'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261d3'
+} from '/i18n.js?v=261e'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261d3'
+} from '/world.js?v=261e'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -9151,6 +9151,404 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   }
   requestAnimationFrame(tick1D3Frame)
 })()
+
+// [V26_1E_REAL_PLAYER_PRIORITY]
+;(function initV261ERealPlayerPriority() {
+  // A. VI RELOAD PERSISTENCE
+  const LANG_KEY_1E = 'sunnycare_v26_lang'
+  try {
+    const saved1E = localStorage.getItem(LANG_KEY_1E) || localStorage.getItem('sunnycare_lang_v1') || localStorage.getItem('sunnycare_lang')
+    if (saved1E && (saved1E === 'vi' || saved1E === 'en') && saved1E !== uiLang) applyUiLanguage(saved1E)
+  } catch {}
+
+  // B. PROMINENT INVITE FRIENDS CTA + EXACT ROOM/FLOOR/COORDS SPAWN BESIDE INVITER
+  const JOIN_SESS_KEY = 'sunnycare_v261e_pending_join'
+  try {
+    const sp = new URLSearchParams(location.search), jId = (sp.get('join') || '').trim()
+    if (jId && jId !== session.playerId) {
+      sessionStorage.setItem(JOIN_SESS_KEY, JSON.stringify({
+        inviterId: jId,
+        fx: sp.has('fx') ? Number(sp.get('fx')) : null,
+        fz: sp.has('fz') ? Number(sp.get('fz')) : null,
+        ff: sp.has('ff') ? Math.max(1, Math.min(4, Number(sp.get('ff') || 1))) : null,
+      }))
+    }
+  } catch {}
+
+  async function copyTextReliableV261E(text) {
+    try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true } } catch {}
+    try {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;top:-999px;opacity:0;'
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok
+    } catch { return false }
+  }
+
+  async function copyInviteLinkHereV261E() {
+    const px = Number(me?.group?.position?.x ?? 0), pz = Number(me?.group?.position?.z ?? 4.5)
+    const fl = Math.max(1, Math.min(4, Number(currentFloor || 1)))
+    try {
+      void fetch('/api/lobby/heartbeat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: session.playerId, role: 'patient', nickname: session.nickname || 'Visitor', ticketCode: session.ticketCode || '', color: selectedColor, inRoom: inExamRoom, x: px, z: pz, level: playerProfile?.level || 1, floor: fl }),
+      })
+    } catch {}
+    const url = `${location.origin}/?join=${encodeURIComponent(session.playerId)}&fx=${px.toFixed(1)}&fz=${pz.toFixed(1)}&ff=${fl}`
+    await copyTextReliableV261E(url)
+    try { playDingDong([587, 784, 987]) } catch {}
+    showToast(uiLang === 'vi' ? '✅ Link đã copy, gửi cho bạn bè tới chơi cùng!' : '✅ Link copied — send to friends to join right beside you!', 3800)
+    window.__lastCopiedInviteUrlV261E = url
+  }
+  window.copyInviteLinkHereV261E = copyInviteLinkHereV261E
+
+  const invHudBtn = document.getElementById('btn-invite-hud-v261e')
+  if (invHudBtn) invHudBtn.onclick = () => void copyInviteLinkHereV261E()
+  const invMenuBtn = document.getElementById('btn-invite-friends')
+  if (invMenuBtn) invMenuBtn.onclick = () => void copyInviteLinkHereV261E()
+
+  let joinSpawnDoneV261E = false
+  async function trySpawnBesideInviterV261E() {
+    if (joinSpawnDoneV261E || !session.nickname) return
+    let info = null
+    try { const raw = sessionStorage.getItem(JOIN_SESS_KEY); if (raw) info = JSON.parse(raw) } catch {}
+    if (!info || !info.inviterId || info.inviterId === session.playerId) return
+    joinSpawnDoneV261E = true
+    try { sessionStorage.removeItem(JOIN_SESS_KEY) } catch {}
+
+    let tx = Number.isFinite(info.fx) ? info.fx : null, tz = Number.isFinite(info.fz) ? info.fz : null
+    let tf = Number.isFinite(info.ff) ? info.ff : 1, invNick = uiLang === 'vi' ? 'bạn của bạn' : 'your friend'
+    try {
+      const r = await fetch(`/api/lobby/locate?playerId=${encodeURIComponent(info.inviterId)}`, { cache: 'no-store' })
+      if (r.ok) {
+        const d = await r.json().catch(() => null)
+        if (d?.found) { tx = Number(d.x); tz = Number(d.z); tf = Math.max(1, Math.min(4, Number(d.floor || 1))); if (d.nickname) invNick = d.nickname }
+      }
+    } catch {}
+    if (tx === null || tz === null) return
+    if (tf !== currentFloor && typeof switchHospitalFloor === 'function') switchHospitalFloor(tf)
+    const nx = tx + (tx > 11 ? -1.4 : 1.4), nz = tz + (tz > 40 ? -1.2 : 0.7)
+    if (typeof warpPlayerTo === 'function') warpPlayerTo(nx, nz, Math.atan2(tx - nx, tz - nz))
+    else if (me?.group) { me.group.position.set(nx, 0, nz); me.group.rotation.y = Math.atan2(tx - nx, tz - nz) }
+    resetCameraStandardV261E()
+    if (typeof pollServer === 'function') { void pollServer(); setTimeout(() => void pollServer(), 700) }
+    showToast(uiLang === 'vi' ? `🎉 Bạn đã xuất hiện cạnh ${invNick} (Tầng ${tf}F)!` : `🎉 Spawned right beside ${invNick} (${tf}F)!`, 4200)
+  }
+
+  // C. ZERO-SILENCE INSTANT EMERGENCY HANDLER (0ms client + server sync)
+  function normalizeEmergV261E(raw) {
+    return String(raw || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+  }
+  function detectEmergClientV261E(raw) {
+    const s = normalizeEmergV261E(raw)
+    if (!s.trim()) return null
+    const isPoison = /(uong thuoc tay|nuot thuoc tay|thuoc tay|bleach|eau de javel|javel|ngo doc|poison|overdose|qua lieu|hoa chat|thuoc tru sau|pesticide|intoxication|surdose|nuot pin|uong xang|uong dau|uong axit|swallowed.*chemical|drank.*bleach|drink.*bleach)/i.test(s)
+    const isSelfHarm = /(tu tu|tu sat|tu hai|muon chet|chet di|ket thuc cuoc doi|suicide|suicider|kill myself|end my life|self.?harm|hurt myself|want to die|envie de mourir|me tuer)/i.test(s)
+    const isAcute = /(khong tho duoc|ngung tho|dau nguc du doi|chay mau o at|cant breathe|can't breathe|cannot breathe|severe chest pain|unconscious|bat tinh)/i.test(s)
+    if (!isPoison && !isSelfHarm && !isAcute) return null
+    return { isPoison, isSelfHarm, isAcute }
+  }
+  function buildClientEmergBubbleTextV261E(info) {
+    const isVi = uiLang === 'vi'
+    if (info.isPoison && info.isSelfHarm) return isVi ? '🚨 KHẨN CẤP Y TẾ: Gọi ngay 15 hoặc 112 (và 3114 tại Pháp nếu có ý định tự hại). KHÔNG tự gây nôn trừ khi Trung tâm Chống độc hướng dẫn. Hãy nhờ người ở gần ở cạnh bạn ngay lúc này.' : '🚨 MEDICAL EMERGENCY: Call 15 or 112 now (and 3114 in France for self-harm). Do NOT induce vomiting unless Poison Control instructs you. Ask someone nearby to stay with you right now.'
+    if (info.isPoison) return isVi ? '🚨 KHẨN CẤP NGỘ ĐỘC: Gọi ngay 15 (SAMU) hoặc 112. KHÔNG tự gây nôn trừ khi Trung tâm Chống độc hướng dẫn. Hãy nhờ người ở gần ở cạnh bạn ngay lúc này.' : '🚨 POISONING / OVERDOSE EMERGENCY: Call 15 (SAMU) or 112 right now. Do NOT induce vomiting unless instructed by a Poison Control Center. Ask someone nearby to stay with you immediately.'
+    if (info.isSelfHarm) return isVi ? '🚨 KHẨN CẤP — BẠN KHÔNG ĐƠN ĐỘC: Gọi ngay 3114 (tổng đài phòng chống tự tử tại Pháp, 24/7) hoặc 15 / 112. Hãy nhờ người ở gần ở cạnh bạn ngay lúc này.' : '🚨 EMERGENCY — YOU ARE NOT ALONE: Call 3114 (France 24/7 crisis line) or 15 / 112 right now. Please ask someone nearby to stay with you immediately.'
+    return isVi ? '🚨 KHẨN CẤP Y TẾ: Gọi ngay 15 hoặc 112 và nhờ người ở gần ở cạnh bạn ngay lúc này.' : '🚨 MEDICAL EMERGENCY: Call 15 or 112 immediately and ask someone nearby to stay with you.'
+  }
+
+  let emergStripEl = document.getElementById('v261e-emerg-strip')
+  const qStrip1E = document.getElementById('consult-queue-strip')
+  if (!emergStripEl && qStrip1E && qStrip1E.parentNode) {
+    emergStripEl = document.createElement('div'); emergStripEl.id = 'v261e-emerg-strip'; emergStripEl.className = 'hidden'
+    emergStripEl.onclick = () => emergStripEl.classList.toggle('is-expanded')
+    qStrip1E.insertAdjacentElement('afterend', emergStripEl)
+  }
+
+  function syncEmergencyOneLineStripV261E(infoOverride = null) {
+    if (!emergStripEl) return
+    const isUrg = Boolean(infoOverride || ticketData?.urgentFlag || ticketData?.urgency === 'urgent')
+    emergStripEl.classList.toggle('hidden', !isUrg)
+    if (!isUrg) return
+    const isVi = uiLang === 'vi', allTxt = (ticketData?.messages || []).map((m) => m.text || '').join(' ')
+    const info = infoOverride || detectEmergClientV261E(allTxt) || {}
+    if (info.isPoison) emergStripEl.textContent = isVi ? '🚨 KHẨN: Gọi 15 / 112 · KHÔNG tự gây nôn · Nhờ người ở cạnh ngay' : '🚨 URGENT: Call 15 / 112 · Do NOT induce vomiting · Stay with someone nearby'
+    else if (info.isSelfHarm) emergStripEl.textContent = isVi ? '🚨 KHẨN: Gọi 3114 (Pháp) hoặc 15 / 112 · Nhờ người ở cạnh ngay' : '🚨 URGENT: Call 3114 (France) or 15 / 112 · Ask someone nearby to stay'
+    else emergStripEl.textContent = isVi ? '🚨 CA KHẨN: Gọi 15 / 112 nếu nguy hiểm · Đã đưa lên đầu hàng đợi' : '🚨 URGENT: Call 15 / 112 if in danger · Prioritized at top of queue'
+  }
+
+  function onInstantChatSendCheckV261E() {
+    const txt = (document.getElementById('chat-input')?.value || '').trim(), info = detectEmergClientV261E(txt)
+    if (!info) return
+    syncEmergencyOneLineStripV261E(info)
+    try { playDingDong([880, 660, 880]) } catch {}
+    const uBadge = document.getElementById('room-urgent-badge')
+    if (uBadge) { uBadge.classList.remove('hidden'); uBadge.textContent = uiLang === 'vi' ? '🚨 KHẨN · URGENT' : '🚨 URGENT' }
+    const box = document.getElementById('chat-box')
+    if (box) {
+      const bubble = document.createElement('div'); bubble.className = 'bubble doctor'
+      bubble.style.cssText = 'background:#fef2f2;border:1.5px solid #dc2626;color:#991b1b;font-weight:700;'
+      bubble.textContent = buildClientEmergBubbleTextV261E(info); box.appendChild(bubble); box.scrollTop = box.scrollHeight
+    }
+  }
+  document.getElementById('btn-send-chat')?.addEventListener('click', onInstantChatSendCheckV261E, true)
+  document.getElementById('chat-input')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) onInstantChatSendCheckV261E() }, true)
+
+  // D. INFORMATION BUDGET: NO QUIZ DURING CHAT + FOCUSED CHAT
+  function enforceNoQuizDuringChatV261E() {
+    if (!document.getElementById('consult-panel')?.classList.contains('hidden')) {
+      document.getElementById('modal-medsnack-tv')?.classList.add('hidden')
+      document.getElementById('btn-consult-quiz')?.classList.add('hidden')
+      document.getElementById('birth-bar')?.classList.add('hidden')
+    }
+  }
+  if (typeof openMedSnackTvModalV18 === 'function') {
+    const _prevOpenTv1E = openMedSnackTvModalV18
+    openMedSnackTvModalV18 = function () {
+      if (!document.getElementById('consult-panel')?.classList.contains('hidden')) {
+        showToast(uiLang === 'vi' ? '🩺 Đang khám với bác sĩ — ẩn chat nếu bạn muốn chơi Quiz.' : '🩺 Quiz is paused while chatting with your doctor.', 2600)
+        return
+      }
+      return _prevOpenTv1E.apply(this, arguments)
+    }
+  }
+
+  const _prevRenderConsult1E = renderConsultHud
+  renderConsultHud = function () {
+    _prevRenderConsult1E()
+    enforceNoQuizDuringChatV261E()
+    syncEmergencyOneLineStripV261E()
+    const qaBox = document.getElementById('quick-ans-box')
+    if (qaBox && ticketData) {
+      const msgs = Array.isArray(ticketData.messages) ? ticketData.messages : [], last = msgs[msgs.length - 1]
+      const doneScr = ticketData.screeningComplete === true || ticketData.screeningStage === 'done'
+      if (doneScr && (!last || last.role === 'patient' || last.kind === 'emergency_instant' || !Array.isArray(last.choices) || !last.choices.length)) qaBox.classList.add('hidden')
+    }
+    document.querySelectorAll('#chat-box .bubble.doctor').forEach((el) => {
+      if (el.textContent && (el.textContent.includes('15 (SAMU)') || el.textContent.includes('3114') || el.textContent.includes('KHẨN CẤP'))) {
+        el.style.background = '#fef2f2'; el.style.border = '1.5px solid #dc2626'; el.style.color = '#991b1b'; el.style.fontWeight = '700'
+      }
+    })
+  }
+
+  // E. ANTI-STUCK CAMERA + 1-TAP RESET VIEW BUTTON (MOBILE & DESKTOP)
+  let resetCamBtn = document.getElementById('btn-reset-cam-v261e')
+  if (!resetCamBtn) {
+    resetCamBtn = document.createElement('button'); resetCamBtn.id = 'btn-reset-cam-v261e'; resetCamBtn.type = 'button'; resetCamBtn.textContent = '🎥 Reset'
+    document.body.appendChild(resetCamBtn)
+  }
+  function resetCameraStandardV261E() {
+    try { if (camCtrl?.state?.povMode && typeof camCtrl.setPovMode === 'function') camCtrl.setPovMode(false) } catch {}
+    try { cityViewActiveV22 = false; if (typeof syncCityViewBtnV22 === 'function') syncCityViewBtnV22() } catch {}
+    const px = Number(me?.group?.position?.x ?? 0), pz = Number(me?.group?.position?.z ?? 4.5)
+    if (typeof camCtrl?.snapCamera === 'function') camCtrl.snapCamera(px, 0, pz, 0, 0.42, 9.2, camera)
+    else if (camCtrl?.state) { camCtrl.state.yaw = 0; camCtrl.state.pitch = 0.42; camCtrl.state.distance = 9.2; camCtrl.state.lookX = px; camCtrl.state.lookZ = pz }
+  }
+  window.resetCameraStandardV261E = resetCameraStandardV261E
+  resetCamBtn.onclick = () => { resetCameraStandardV261E(); showToast(uiLang === 'vi' ? '🎥 Đã đưa góc nhìn về chuẩn!' : '🎥 Camera view reset!', 1600) }
+
+  const _prevWarp1E = warpPlayerTo
+  warpPlayerTo = function (...args) { const r = _prevWarp1E.apply(this, args); resetCameraStandardV261E(); return r }
+  const _prevFloor1E = switchHospitalFloor
+  switchHospitalFloor = function (tf) { _prevFloor1E(tf); setTimeout(resetCameraStandardV261E, 40) }
+  ;['btn-min-consult', 'btn-consult-pager-roam', 'btn-end-consult-yes'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', () => setTimeout(resetCameraStandardV261E, 80))
+  })
+  const _prevWelGo1E = document.getElementById('btn-welcome-go')?.onclick
+  const _welBtn1E = document.getElementById('btn-welcome-go')
+  if (_welBtn1E) _welBtn1E.onclick = () => { if (typeof _prevWelGo1E === 'function') _prevWelGo1E(); setTimeout(() => { resetCameraStandardV261E(); void trySpawnBesideInviterV261E() }, 280) }
+
+  // F. CANTEEN, INVITE TO CANTEEN, GLOWING GUIDE SPRITE DOTS & SURGERY ZONE PILL
+  const _prevDetectZone1E = detectCurrentZoneV23
+  detectCurrentZoneV23 = function () {
+    const x = me?.group?.position?.x ?? 0, z = me?.group?.position?.z ?? 0, isVi = uiLang === 'vi'
+    if (currentFloor === 1 && x < -15 && x > -42 && z < -20) {
+      return { icon: '🔪', name: isVi ? 'Phòng Phẫu Thuật' : 'Surgery Center', hint: isVi ? 'Chạm vào bác sĩ xem hồ sơ' : 'Tap any surgeon for brief' }
+    }
+    const base = _prevDetectZone1E()
+    if (base && typeof base.hint === 'string') base.hint = base.hint.split('·')[0].trim()
+    return base
+  }
+
+  const popCanteenBtn = document.getElementById('btn-pop-canteen')
+  if (popCanteenBtn) {
+    popCanteenBtn.onclick = () => {
+      const nick = poppedPlayer?.nickname || (uiLang === 'vi' ? 'bạn của bạn' : 'your friend'), targetId = poppedPlayer?.id || ''
+      document.getElementById('player-pop-card')?.classList.add('hidden')
+      try { poppedPlayer = null } catch {}
+      showToast(uiLang === 'vi' ? `🍽️ Đã mời ${nick} ra Căn Tin — ${nick} nhận lời! Đang đi tới Căn Tin...` : `🍽️ Invited ${nick} to Canteen — accepted! Heading to Canteen...`, 3200)
+      if (currentFloor !== 1) switchHospitalFloor(1)
+      warpPlayerTo(0.0, 35.5, 0)
+      resetCameraStandardV261E()
+      setTimeout(() => { if (typeof openCanteenModal === 'function') openCanteenModal(targetId) }, 650)
+    }
+  }
+
+  let carryBannerEl = document.getElementById('v261e-carry-banner')
+  if (!carryBannerEl) {
+    carryBannerEl = document.createElement('div'); carryBannerEl.id = 'v261e-carry-banner'; carryBannerEl.className = 'hidden'
+    carryBannerEl.innerHTML = '<span id="v261e-carry-text"></span><button id="btn-drop-carry-v261e" type="button" class="btn" style="padding:2px 8px;font-size:11px;background:#ffffff;color:#0f766e;">✕</button>'
+    document.body.appendChild(carryBannerEl)
+    document.getElementById('btn-drop-carry-v261e').onclick = () => {
+      if (typeof setCarryingTask === 'function') setCarryingTask(null)
+      syncCarryVisualsV261E(); showToast(uiLang === 'vi' ? '🧺 Đã đặt khay/đồ uống xuống.' : '🧺 Dropped carried item.', 2000)
+    }
+  }
+
+  // Lightweight Sprite glowing trail dots (zero 3D building geometry!)
+  const guideDotsGrp1E = new THREE.Group(), guideDotSprites1E = []
+  try {
+    const dc = document.createElement('canvas'); dc.width = 64; dc.height = 64
+    const dctx = dc.getContext('2d')
+    dctx.fillStyle = '#f59e0b'; dctx.beginPath(); dctx.arc(32, 32, 24, 0, Math.PI * 2); dctx.fill()
+    dctx.strokeStyle = '#fef08a'; dctx.lineWidth = 6; dctx.stroke()
+    const dTex = new THREE.CanvasTexture(dc)
+    const dMat = new THREE.SpriteMaterial({ map: dTex, transparent: true, depthTest: true, depthWrite: false })
+    for (let i = 0; i < 12; i++) {
+      const sp = new THREE.Sprite(dMat); sp.scale.set(0.42, 0.42, 1); sp.visible = false
+      guideDotsGrp1E.add(sp); guideDotSprites1E.push(sp)
+    }
+    const f1 = world?.floor1Group || scene?.children?.[0]
+    if (f1) f1.add(guideDotsGrp1E)
+  } catch {}
+
+  function syncCarryVisualsV261E() {
+    const isVi = uiLang === 'vi', hasCarry = Boolean(carryingTask && carryingTask.bed)
+    carryBannerEl.classList.toggle('hidden', !hasCarry)
+    if (!hasCarry) { guideDotSprites1E.forEach((m) => { m.visible = false }); return }
+    const bedObj = (wardBeds || []).find((x) => x.bed === carryingTask.bed)
+    const bedWho = bedObj?.nickname ? ` (${bedObj.nickname})` : ''
+    const txtEl = document.getElementById('v261e-carry-text')
+    if (txtEl) txtEl.textContent = isVi
+      ? `${carryingTask.type === 'drink' ? '🥤' : '🍽️'} Giao cho Giường #${carryingTask.bed}${bedWho} — đi theo chấm vàng!`
+      : `${carryingTask.type === 'drink' ? '🥤' : '🍽️'} Deliver to Bed #${carryingTask.bed}${bedWho} — follow the glowing dots!`
+    const bp = (typeof WARD_BED_POSITIONS !== 'undefined' ? WARD_BED_POSITIONS : []).find((p) => p.bed === carryingTask.bed)
+    if (bp && me?.group && currentFloor === 1) {
+      const sx = me.group.position.x, sz = me.group.position.z
+      guideDotSprites1E.forEach((m, idx) => {
+        const t = (idx + 1) / (guideDotSprites1E.length + 1)
+        m.position.set(sx + (bp.x - sx) * t, 0.32, sz + (bp.z - sz) * t); m.visible = true
+      })
+    }
+  }
+  if (typeof setCarryingTask === 'function') {
+    const _prevSetCarry1E = setCarryingTask
+    setCarryingTask = function (task) { _prevSetCarry1E(task); if (task && task.bed) resetCameraStandardV261E(); syncCarryVisualsV261E() }
+  }
+
+  // Canteen affordability, typo fix & clear feedback
+  if (typeof openCanteenModal === 'function') {
+    const _prevOpenCan1E = openCanteenModal
+    openCanteenModal = function (...args) {
+      _prevOpenCan1E.apply(this, args)
+      const isVi = uiLang === 'vi', myCoins = Number(playerProfile?.coins || 0), modal = document.getElementById('modal-canteen')
+      if (!modal) return
+      modal.querySelectorAll('h2, h3, div, strong, p').forEach((el) => {
+        if (el.childNodes.length === 1 && el.textContent.includes('Đơn Đặt Bện ')) el.textContent = el.textContent.replace(/Đơn Đặt Bện /g, 'Đơn Đặt Bệnh ')
+      })
+      modal.querySelectorAll('button').forEach((btn) => {
+        const m = btn.textContent.match(/(\d+)\s*🪙/)
+        if (!m) return
+        const cost = Number(m[1])
+        if (cost > 0 && myCoins < cost) {
+          const miss = cost - myCoins; btn.style.opacity = '0.72'; btn.disabled = false
+          if (!btn.dataset.v261eLockedAnnot) { btn.dataset.v261eLockedAnnot = '1'; btn.textContent += isVi ? ` (🔒 Thiếu ${miss} 🪙)` : ` (🔒 Need ${miss} 🪙)` }
+          btn.onclick = (e) => {
+            e.preventDefault(); e.stopPropagation()
+            showToast(isVi ? `🔒 Chưa đủ Xu (có ${myCoins} 🪙, cần ${cost} 🪙 — thiếu ${miss} 🪙). Tập Gym hoặc giao nước Free để kiếm thêm!` : `🔒 Not enough Coins (have ${myCoins} 🪙, need ${cost} 🪙 — short ${miss} 🪙). Try Gym or Free Drinks!`, 3800)
+          }
+        }
+      })
+    }
+  }
+
+  // Free Drink cooldown check at machine + ER Bed dedup & EBM unlock
+  if (typeof openWardDrinkModal === 'function') {
+    const _prevDrink1E = openWardDrinkModal
+    openWardDrinkModal = function () {
+      _prevDrink1E()
+      const isVi = uiLang === 'vi', waitSec = Number(playerProfile?.cooldowns?.drinkNextInSec || 0)
+      const sub = document.getElementById('ward-drink-sub'), list = document.getElementById('ward-drink-list')
+      if (sub) sub.textContent = waitSec > 0
+        ? (isVi ? `⏳ Máy nước đang nghỉ — ca tiếp theo sẵn sàng sau ${Math.ceil(waitSec / 60)} phút!` : `⏳ Free Drink machine resting — next shift ready in ${Math.ceil(waitSec / 60)}m!`)
+        : (isVi ? '✅ Lấy đồ uống MIỄN PHÍ mang tới giường bệnh nhân đang cần (+15 XP)!' : '✅ Grab a FREE drink and deliver it to an ER Ward bed (+15 XP)!')
+      if (waitSec > 0 && list) {
+        list.querySelectorAll('button').forEach((b) => {
+          b.style.opacity = '0.65'
+          b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); showToast(isVi ? `⏳ Máy nước đang nghỉ — ca tiếp theo sau ${Math.ceil(waitSec / 60)} phút!` : `⏳ Free Drink shifts resting! Next shift ready in ${Math.ceil(waitSec / 60)}m.`, 3400) }
+        })
+      }
+    }
+  }
+
+  if (typeof openWardBedModal === 'function') {
+    const _prevBed1E = openWardBedModal
+    openWardBedModal = function (bedNum) {
+      _prevBed1E(bedNum)
+      const isVi = uiLang === 'vi', actWrap = document.getElementById('bed-modal-actions')
+      if (!actWrap) return
+      const trayBtns = Array.from(actWrap.querySelectorAll('button')).filter((b) => b.textContent.includes('🍽️'))
+      if (trayBtns.length > 1) trayBtns.slice(1).forEach((b) => b.remove())
+      Array.from(actWrap.querySelectorAll('button')).forEach((b) => {
+        if (b.textContent.includes('EBM') && (b.textContent.includes('🔒') || b.textContent.includes('150 XP'))) {
+          b.className = 'btn btn-primary'; b.textContent = isVi ? '📚 Đọc Bệnh Án EBM (+25 XP)' : '📚 Review Clinical EBM Chart (+25 XP)'
+          b.onclick = () => { document.getElementById('modal-ward-bed')?.classList.add('hidden'); if (typeof openEbmModal === 'function') void openEbmModal(bedNum) }
+        }
+      })
+    }
+  }
+
+  const _prevShowToast1E = showToast
+  showToast = function (msg, ms = 3400) {
+    let out = String(msg || '')
+    if (uiLang === 'vi' && out.includes('Free Drink shifts resting')) {
+      const m = out.match(/(\d+m)/)
+      out = `⏳ Hết lượt giao nước miễn phí tạm thời — ca tiếp theo sẵn sàng sau ${m ? m[1] : 'ít phút'}!`
+    }
+    return _prevShowToast1E(out, ms)
+  }
+
+  function sync1EUiLang() {
+    const isVi = uiLang === 'vi'
+    try { localStorage.setItem(LANG_KEY_1E, uiLang); localStorage.setItem('sunnycare_lang_v1', uiLang) } catch {}
+    if (invHudBtn) { invHudBtn.textContent = isVi ? '👥 Mời Bạn Bè' : '👥 Invite Friends'; invHudBtn.title = isVi ? 'Copy link mời bạn bè xuất hiện ngay cạnh bạn' : 'Copy link so friends spawn right beside you' }
+    if (resetCamBtn) resetCamBtn.textContent = isVi ? '🎥 Góc Chuẩn' : '🎥 Reset View'
+    if (popCanteenBtn) popCanteenBtn.textContent = isVi ? '🍽️ Mời Ra Căn Tin' : '🍽️ Invite to Canteen'
+    syncEmergencyOneLineStripV261E()
+    syncCarryVisualsV261E()
+  }
+  const _prevLang1E = applyUiLanguage
+  applyUiLanguage = function (newLang) { _prevLang1E(newLang); sync1EUiLang() }
+
+  // G. 60FPS CAMERA ANTI-STUCK GUARD + HIDE 3D LV LOCK SPRITES + UPDATE GUIDE DOTS
+  const _headVec1E = new THREE.Vector3()
+  function tick1ECameraAndGuides() {
+    if (me?.group && camera && camCtrl?.state) {
+      const isPov = Boolean(camCtrl.state.povMode), isCity = typeof cityViewActiveV22 !== 'undefined' && Boolean(cityViewActiveV22)
+      if (!isPov && !isCity) {
+        if (camCtrl.state.distance < 5.2) camCtrl.state.distance = 5.2
+        if (camCtrl.state.distance > 115) camCtrl.state.distance = 115
+        if (camCtrl.state.pitch < 0.24) camCtrl.state.pitch = 0.24
+        if (camCtrl.state.pitch > 1.22) camCtrl.state.pitch = 1.22
+        _headVec1E.set(me.group.position.x, 1.45, me.group.position.z)
+        if (camera.position.distanceTo(_headVec1E) < 3.6 || camera.position.y < 1.35) {
+          camCtrl.state.distance = Math.max(camCtrl.state.distance, 8.6)
+          camCtrl.state.pitch = Math.max(camCtrl.state.pitch, 0.42)
+        }
+      }
+      const chatOpen = !document.getElementById('consult-panel')?.classList.contains('hidden')
+      if (resetCamBtn) resetCamBtn.classList.toggle('hidden', chatOpen || exitedGameFlag)
+      if (chatOpen) enforceNoQuizDuringChatV261E()
+      if (carryingTask?.bed) syncCarryVisualsV261E()
+    }
+    requestAnimationFrame(tick1ECameraAndGuides)
+  }
+  requestAnimationFrame(tick1ECameraAndGuides)
+
+  setTimeout(() => {
+    try { scene?.traverse((o) => { if (o?.isSprite && (String(o.userData?.lastKey || '').includes('🔒 Lv.') || String(o.name || '').includes('lock'))) o.visible = false }) } catch {}
+    sync1EUiLang()
+    if (session.nickname) void trySpawnBesideInviterV261E()
+  }, 550)
+})()
+
 
 
 

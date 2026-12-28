@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261d3" />
+  <link rel="stylesheet" href="/styles.css?v=261e" />
   <script type="importmap">
   {
     "imports": {
@@ -183,6 +183,49 @@
       #btn-pager-summary-v261d { padding: 8px 11px; font-size: 12px; }
     }
   </style>
+  <style id="v261e-priority-css">
+    /* [V26_1E_PRIORITY_CSS] Main Invite CTA + Information Budget (>50% less HUD clutter) + Focused Chat */
+    #btn-invite-hud-v261e {
+      display: inline-flex !important; align-items: center; gap: 5px; padding: 6px 12px !important;
+      border-radius: 999px !important; background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%) !important;
+      color: #ffffff !important; border: 1.5px solid #fef08a !important; font-weight: 900 !important;
+      font-size: 12.5px !important; white-space: nowrap !important; box-shadow: 0 4px 14px rgba(234, 88, 12, 0.34) !important;
+      cursor: pointer !important; flex-shrink: 0 !important;
+    }
+    #btn-invite-hud-v261e:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    /* Information budget: hide secondary top chips (all remain 1-tap in Menu drawer) & hide Fun3 card by default */
+    .brand-sub, #hud-online, #btn-hud-uniform-quick, #btn-open-notifs, #btn-call-nurse, #btn-exit-game, #btn-toggle-pov, #hud-led, #btn-open-market, #btn-open-account, #fun3-card {
+      display: none !important;
+    }
+    /* Focused chat: hide Birth Year bar from top of chat & hide Quiz during doctor chat */
+    #birth-bar, #btn-consult-quiz { display: none !important; }
+    #v261e-emerg-strip {
+      flex-shrink: 0 !important; padding: 6px 10px; border-radius: 10px; background: #dc2626; color: #ffffff;
+      font-size: 11.5px; font-weight: 800; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+    }
+    #v261e-emerg-strip.is-expanded { white-space: normal; overflow: visible; }
+    #v261e-emerg-strip.hidden, #v261e-carry-banner.hidden, #btn-reset-cam-v261e.hidden { display: none !important; }
+    #zone-guide-pill { padding: 6px 11px !important; font-size: 12px !important; max-width: min(300px, calc(100vw - 120px)) !important; }
+    #v261e-carry-banner {
+      position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 62;
+      display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 999px;
+      background: #0f766e; color: #ffffff; border: 1.5px solid #99f6e4; font-size: 12.5px; font-weight: 800;
+      box-shadow: 0 8px 22px rgba(15, 118, 110, 0.30); max-width: calc(100vw - 20px);
+    }
+    #btn-reset-cam-v261e {
+      position: fixed; right: 12px; bottom: 72px; z-index: 44; display: inline-flex; align-items: center; gap: 4px;
+      padding: 7px 11px; border-radius: 999px; background: rgba(255,255,255,0.95); color: #0f766e;
+      border: 1.5px solid #99f6e4; font-size: 12px; font-weight: 800; box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14); cursor: pointer;
+    }
+    @media (max-width: 680px) {
+      .brand-title { display: none !important; }
+      #btn-invite-hud-v261e { padding: 5px 10px !important; font-size: 11.5px !important; min-height: 34px !important; }
+      #btn-lang-quick-v261b { padding: 4px 7px !important; font-size: 11px !important; min-height: 34px !important; }
+      #hud-level, #hud-coins, #btn-floor-chip, #btn-toggle-manual { min-height: 34px !important; padding: 4px 7px !important; font-size: 11px !important; }
+      #btn-reset-cam-v261e { right: 8px; bottom: 80px; padding: 7px 10px; font-size: 11.5px; }
+      #zone-guide-pill { bottom: 72px !important; left: 8px !important; max-width: calc(100vw - 110px) !important; font-size: 11px !important; }
+    }
+  </style>
 </head>
 <body>
   <!-- [V26_1D_LOADING_SCREEN] Instant Bilingual Loading Overlay + Pre-3D Chat/Ticket Prefetch -->
@@ -242,6 +285,7 @@
       <button id="btn-toggle-pov" type="button" class="btn" style="padding:5px 11px;font-size:12px;" title="Toggle 1st-Person POV (Key V)" data-i18n="povOff">👁️ POV: Off</button>
       <button id="btn-open-market" type="button" class="btn btn-amber" style="padding:5px 9px;font-size:12px;" title="SunnyCare Market">🏪 Shop</button>
       <button id="btn-open-account" type="button" class="btn" style="padding:5px 9px;font-size:12px;" title="Login & Medical History">👤 Guest</button>
+      <button id="btn-invite-hud-v261e" type="button" class="btn" title="Copy Invite Link to Spawn Beside You">👥 Invite Friends</button>
       <button id="btn-lang-quick-v261b" type="button" class="btn" style="padding:4px 8px;font-size:12px;font-weight:800;white-space:nowrap;" title="Switch EN / VI">🇺🇸 EN</button>
       <button id="btn-floor-chip" type="button" class="floor-chip" title="Elevator (1F · 2F · 3F · 4F)">🛗 1F</button>
       <button id="btn-call-nurse" type="button" class="btn" style="padding:5px 10px;font-size:12px;background:#fdf2f8;border-color:#f472b6;color:#9d174d;" data-i18n="nurseBtn">👩‍⚕️ Nurse</button>
@@ -1093,7 +1137,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261d3"></script>
+  <script type="module" src="/game.js?v=261e"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>

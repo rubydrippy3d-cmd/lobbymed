@@ -344,6 +344,56 @@ function buildRedFlagWarningMsg(lang, isSelfHarm) {
   }
 }
 
+// [V26_1E_EMERGENCY_AND_LOCATE_HELPERS]
+const lastKnownPlayerPosV261E = new Map()
+function normalizeEmergencyTextV261E(raw) {
+  return String(raw || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+}
+function detectCriticalEmergencyV261E(raw) {
+  const s = normalizeEmergencyTextV261E(raw)
+  if (!s.trim()) return null
+  const isPoison = /(uong thuoc tay|nuot thuoc tay|thuoc tay|bleach|eau de javel|javel|ngo doc|poison|overdose|qua lieu|hoa chat|thuoc tru sau|pesticide|intoxication|surdose|nuot pin|uong xang|uong dau|uong axit|swallowed.*chemical|drank.*bleach|drink.*bleach)/i.test(s)
+  const isSelfHarm = /(tu tu|tu sat|tu hai|muon chet|chet di|ket thuc cuoc doi|suicide|suicider|kill myself|end my life|self.?harm|hurt myself|want to die|envie de mourir|me tuer)/i.test(s)
+  const isAcute = /(khong tho duoc|ngung tho|dau nguc du doi|chay mau o at|cant breathe|can't breathe|cannot breathe|severe chest pain|unconscious|bat tinh)/i.test(s)
+  if (!isPoison && !isSelfHarm && !isAcute) return null
+  return { isPoison, isSelfHarm, isAcute }
+}
+function buildInstantEmergencyMsgV261E(ticket, info) {
+  const isVi = ticket?.language === 'vi'
+  let text = ''
+  if (info.isPoison && info.isSelfHarm) {
+    text = isVi
+      ? '🚨 KHẨN CẤP Y TẾ: Hãy gọi ngay 15 (SAMU) hoặc 112 (cấp cứu) ngay lúc này, và gọi 3114 (tổng đài phòng chống tự hại tại Pháp, miễn phí 24/7). KHÔNG tự gây nôn trừ khi Trung tâm Chống độc hướng dẫn. Hãy nhờ người ở gần ở cạnh bạn ngay lập tức.'
+      : '🚨 MEDICAL EMERGENCY: Call 15 (SAMU) or 112 right now, and call 3114 (France 24/7 free crisis line). Do NOT induce vomiting unless instructed by a Poison Control Center. Ask someone nearby to stay with you immediately.'
+  } else if (info.isPoison) {
+    text = isVi
+      ? '🚨 KHẨN CẤP NGỘ ĐỘC: Hãy gọi ngay 15 (SAMU) hoặc 112 (cấp cứu) ngay lúc này. KHÔNG tự gây nôn trừ khi Trung tâm Chống độc hướng dẫn. Hãy nhờ người ở gần ở cạnh bạn ngay lập tức.'
+      : '🚨 POISONING / OVERDOSE EMERGENCY: Call 15 (SAMU) or 112 immediately. Do NOT induce vomiting unless instructed by a Poison Control Center. Please ask someone nearby to stay with you right now.'
+  } else if (info.isSelfHarm) {
+    text = isVi
+      ? '🚨 KHẨN CẤP — BẠN KHÔNG ĐƠN ĐỘC: Hãy gọi ngay 3114 (tổng đài phòng chống tự tử tại Pháp, miễn phí 24/7) hoặc gọi 15 / 112 ngay lập tức. Hãy nhờ người ở gần ở cạnh bạn ngay lúc này.'
+      : '🚨 EMERGENCY — YOU ARE NOT ALONE: Call 3114 (France 24/7 free suicide prevention line) or call 15 / 112 right now. Please ask someone nearby to stay with you immediately.'
+  } else {
+    text = isVi
+      ? '🚨 KHẨN CẤP Y TẾ: Triệu chứng này cần cấp cứu ngay lập tức. Hãy gọi 15 (SAMU) hoặc 112 và nhờ người ở gần ở cạnh bạn ngay lúc này.'
+      : '🚨 MEDICAL EMERGENCY: These symptoms need immediate emergency care. Call 15 (SAMU) or 112 right now and ask someone nearby to stay with you.'
+  }
+  return { id: `msg-${randomUUID().slice(0, 8)}`, role: 'doctor', kind: 'emergency_instant', screeningAuto: true, text, at: new Date().toISOString() }
+}
+function applyCriticalEmergencyOnTicketV261E(ticket, rawText) {
+  const info = detectCriticalEmergencyV261E(rawText)
+  if (!info || !ticket) return null
+  const nowIso = new Date().toISOString()
+  ticket.urgentFlag = true; ticket.urgency = 'urgent'; ticket.urgentEscalatedAt = ticket.urgentEscalatedAt || nowIso
+  ticket.status = 'in_consult'; ticket.leftAt = null
+  ticket.screeningStage = 'done'; ticket.screeningComplete = true; ticket.screeningCompletedAt = ticket.screeningCompletedAt || nowIso
+  ticket.updatedAt = nowIso
+  if (!Array.isArray(ticket.messages)) ticket.messages = []
+  ticket.messages.push(buildInstantEmergencyMsgV261E(ticket, info))
+  console.log(`[EMERGENCY_INSTANT] #${ticket.ticketCode} poison=${info.isPoison} selfHarm=${info.isSelfHarm}`)
+  return info
+}
+
 // [V26_1A_MEI_QUEUE_HELPERS]
 function getSortedActiveQueueV261A(store) {
   const active = (store.tickets || []).filter((t) => ['waiting', 'called', 'in_consult'].includes(t.status))
@@ -3123,6 +3173,16 @@ const server = createServer(async (req, res) => {
       })
     }
 
+    // [V26_1E_LOCATE_ROUTE] Always locate inviter live OR via lastKnownPlayerPosV261E (exact floor & coords)
+    if (path === '/api/lobby/locate' && req.method === 'GET') {
+      pruneEphemeral()
+      const tid = String(urlObj.searchParams.get('playerId') || '').trim()
+      const live = tid ? activePlayers.get(tid) : null, cached = tid ? lastKnownPlayerPosV261E.get(tid) : null
+      const hit = live || cached
+      if (!hit) return sendJson(res, 200, { ok: true, found: false })
+      return sendJson(res, 200, { ok: true, found: true, live: Boolean(live), playerId: tid, nickname: hit.nickname || 'Friend', x: Number(hit.x || 0), z: Number(hit.z || 4.5), floor: Number(hit.floor || 1) })
+    }
+
     if (path === '/api/lobby/heartbeat' && req.method === 'POST') {
       const body = await readBody(req)
       const id = String(body.playerId || '').trim().slice(0, 48)
@@ -3172,6 +3232,9 @@ const server = createServer(async (req, res) => {
           })
           if (recentJoins.length > 20) recentJoins.shift()
         }
+        // [V26_1E_CACHE_HB_POS]
+        const _hbRec = activePlayers.get(id)
+        if (_hbRec) lastKnownPlayerPosV261E.set(id, { x: _hbRec.x, z: _hbRec.z, floor: _hbRec.floor || 1, nickname: _hbRec.nickname || 'Friend', at: Date.now() })
         // [V26_1C_NICK_PERSIST_HB]
         const changed = recordPlayerVisit(store, id, !prev)
         const prevStoredNick = String(store.playerProfiles?.[id]?.nickname || '')
@@ -4100,6 +4163,8 @@ const server = createServer(async (req, res) => {
       }
       ticket.messages.push(buildScreeningGreetingMsg(ticket))
       store.tickets.unshift(ticket)
+      // [V26_1E_CHECKIN_EMERGENCY]
+      applyCriticalEmergencyOnTicketV261E(ticket, `${symptoms} ${(selectedSymptoms || []).join(' ')}`)
       // [V26_1C_CHECKIN_REWARD_30_25]
       const ciProf = ensurePlayerProfile(store, playerId, nickname)
       ciProf.hasCheckedIn = true
@@ -4261,6 +4326,12 @@ const server = createServer(async (req, res) => {
       if (!getAuthorizedStaff(req, urlObj) && (!_pSess || _pSess.playerId !== ticket.playerId)) return sendJson(res, 403, { error: 'Unauthorized ticket action' })
       const nowIso = new Date().toISOString()
       ticket.messages.push({ id: `msg-${randomUUID().slice(0, 8)}`, role: 'patient', kind: 'reply', text, at: nowIso })
+      // [V26_1E_REPLY_EMERGENCY]
+      const _emergInfo1E = applyCriticalEmergencyOnTicketV261E(ticket, text)
+      if (_emergInfo1E) {
+        pushEvent(store, 'urgent_escalated', ticket); writeStore(store)
+        return sendJson(res, 200, { ticket, emergencyTriggered: true, queueStatus: computeTicketQueueStatusV261A(store, ticket) })
+      }
       clearTurnTimer(ticket)
       if (!ticket.doctorRepliedYet && typeof ticket.screeningStage === 'number' && ticket.screeningStage >= 1 && ticket.screeningStage <= 3) {
         const curStageIdx = ticket.screeningStage - 1
