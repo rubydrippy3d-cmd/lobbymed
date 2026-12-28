@@ -367,15 +367,16 @@ function computeTicketQueueStatusV261A(store, ticket) {
   const pollMin = lastDoctorPollAt > 0 ? Math.max(0, (now - lastDoctorPollAt) / 60000) : 0
   const prog = Math.max(waitedMin, pollMin < 10 ? pollMin : waitedMin)
   let rangeEn = '5–10 min', rangeVi = 'khoảng 5–10 phút'
+  // [V26_1A2_QUEUE_AND_MEI_3M]
   if (ticket.doctorRepliedYet) { rangeEn = 'Doctor in chat'; rangeVi = 'Bác sĩ đang trong phòng chat' }
   else if (ticket.urgentFlag) {
-    if (prog >= 6) { rangeEn = 'very soon (priority)'; rangeVi = 'rất sớm (ưu tiên)' }
-    else if (prog >= 3) { rangeEn = 'a few minutes (priority)'; rangeVi = 'vài phút tới (ưu tiên)' }
+    if (prog >= 5) { rangeEn = 'very soon (priority)'; rangeVi = 'rất sớm (ưu tiên)' }
+    else if (prog >= 2.5) { rangeEn = 'a few minutes (priority)'; rangeVi = 'vài phút tới (ưu tiên)' }
     else { rangeEn = '3–7 min (priority)'; rangeVi = 'khoảng 3–7 phút (ưu tiên)' }
   } else if (position === 1) {
-    if (prog >= 8) { rangeEn = 'very soon'; rangeVi = 'trong ít phút tới' }
-    else if (prog >= 5.5) { rangeEn = '2–5 min'; rangeVi = 'khoảng 2–5 phút' }
-    else if (prog >= 3) { rangeEn = '3–7 min'; rangeVi = 'khoảng 3–7 phút' }
+    if (prog >= 7.5) { rangeEn = 'very soon'; rangeVi = 'trong ít phút tới' }
+    else if (prog >= 5) { rangeEn = '2–5 min'; rangeVi = 'khoảng 2–5 phút' }
+    else if (prog >= 2.5) { rangeEn = '3–7 min'; rangeVi = 'khoảng 3–7 phút' }
   } else {
     const extra = Math.min(12, (position - 1) * 3)
     const lo = Math.max(2, Math.round(5 + extra - Math.min(4, prog * 0.6)))
@@ -388,8 +389,13 @@ function computeTicketQueueStatusV261A(store, ticket) {
 function maybeInjectMeiNudge(ticket) {
   if (!ticket || ticket.doctorRepliedYet || !['waiting', 'called', 'in_consult'].includes(ticket.status)) return false
   const now = Date.now(), nowIso = new Date(now).toISOString(), isVi = ticket.language === 'vi'
-  if (ticket.screeningStage === 1 && !ticket.meiNudgeSent) {
-    if (now - (Date.parse(ticket.createdAt || 0) || now) >= 195000) {
+  const msgs = Array.isArray(ticket.messages) ? ticket.messages : []
+  const lastMsgTs = msgs.length ? (Date.parse(msgs[msgs.length - 1].at || 0) || 0) : 0
+  const inScreening = typeof ticket.screeningStage === 'number' && ticket.screeningStage >= 1 && ticket.screeningStage <= 3
+  // 1) Pre-screening gentle nudge after exact 3m (180s) of silence
+  if (inScreening && !ticket.meiNudgeSent) {
+    const baseTs = lastMsgTs || Date.parse(ticket.createdAt || 0) || now
+    if (now - baseTs >= 180000) {
       ticket.meiNudgeSent = true
       ticket.messages.push({
         id: `msg-${randomUUID().slice(0, 8)}`, role: 'system', kind: 'mei_nudge', screeningAuto: true, at: nowIso,
@@ -397,12 +403,15 @@ function maybeInjectMeiNudge(ticket) {
           ? `Chào ${ticket.nickname}, mình là y tá Mei. Bác sĩ đang xem hồ sơ của bạn — trả lời nhanh mấy câu trên sẽ giúp bác sĩ hỗ trợ bạn nhanh hơn nhé.`
           : `Hi ${ticket.nickname}, Nurse Mei here. Your doctor is reviewing your case — answering the quick questions above helps them help you faster.`,
       })
-      ticket.updatedAt = nowIso; return true
+      ticket.updatedAt = nowIso
+      console.log(`[MEI_PING] #${ticket.ticketCode} pre_screen`)
+      return true
     }
   }
+  // 2) Post-screening check-in #1 after exact 3m (180s) of silence (keeping screeningAuto: true)
   if ((ticket.screeningComplete || ticket.screeningStage === 'done') && !ticket.meiPostNudge1Sent) {
-    const doneTs = Date.parse(ticket.screeningCompletedAt || ticket.updatedAt || ticket.createdAt || 0) || now
-    if (now - doneTs >= 195000) {
+    const doneTs = Date.parse(ticket.screeningCompletedAt || ticket.urgentEscalatedAt || ticket.updatedAt || ticket.createdAt || 0) || now
+    if (now - doneTs >= 180000) {
       ticket.meiPostNudge1Sent = true; ticket.meiPostNudge1At = nowIso
       ticket.messages.push({
         id: `msg-${randomUUID().slice(0, 8)}`, role: 'system', kind: 'mei_nudge_post', screeningAuto: true, at: nowIso,
@@ -410,11 +419,14 @@ function maybeInjectMeiNudge(ticket) {
           ? `Chào ${ticket.nickname}, y tá Mei ghé thăm bạn đây! Bác sĩ tại SunnyCare vẫn đang xem kỹ hồ sơ của bạn và sẽ phản hồi trong ít phút tới. Bạn cứ thoải mái dạo chơi nhé — máy nhắn tin sẽ kêu ngay khi có tin mới.`
           : `Hi ${ticket.nickname}, Nurse Mei checking in! Your doctor at SunnyCare is still reviewing your chart and will reply in a few minutes. Feel free to keep exploring — your pager will chime as soon as they message.`,
       })
-      ticket.updatedAt = nowIso; return true
+      ticket.updatedAt = nowIso
+      console.log(`[MEI_PING] #${ticket.ticketCode} post_screen_1`)
+      return true
     }
   }
+  // 3) Post-screening check-in #2 after 3m30s (210s) so silence never exceeds 4 min
   if (ticket.meiPostNudge1Sent && !ticket.meiPostNudge2Sent) {
-    if (now - (Date.parse(ticket.meiPostNudge1At || 0) || now) >= 225000) {
+    if (now - (Date.parse(ticket.meiPostNudge1At || 0) || now) >= 210000) {
       ticket.meiPostNudge2Sent = true
       ticket.messages.push({
         id: `msg-${randomUUID().slice(0, 8)}`, role: 'system', kind: 'mei_nudge_post', screeningAuto: true, at: nowIso,
@@ -422,7 +434,9 @@ function maybeInjectMeiNudge(ticket) {
           ? `Y tá Mei đây ${ticket.nickname} ơi — hồ sơ #${ticket.ticketCode} vẫn đang chờ bác sĩ xem. Nếu triệu chứng nặng hơn lúc này, hãy bấm "Tôi trở nặng / Ca khẩn" hoặc đến cấp cứu gần nhất ngay nhé.`
           : `Nurse Mei again, ${ticket.nickname} — your chart #${ticket.ticketCode} is still queued with your doctor. If symptoms worsen right now, tap "Getting worse / Urgent" or seek local emergency care immediately.`,
       })
-      ticket.updatedAt = nowIso; return true
+      ticket.updatedAt = nowIso
+      console.log(`[MEI_PING] #${ticket.ticketCode} post_screen_2`)
+      return true
     }
   }
   return false
@@ -5402,7 +5416,7 @@ const server = createServer(async (req, res) => {
 })
 
 // [V26_1A_START_SCANNER]
-setInterval(runMeiSilenceScannerV261A, 25000).unref?.()
+setInterval(runMeiSilenceScannerV261A, 15000).unref?.()
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`LobbyMed Player 3D Game:  http://localhost:${PORT}`)
   console.log(`LobbyMed Director 3D UI:  http://localhost:${PORT}/doctor`)

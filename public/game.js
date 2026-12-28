@@ -8107,3 +8107,185 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   }
 })()
 
+// [V26_1A2_CLIENT_FIX] Independent 3s Ticket Poller (all floors) + Immediate 1/3 Queue Strip & HUD Wait Range
+;(function initV261A2Fix() {
+  var ticketPollBusyV261A2 = false
+  var lastTicketNotifIdV261A2 = ''
+  const rKey = (id) => 'sunnycare_v261a_lastread_' + String(id || '')
+  const getRead = (id) => { try { return localStorage.getItem(rKey(id)) || '' } catch { return '' } }
+  const isNotifMsg = (m) => Boolean(m && (m.kind === 'mei_nudge' || m.kind === 'mei_nudge_post' || ((m.role === 'doctor' || m.role === 'director') && !m.screeningAuto)))
+
+  function ensureQueueFallback(tkt) {
+    if (window.__lastQueueStatusV261A) return window.__lastQueueStatusV261A
+    if (!tkt || !['waiting', 'called', 'in_consult'].includes(tkt.status)) return null
+    const isUrg = Boolean(tkt.urgentFlag || tkt.urgency === 'urgent')
+    return {
+      position: 1, total: 1, urgent: isUrg, doctorReplied: Boolean(tkt.doctorRepliedYet),
+      rangeEn: isUrg ? '3–7 min (priority)' : '5–10 min',
+      rangeVi: isUrg ? 'khoảng 3–7 phút (ưu tiên)' : 'khoảng 5–10 phút',
+    }
+  }
+
+  function syncQueueStripForceV261A2() {
+    const uBadge = document.getElementById('room-urgent-badge')
+    const strip = document.getElementById('consult-queue-strip')
+    const qText = document.getElementById('consult-queue-text')
+    const uBtn = document.getElementById('btn-consult-urgent-v261a')
+    if (!ticketData) {
+      if (uBadge) uBadge.classList.add('hidden')
+      if (strip) { strip.classList.add('hidden'); strip.style.display = 'none' }
+      return
+    }
+    const isVi = uiLang === 'vi'
+    const isUrg = Boolean(ticketData.urgentFlag || ticketData.urgency === 'urgent')
+    const active = ['waiting', 'called', 'in_consult'].includes(ticketData.status)
+    const qs = ensureQueueFallback(ticketData)
+    if (uBadge) {
+      uBadge.classList.toggle('hidden', !isUrg)
+      uBadge.textContent = isVi ? '🚨 KHẨN · URGENT' : '🚨 URGENT'
+    }
+    if (strip && qText) {
+      strip.classList.toggle('hidden', !active)
+      strip.style.display = active ? 'flex' : 'none'
+      if (active) {
+        strip.style.background = isUrg ? '#fef2f2' : '#f0fdfa'
+        strip.style.borderColor = isUrg ? '#fecaca' : '#99f6e4'
+        strip.style.color = isUrg ? '#991b1b' : '#115e59'
+        if (qs?.doctorReplied) qText.textContent = isVi ? '🩺 Bác sĩ đang trao đổi cùng bạn' : '🩺 Your doctor is in chat'
+        else if (qs) qText.textContent = isVi ? `📋 Hàng đợi #${qs.position}/${qs.total} · ${qs.rangeVi}` : `📋 Queue #${qs.position}/${qs.total} · ${qs.rangeEn}`
+      }
+    }
+    if (uBtn) {
+      uBtn.classList.toggle('hidden', isUrg || !active)
+      uBtn.style.display = (isUrg || !active) ? 'none' : 'inline-flex'
+      uBtn.textContent = isVi ? '🚨 Trở nặng?' : '🚨 Getting worse?'
+    }
+  }
+
+  // Wrap renderConsultHud so Queue Strip + Getting worse? ALWAYS appear from Screening 1/3 onward
+  const _prevRenderConsult1A2 = renderConsultHud
+  renderConsultHud = function () {
+    _prevRenderConsult1A2()
+    syncQueueStripForceV261A2()
+  }
+
+  // Wrap updateMissionHud so outside chat (1F-4F Explore/Walk Around) shows real Queue Range instead of only YOUR TURN / NOW #A001
+  const _prevUpdateMission1A2 = updateMissionHud
+  updateMissionHud = function () {
+    _prevUpdateMission1A2()
+    if (!ticketData || !['waiting', 'called', 'in_consult'].includes(ticketData.status)) return
+    const isVi = uiLang === 'vi', isUrg = Boolean(ticketData.urgentFlag || ticketData.urgency === 'urgent')
+    const qs = ensureQueueFallback(ticketData)
+    const ledEl = document.getElementById('hud-led')
+    if (ledEl && !ticketData.doctorRepliedYet) {
+      ledEl.textContent = isUrg
+        ? `🚨 URGENT #${ticketData.ticketCode}`
+        : `📋 #${qs?.position || 1} · #${ticketData.ticketCode}`
+    }
+    const chatOpen = !document.getElementById('consult-panel')?.classList.contains('hidden')
+    if (!inExamRoom && !chatOpen && qs && !qs.doctorReplied) {
+      const label = document.getElementById('mission-label')
+      const text = document.getElementById('mission-text')
+      const cta = document.getElementById('mission-cta')
+      const deptName = getDeptLabel(getMyDeptId())
+      if (label) label.textContent = isUrg ? `🚨 URGENT · ${deptName} · #${ticketData.ticketCode}` : `📋 ${deptName} · #${ticketData.ticketCode}`
+      if (text) {
+        text.textContent = isVi
+          ? `Hàng đợi #${qs.position}/${qs.total} · ${qs.rangeVi} — cứ tự do dạo chơi, Pager sẽ báo khi có tin mới!`
+          : `Queue #${qs.position}/${qs.total} · ${qs.rangeEn} — explore freely, your Pager chimes on any reply!`
+      }
+      if (cta) {
+        cta.innerHTML = `<button id="act-open-chat-1a2" class="btn btn-teal urgent-cta-btn">${isVi ? '💬 Mở Chat' : '💬 Open Chat'}</button>`
+        const b = document.getElementById('act-open-chat-1a2')
+        if (b) b.onclick = () => { if (typeof window.openConsultChatAnywhereV261A === 'function') window.openConsultChatAnywhereV261A() }
+      }
+    }
+  }
+
+  // Replace checkDoctorPagerBuzzV26 cleanly (single chime + 6.5s high-z Toast + red unread badge at ANY floor 1F-4F)
+  function markReadV261A2(tkt) {
+    if (!tkt?.messages?.length) return
+    const last = tkt.messages[tkt.messages.length - 1]
+    if (last?.id) {
+      lastTicketNotifIdV261A2 = last.id
+      try { localStorage.setItem(rKey(tkt.id), last.id) } catch {}
+    }
+    pagerHasUnreadV26 = false
+  }
+  checkDoctorPagerBuzzV26 = function (tkt) {
+    if (!tkt?.messages) { updateDoctorPagerV26(); return }
+    const chatVis = !document.getElementById('consult-panel')?.classList.contains('hidden')
+    if (chatVis) {
+      markReadV261A2(tkt)
+      syncQueueStripForceV261A2()
+      updateDoctorPagerV26()
+      return
+    }
+    const notifs = tkt.messages.filter(isNotifMsg)
+    const latest = notifs[notifs.length - 1]
+    if (latest && latest.id !== lastTicketNotifIdV261A2 && latest.id !== getRead(tkt.id)) {
+      lastTicketNotifIdV261A2 = latest.id
+      pagerHasUnreadV26 = true
+      const isMei = latest.kind === 'mei_nudge' || latest.kind === 'mei_nudge_post'
+      try { playDingDong(isMei ? [587, 784] : [659, 880, 1046]) } catch {}
+      showToast(
+        uiLang === 'vi'
+          ? (isMei ? '💁‍♀️ Y tá Mei vừa nhắn trong phòng khám! Bấm Mở Chat để xem.' : '🔔 Bác sĩ SunnyCare vừa nhắn cho bạn! Bấm Mở Chat ngay.')
+          : (isMei ? '💁‍♀️ Nurse Mei checked in on your visit! Tap Open Chat to view.' : '🔔 Your doctor at SunnyCare replied! Tap Open Chat now.'),
+        6500
+      )
+    }
+    updateDoctorPagerV26()
+    syncQueueStripForceV261A2()
+    const badge = document.getElementById('doctor-pager-badge')
+    if (badge) badge.style.display = badge.classList.contains('hidden') ? 'none' : 'inline-flex'
+  }
+
+  // Independent 3-second ticket poller — NEVER blocked by pollServer() or 3D avatar rendering on 4F!
+  async function pollActiveTicketV261A2() {
+    if (ticketPollBusyV261A2 || isBannedFlag || exitedGameFlag || !session.ticketId) return
+    ticketPollBusyV261A2 = true
+    try {
+      let headers = getPlayerAuthHeaders()
+      let url = `/api/ticket/${encodeURIComponent(session.ticketId)}?playerId=${encodeURIComponent(session.playerId)}&_t=${Date.now()}`
+      let tr = await fetch(url, { headers, cache: 'no-store' })
+      if (tr.status === 401 && typeof ensurePlayerSessionToken === 'function') {
+        await ensurePlayerSessionToken()
+        tr = await fetch(url, { headers: getPlayerAuthHeaders(), cache: 'no-store' })
+      }
+      if (!tr.ok) return
+      const trJson = await tr.json().catch(() => null)
+      if (!trJson?.ticket) return
+      const prevCount = Array.isArray(ticketData?.messages) ? ticketData.messages.length : 0
+      ticketData = trJson.ticket
+      if (trJson.queueStatus !== undefined) window.__lastQueueStatusV261A = trJson.queueStatus
+      if (ticketData.department) session.department = ticketData.department
+      doctorActivity = trJson.doctorActivity || doctorActivity
+      const chatOpen = !document.getElementById('consult-panel')?.classList.contains('hidden')
+      const newCount = Array.isArray(ticketData.messages) ? ticketData.messages.length : 0
+      if (chatOpen && newCount !== prevCount) {
+        renderConsultHud()
+        updateReplyTimerUi()
+      } else if (chatOpen) {
+        syncQueueStripForceV261A2()
+      }
+      checkDoctorPagerBuzzV26(ticketData)
+      updateMissionHud()
+    } catch {}
+    finally { ticketPollBusyV261A2 = false }
+  }
+  window.pollActiveTicketV261A2 = pollActiveTicketV261A2
+
+  // Hook floor switch so switching to 2F/3F/4F immediately refreshes ticket + Pager
+  const _prevSwitchFloor1A2 = switchHospitalFloor
+  switchHospitalFloor = function (targetFloor) {
+    _prevSwitchFloor1A2(targetFloor)
+    setTimeout(() => { updateDoctorPagerV26(); updateMissionHud(); void pollActiveTicketV261A2() }, 120)
+  }
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void pollActiveTicketV261A2() })
+  setInterval(() => { void pollActiveTicketV261A2() }, 3000)
+  setTimeout(() => { syncQueueStripForceV261A2(); void pollActiveTicketV261A2() }, 800)
+})()
+
+

@@ -78,6 +78,36 @@
       #minimap-canvas { width: 100% !important; height: auto !important; }
     }
   </style>
+  <style id="v261a2-fix-css">
+    /* V26 1A2: Never squish Queue bar / Getting worse button during 1/3..3/3 screening */
+    #consult-queue-strip {
+      flex-shrink: 0 !important;
+      min-height: 36px !important;
+      overflow: visible !important;
+      z-index: 4 !important;
+    }
+    #consult-queue-strip.hidden,
+    #btn-consult-urgent-v261a.hidden,
+    #doctor-pager-badge.hidden {
+      display: none !important;
+    }
+    #btn-consult-urgent-v261a {
+      flex-shrink: 0 !important;
+      white-space: nowrap !important;
+    }
+    #quick-ans-box {
+      max-height: 34vh !important;
+      overflow-y: auto !important;
+      flex-shrink: 1 !important;
+    }
+    #doctor-pager-pill {
+      z-index: 90 !important;
+    }
+    .toast-banner {
+      bottom: 142px !important;
+      z-index: 96 !important;
+    }
+  </style>
 </head>
 <body>
   <div id="canvas-wrap"></div>
@@ -951,7 +981,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261a"></script>
+  <script type="module" src="/game.js?v=261a2"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>
