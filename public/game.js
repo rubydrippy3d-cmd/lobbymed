@@ -1,4 +1,4 @@
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261b'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -12,7 +12,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261'
+} from '/i18n.js?v=261b'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -58,11 +58,46 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261'
+} from '/world.js?v=261b'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
-const t = createTranslator(() => uiLang)
+// [V26_1B_SANITIZED_T]
+const _rawT_V261B = createTranslator(() => uiLang)
+const I18N_OVERRIDES_V261B = {
+  en: {
+    withAiDoctor: 'With your doctor', aiDoctorName: 'Doctor', prefixDoctor: '🩺 Doctor: ',
+    snackBar: '🧃 Snack Bar · Support SunnyCare', vendTitle: '🧃 Snack Bar · Support SunnyCare',
+    vendSub: 'Pick a cozy snack or drink to support SunnyCare Hospital!',
+    vendNote: 'Every treat helps keep SunnyCare cozy, vibrant & free for everyone!',
+    endVisitBtn: '🚪 End Visit (12h cooldown)', tipEndVisit: 'Ending early starts a 12h check-in cooldown',
+    endConsultYes: '🚪 End Visit (12h cooldown)', tipUniformQuick: 'Switch Patient Uniform / Original Outfit',
+    sumUrgRoutine: '🟢 Routine Visit',
+  },
+  vi: {
+    withAiDoctor: 'Đang khám cùng Bác sĩ', aiDoctorName: 'Bác sĩ', prefixDoctor: '🩺 Bác sĩ: ',
+    snackBar: '🧃 Quầy Nước SunnyCare', vendTitle: '🧃 Quầy Nước · Ủng Hộ SunnyCare',
+    vendSub: 'Chọn một món nước hoặc bánh nhỏ để ủng hộ Bệnh viện SunnyCare nhé!',
+    vendNote: 'Mỗi món quà nhỏ giúp giữ SunnyCare luôn đông vui và miễn phí cho mọi người!',
+    endVisitBtn: '🚪 Kết Thúc (Khóa 12h)', tipEndVisit: 'Kết thúc phiên khám sớm sẽ khóa check-in 12 tiếng!',
+    endConsultYes: '🚪 Kết Thúc (Khóa 12h)', tipUniformQuick: 'Đổi Đồng Phục Bệnh Nhân / Đồ Gốc',
+    sumUrgRoutine: '🟢 Khám thường quy',
+  },
+}
+function t(key, vars) {
+  const lk = uiLang === 'vi' ? 'vi' : 'en'
+  let out = I18N_OVERRIDES_V261B[lk]?.[key]
+  if (out === undefined) out = _rawT_V261B(key, vars)
+  if (typeof out === 'string') {
+    if (vars && typeof vars === 'object') for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v))
+    if (key !== 'ciDisclaimer' && key !== 'sumDisclaimer') {
+      out = out.replace(/With AI Doctor/g, 'With your doctor').replace(/AI Doctor/g, 'Doctor').replace(/Bác [Ss]ĩ AI/g, 'Bác sĩ')
+        .replace(/Quầy Nước Ủng Hộ(?: Nâng Cấp)? AI/g, 'Quầy Nước SunnyCare').replace(/Ủng hộ nâng cấp AI|ủng hộ nâng cấp AI/g, 'Ủng hộ SunnyCare')
+        .replace(/Support AI|Upgrade AI/gi, 'Support SunnyCare')
+    }
+  }
+  return out
+}
 const isTouchDevice = () => window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 860
 
 // --- SESSION ---
@@ -2245,7 +2280,7 @@ document.getElementById('btn-lv3-story-ok').onclick = async () => {
   }).catch(() => {})
   if (activeStoryChapter === 4) switchHospitalFloor(4)
   else if (activeStoryChapter === 3) showToast(uiLang === 'vi' ? '🎉 Căn Tin đã mở khóa & bạn có thể đọc bệnh án EBM tại Phòng Cấp Cứu!' : '🎉 Canteen unlocked & EBM Charts ready in ER Ward!', 4500)
-  else if (activeStoryChapter === 2) showToast('🥤 Hãy đi bộ xuống Phòng Cấp Cứu → tiến sát Máy Nước Miễn Phí để nhận nước giao bệnh nhân!', 4200)
+  else if (activeStoryChapter === 2) showToast(uiLang === 'vi' ? '🥤 Hãy đi bộ xuống Phòng Cấp Cứu → tiến sát Máy Nước Miễn Phí để nhận nước giao bệnh nhân!' : '🥤 Walk to the ER Ward → tap the Free Drink Machine to deliver a drink!', 4200)
 }
 document.getElementById('btn-replay-story').onclick = () => {
   manualDrawerEl.classList.add('hidden')
@@ -2349,7 +2384,8 @@ function refreshPopPlayerCard() {
   if (!poppedPlayer) return
   const rel = getFriendRelation(poppedPlayer.id)
   document.getElementById('pop-plr-name').textContent = `👤 ${poppedPlayer.nickname}`
-  const relBadge = rel === 'friends' ? ' · 💚 Bạn bè' : rel === 'outgoing' ? ' · ⏳ Chờ đồng ý' : rel === 'incoming' ? ' · 📩 Đã mời bạn' : ''
+  // [V26_1B_RELBADGE_I18N]
+  const relBadge = uiLang === 'vi' ? (rel === 'friends' ? ' · 💚 Bạn bè' : rel === 'outgoing' ? ' · ⏳ Chờ đồng ý' : rel === 'incoming' ? ' · 📩 Đã mời bạn' : '') : (rel === 'friends' ? ' · 💚 Friends' : rel === 'outgoing' ? ' · ⏳ Pending' : rel === 'incoming' ? ' · 📩 Invited you' : '')
   document.getElementById('pop-plr-sub').textContent = `${uiLang === 'vi' ? 'Người chơi thật' : 'Real Player'} · ⭐ Lv.${poppedPlayer.level}${relBadge}`
   const fBtn = document.getElementById('btn-pop-friend')
   fBtn.textContent = getFriendBtnLabel(rel)
@@ -2393,15 +2429,17 @@ document.getElementById('btn-pop-close').onclick = () => document.getElementById
 document.getElementById('btn-open-friends').onclick = () => {
   const list = document.getElementById('friends-list')
   const friends = playerProfile.friends || []
+  // [V26_1B_FRIENDS_I18N]
+  const _fVi = uiLang === 'vi'
   if (!friends.length) {
-    list.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:10px;text-align:center;">Chưa có bạn bè nào — hãy bấm vào người chơi khác khi đi dạo hoặc giao nước ở Phòng Cấp Cứu để kết bạn nhé!</div>`
+    list.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:10px;text-align:center;">${_fVi ? 'Chưa có bạn bè nào — hãy bấm vào người chơi khác khi đi dạo hoặc giao nước ở Phòng Cấp Cứu để kết bạn nhé!' : 'No friends yet — tap any player in the hospital to Say Hi and add friends!'}</div>`
   } else {
     list.innerHTML = friends.map((f) => {
       const av = remotePlayers.get(f.id)
-      let loc = '⚪ Offline'
+      let loc = _fVi ? '⚪ Ngoại tuyến' : '⚪ Offline'
       if (av) {
         const z = av.group.position.z
-        loc = z < -20 ? '🟢 Đang ở Gym Viện Trưởng' : z < -7 ? '🟢 Đang khám bệnh' : z < 10 ? '🟢 Đang ở Sảnh Chính' : z < 27 ? '🟢 Đang ở Phòng Cấp Cứu' : '🟢 Đang ở Căn Tin'
+        loc = _fVi ? (z < -20 ? '🟢 Đang ở Gym' : z < -7 ? '🟢 Đang ở Phòng Khám' : z < 10 ? '🟢 Đang ở Sảnh Chính' : z < 27 ? '🟢 Đang ở Phòng Cấp Cứu' : '🟢 Đang ở Căn Tin') : (z < -20 ? '🟢 At the Gym' : z < -7 ? '🟢 In Clinics' : z < 10 ? '🟢 In Main Lobby' : z < 27 ? '🟢 In ER Ward' : '🟢 In Canteen')
       }
       return `<div class="ward-order-row"><div><strong>👤 ${escapeHtml(f.nickname)}</strong><div style="font-size:11.5px;color:var(--muted);">${loc}</div></div></div>`
     }).join('')
@@ -2427,11 +2465,12 @@ async function startGymWorkout(gymId) {
   if (res && res.ok) {
     const data = await res.json()
     if (data.profile) applyPlayerProfile(data.profile, data.leveledUp)
+    // [V26_1B_GYM_TOAST_I18N]
     if (data.xpAdded > 0) {
       playDingDong([587, 880])
-      showToast(`${gm.icon} Tập ${uiLang === 'vi' ? gm.vi : gm.en} xong! +${data.xpAdded} XP (Di chuyển để xuống máy)`, 3400)
+      showToast(uiLang === 'vi' ? `${gm.icon} Tập ${gm.vi} xong! +${data.xpAdded} XP (Di chuyển để xuống máy)` : `${gm.icon} Finished ${gm.en}! +${data.xpAdded} XP (Move to step off)`, 3400)
     } else {
-      showToast(`${gm.icon} Đang tập ${uiLang === 'vi' ? gm.vi : gm.en}! (Hôm nay đã nhận XP máy này — thử máy khác nhé)`, 3000)
+      showToast(uiLang === 'vi' ? `${gm.icon} Đang tập ${gm.vi}! (Hôm nay đã nhận XP máy này — thử máy khác nhé)` : `${gm.icon} Training on ${gm.en}! (XP already earned today — try another machine!)`, 3000)
     }
   }
 }
@@ -2472,20 +2511,20 @@ function openWardDrinkModal() {
     return `
       <div class="ward-order-row" style="${isPriority ? 'border-color:#e67e22;background:#fff8eb;' : ''}">
         <div>
-          <strong style="font-size:13px;">🛏️ Giường #${b.bed} — ${escapeHtml(b.nickname)} ${b.isRealUser ? '(👤 Người thật!)' : ''}</strong>
-          <div style="font-size:12px;color:var(--muted);">Cần: ${dr.icon} ${escapeHtml(uiLang === 'vi' ? dr.nameVi : dr.nameEn)}</div>
+          <strong style="font-size:13px;">🛏️ ${uiLang === 'vi' ? 'Giường' : 'Bed'} #${b.bed} — ${escapeHtml(b.nickname)} ${b.isRealUser ? (uiLang === 'vi' ? '(👤 Người thật!)' : '(👤 Real player!)') : ''}</strong>
+          <div style="font-size:12px;color:var(--muted);">${uiLang === 'vi' ? 'Cần:' : 'Wants:'} ${dr.icon} ${escapeHtml(uiLang === 'vi' ? dr.nameVi : dr.nameEn)}</div>
         </div>
-        <button type="button" class="btn btn-amber" data-pick-drink-bed="${b.bed}" data-pick-drink-name="${escapeHtml(dr.icon + ' ' + (uiLang === 'vi' ? dr.nameVi : dr.nameEn))}" style="padding:6px 11px;font-size:12px;">Lấy Free →</button>
+        <button type="button" class="btn btn-amber" data-pick-drink-bed="${b.bed}" data-pick-drink-name="${escapeHtml(dr.icon + ' ' + (uiLang === 'vi' ? dr.nameVi : dr.nameEn))}" style="padding:6px 11px;font-size:12px;">${uiLang === 'vi' ? 'Lấy Free →' : 'Grab Free →'}</button>
       </div>
     `
   }).join('')
+  // [V26_1B_WARD_DRINK_ALL]
   list.querySelectorAll('[data-pick-drink-bed]').forEach((btn) => {
     btn.onclick = () => {
-      const bed = Number(btn.dataset.pickDrinkBed)
-      const dName = btn.dataset.pickDrinkName
-      setCarryingTask({ type: 'drink', bed, label: `🥤 Giao ${dName} → Giường #${bed} (+25 XP)`, xpReward: 25 })
+      const bed = Number(btn.dataset.pickDrinkBed), dName = btn.dataset.pickDrinkName
+      setCarryingTask({ type: 'drink', bed, label: uiLang === 'vi' ? `🥤 Giao ${dName} → Giường #${bed} (+15 XP)` : `🥤 Deliver ${dName} → Bed #${bed} (+15 XP)`, xpReward: 15 })
       document.getElementById('modal-ward-drink').classList.add('hidden')
-      showToast(`🥤 Đã lấy ${dName} (0đ)! Đi theo vạch sáng tới Giường #${bed} nhé!`, 3600)
+      showToast(uiLang === 'vi' ? `🥤 Đã lấy ${dName} miễn phí! Đi theo vạch sáng tới Giường #${bed} nhé!` : `🥤 Grabbed free ${dName}! Follow the glowing path to Bed #${bed}!`, 3600)
     }
   })
   document.getElementById('modal-ward-drink').classList.remove('hidden')
@@ -2494,18 +2533,18 @@ document.getElementById('btn-close-ward-drink').onclick = () => document.getElem
 
 function openWardBedModal(bedNum) {
   currentBedModalNum = bedNum
-  const b = wardBeds.find((x) => x.bed === bedNum) || { bed: bedNum, nickname: `Bệnh nhân #${bedNum}`, condVi: 'Đang theo dõi tại Phòng Cấp Cứu', isRealUser: false }
+  // [V26_1B_WARD_BED_ALL]
+  const _bVi = uiLang === 'vi'
+  const b = wardBeds.find((x) => x.bed === bedNum) || { bed: bedNum, nickname: _bVi ? `Bệnh nhân #${bedNum}` : `Patient #${bedNum}`, condVi: 'Đang theo dõi tại Phòng Cấp Cứu', condEn: 'ER Ward observation', isRealUser: false }
   const lvl = Number(playerProfile?.level || 1)
-  document.getElementById('bed-modal-title').textContent = `🛏️ ${uiLang === 'vi' ? 'Giường' : 'Bed'} #${b.bed} · ${b.nickname}`
-  const dr = b.drinkReq || { icon: '💧', nameVi: 'Nước khoáng', nameEn: 'Water' }
-  const fo = b.foodOrder
-  const dishesTxt = fo ? (fo.items || []).map((i) => `${i.icon} ${uiLang === 'vi' ? i.nameVi : i.nameEn}`).join(' + ') : ''
-
+  document.getElementById('bed-modal-title').textContent = `🛏️ ${_bVi ? 'Giường' : 'Bed'} #${b.bed} · ${b.nickname}`
+  const dr = b.drinkReq || { icon: '💧', nameVi: 'Nước khoáng', nameEn: 'Water' }, fo = b.foodOrder
+  const dishesTxt = fo ? (fo.items || []).map((i) => `${i.icon} ${_bVi ? i.nameVi : i.nameEn}`).join(' + ') : ''
   document.getElementById('bed-modal-info').innerHTML = `
-    <div><strong>Tình trạng:</strong> ${escapeHtml(uiLang === 'vi' ? b.condVi : b.condEn)}</div>
-    <div style="margin-top:4px;"><strong>Loại bệnh nhân:</strong> ${b.isRealUser ? '👤 Người chơi thật (Có thể Kết bạn & Trò chuyện!)' : '🤖 Bệnh nhân nội trú SunnyCare'}</div>
-    <div style="margin-top:4px;"><strong>Nước cần (Lv.2):</strong> ${dr.icon} ${escapeHtml(uiLang === 'vi' ? dr.nameVi : dr.nameEn)} (+25 XP)</div>
-    ${fo ? `<div style="margin-top:4px;"><strong>Món Căn Tin muốn ăn (Lv.3):</strong> ${escapeHtml(dishesTxt)} · <strong style="color:var(--teal-dark);">${escapeHtml(uiLang === 'vi' ? fo.tierLabelVi : fo.tierLabelEn)}</strong></div>` : ''}
+    <div><strong>${_bVi ? 'Tình trạng:' : 'Condition:'}</strong> ${escapeHtml(_bVi ? b.condVi : (b.condEn || b.condVi))}</div>
+    <div style="margin-top:4px;"><strong>${_bVi ? 'Bệnh nhân:' : 'Patient:'}</strong> ${b.isRealUser ? (_bVi ? '👤 Người chơi thật (Có thể Kết bạn & Trò chuyện!)' : '👤 Real Player (Say Hi & Add Friend!)') : (_bVi ? '🏥 Bệnh nhân nội trú SunnyCare' : '🏥 SunnyCare Inpatient')}</div>
+    <div style="margin-top:4px;"><strong>${_bVi ? 'Đồ uống cần:' : 'Requested Drink:'}</strong> ${dr.icon} ${escapeHtml(_bVi ? dr.nameVi : dr.nameEn)} (+15 XP)</div>
+    ${fo ? `<div style="margin-top:4px;"><strong>${_bVi ? 'Món Căn Tin:' : 'Canteen Meal:'}</strong> ${escapeHtml(dishesTxt)} · <strong style="color:var(--teal-dark);">${escapeHtml(_bVi ? fo.tierLabelVi : fo.tierLabelEn)}</strong></div>` : ''}
   `
 
   const actWrap = document.getElementById('bed-modal-actions')
@@ -2516,14 +2555,15 @@ function openWardBedModal(bedNum) {
     const btn = document.createElement('button')
     btn.className = 'btn btn-amber'
     btn.style.cssText = 'width:100%;padding:11px;font-size:13.5px;'
-    btn.textContent = `🥤 Giao Đồ Uống Miễn Phí Cho Giường #${b.bed} (+25 XP)`
+    // [V26_1B_WARD_DELIVER_I18N]
+    btn.textContent = _bVi ? `🥤 Giao Đồ Uống Miễn Phí Cho Giường #${b.bed} (+15 XP)` : `🥤 Deliver Free Drink to Bed #${b.bed} (+15 XP)`
     btn.onclick = async () => {
       const r = await fetch('/api/ward/deliver-drink', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, bed: b.bed }),
       })
       const d = await r.json().catch(() => ({}))
-      if (!r.ok) { showToast(d.error || 'Lỗi giao nước'); return }
+      if (!r.ok) { showToast(d.error || (_bVi ? 'Lỗi giao nước' : 'Could not deliver drink')); return }
       setCarryingTask(null)
       document.getElementById('modal-ward-bed').classList.add('hidden')
       playDingDong([523, 659, 784])
@@ -2537,7 +2577,7 @@ function openWardBedModal(bedNum) {
           showToast(`🥤 ${uiLang === 'vi' ? `Đã giao nước tới Giường #${b.bed} (${b.nickname})!` : `Delivered drink to Bed #${b.bed} (${b.nickname})!`} +${d.xpAdded} XP (❤️ ${d.heal?.newHp || 80}% HP)`, 4200)
         }
       } else {
-        showToast(`🥤 Đã giao nước tới Giường #${b.bed} (${b.nickname})! +${d.xpAdded} XP`, 3800)
+        showToast(_bVi ? `🥤 Đã giao nước tới Giường #${b.bed} (${b.nickname})! +${d.xpAdded} XP` : `🥤 Delivered drink to Bed #${b.bed} (${b.nickname})! +${d.xpAdded} XP`, 3800)
       }
       void fetchWardState()
     }
@@ -2549,14 +2589,15 @@ function openWardBedModal(bedNum) {
     const btn = document.createElement('button')
     btn.className = 'btn btn-teal'
     btn.style.cssText = 'width:100%;padding:11px;font-size:13.5px;'
-    btn.textContent = `🍽️ Giao Khay Đồ Ăn Căn Tin Cho Giường #${b.bed} (+${carryingTask.xpReward || 45} XP)`
+    // [V26_1B_WARD_FOOD_I18N]
+    btn.textContent = _bVi ? `🍽️ Giao Khay Đồ Ăn Căn Tin Cho Giường #${b.bed} (+${carryingTask.xpReward || 45} XP)` : `🍽️ Deliver Canteen Tray to Bed #${b.bed} (+${carryingTask.xpReward || 45} XP)`
     btn.onclick = async () => {
       const r = await fetch('/api/canteen/deliver-food', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, bed: b.bed }),
       })
       const d = await r.json().catch(() => ({}))
-      if (!r.ok) { showToast(d.error || 'Lỗi giao đồ ăn'); return }
+      if (!r.ok) { showToast(d.error || (_bVi ? 'Lỗi giao đồ ăn' : 'Could not deliver meal tray')); return }
       setCarryingTask(null)
       document.getElementById('modal-ward-bed').classList.add('hidden')
       playDingDong([587, 784, 987])
@@ -2570,7 +2611,7 @@ function openWardBedModal(bedNum) {
           showToast(`🍽️ ${uiLang === 'vi' ? `Đã giao khay đồ ăn cho ${b.nickname}!` : `Delivered meal tray to ${b.nickname}!`} +${d.xpAdded} XP (❤️ ${d.heal?.newHp || 90}% HP)`, 4400)
         }
       } else {
-        showToast(`🍽️ Đã giao khay đồ ăn cho ${b.nickname}! +${d.xpAdded} XP`, 4000)
+        showToast(_bVi ? `🍽️ Đã giao khay đồ ăn cho ${b.nickname}! +${d.xpAdded} XP` : `🍽️ Delivered meal tray to ${b.nickname}! +${d.xpAdded} XP`, 4000)
       }
       void fetchWardState()
     }
@@ -2581,7 +2622,8 @@ function openWardBedModal(bedNum) {
     const wrongNote = document.createElement('button')
     wrongNote.className = 'btn btn-amber'
     wrongNote.style.cssText = 'width:100%;padding:9px;font-size:12.5px;'
-    wrongNote.textContent = `🚶 Bạn đang cầm đồ cho Giường #${carryingTask.bed} — Bấm để đi bộ tới Giường #${carryingTask.bed}!`
+    // [V26_1B_WARD_WRONG_NOTE]
+    wrongNote.textContent = _bVi ? `🚶 Bạn đang cầm đồ cho Giường #${carryingTask.bed} — Bấm để đi bộ tới Giường #${carryingTask.bed}!` : `🚶 You are carrying an item for Bed #${carryingTask.bed} — Tap to walk there!`
     wrongNote.onclick = () => { document.getElementById('modal-ward-bed').classList.add('hidden'); walkToAndInteract('ward_bed', null, { bed: carryingTask.bed }) }
     actWrap.appendChild(wrongNote)
   }
@@ -2592,7 +2634,7 @@ function openWardBedModal(bedNum) {
   ebmBtn.style.cssText = 'width:100%;padding:11px;font-size:13.5px;'
   ebmBtn.textContent = lvl >= 3 ? (uiLang === 'vi' ? '📚 Đọc Bệnh Án EBM (+15 XP)' : '📚 Review Clinical EBM Chart (+15 XP)') : (uiLang === 'vi' ? '🔒 Bệnh Án EBM (Mở ở Lv.3 · 150 XP)' : '🔒 Clinical EBM Chart (Unlocks Lv.3 · 150 XP)')
   ebmBtn.onclick = () => {
-    if (lvl < 3) { showToast('🔒 Đạt Lv.3 (350 XP) để làm Tình Nguyện Viên đọc bệnh án EBM nhé!', 3400); return }
+    if (lvl < 3) { showToast(_bVi ? '🔒 Đạt Lv.3 (350 XP) để làm Tình Nguyện Viên đọc bệnh án EBM nhé!' : '🔒 Reach Lv.3 (350 XP) to review EBM charts!', 3400); return }
     document.getElementById('modal-ward-bed').classList.add('hidden')
     void openEbmModal(b.bed)
   }
@@ -2603,7 +2645,7 @@ function openWardBedModal(bedNum) {
     const goDrinkBtn = document.createElement('button')
     goDrinkBtn.className = 'btn'
     goDrinkBtn.style.cssText = 'width:100%;padding:9px;'
-    goDrinkBtn.textContent = '🚶 Đi bộ tới Máy Nước Miễn Phí để lấy nước'
+    goDrinkBtn.textContent = _bVi ? '🚶 Đi bộ tới Máy Nước Miễn Phí để lấy nước' : '🚶 Walk to Free Drink Machine'
     goDrinkBtn.onclick = () => { document.getElementById('modal-ward-bed').classList.add('hidden'); walkToAndInteract('ward_vending', null, {}) }
     actWrap.appendChild(goDrinkBtn)
   }
@@ -2614,7 +2656,7 @@ function openWardBedModal(bedNum) {
     socialRow.style.cssText = 'display:flex;gap:8px;margin-top:4px;'
     socialRow.innerHTML = `
       <button type="button" id="bed-sayhi-btn" class="btn btn-amber" style="flex:1;padding:9px;">👋 Say Hi (+5 XP)</button>
-      <button type="button" id="bed-friend-btn" class="btn btn-teal" style="flex:1;padding:9px;">🤝 Kết Bạn</button>
+      <button type="button" id="bed-friend-btn" class="btn btn-teal" style="flex:1;padding:9px;">${_bVi ? '🤝 Kết Bạn' : '🤝 Add Friend'}</button>
     `
     actWrap.appendChild(socialRow)
     socialRow.querySelector('#bed-sayhi-btn').onclick = () => void doSayHiToPlayer(b.playerId, b.nickname)
@@ -2639,10 +2681,10 @@ function openCanteenModal() {
     <div class="canteen-dish-card">
       <div style="font-size:22px;">${it.icon}</div>
       <div style="font-size:12.5px;font-weight:800;">${escapeHtml(uiLang === 'vi' ? it.nameVi : it.nameEn)}</div>
-      <div style="font-size:10.5px;color:var(--muted);">Món dinh dưỡng · Cấp ${it.tier || 1}</div>
+      <div style="font-size:10.5px;color:var(--muted);">${uiLang === 'vi' ? `Món dinh dưỡng · Cấp ${it.tier || 1}` : `Nutritious meal · Tier ${it.tier || 1}`}</div>
     </div>
   `).join('')
-
+  // [V26_1B_CANTEEN_ALL]
   const ordersEl = document.getElementById('canteen-orders-list')
   ordersEl.innerHTML = wardBeds.map((b) => {
     const fo = b.foodOrder
@@ -2651,22 +2693,20 @@ function openCanteenModal() {
     return `
       <div class="ward-order-row">
         <div style="flex:1;">
-          <strong style="font-size:13px;">🛏️ Giường #${b.bed} · ${escapeHtml(b.nickname)}</strong>
+          <strong style="font-size:13px;">🛏️ ${uiLang === 'vi' ? 'Giường' : 'Bed'} #${b.bed} · ${escapeHtml(b.nickname)}</strong>
           <span style="margin-left:6px;font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;background:#eef9f7;color:#1d4e4a;">+${fo.xpReward} XP</span>
           <div style="font-size:12px;color:var(--muted);margin-top:2px;">${escapeHtml(dishesStr)}</div>
         </div>
-        <button type="button" class="btn btn-teal" data-order-bed="${b.bed}" data-order-xp="${fo.xpReward}" data-order-txt="${escapeHtml(dishesStr)}" style="padding:6px 11px;font-size:12px;white-space:nowrap;">Nhận Khay →</button>
+        <button type="button" class="btn btn-teal" data-order-bed="${b.bed}" data-order-xp="${fo.xpReward}" data-order-txt="${escapeHtml(dishesStr)}" style="padding:6px 11px;font-size:12px;white-space:nowrap;">${uiLang === 'vi' ? 'Nhận Khay →' : 'Take Tray →'}</button>
       </div>
     `
   }).join('')
   ordersEl.querySelectorAll('[data-order-bed]').forEach((btn) => {
     btn.onclick = () => {
-      const bed = Number(btn.dataset.orderBed)
-      const xpReward = Number(btn.dataset.orderXp || 35)
-      const txt = btn.dataset.orderTxt || 'Món ăn'
-      setCarryingTask({ type: 'food', bed, xpReward, label: `🍽️ Giao [${txt.slice(0, 28)}...] → Giường #${bed} (+${xpReward} XP)` })
+      const bed = Number(btn.dataset.orderBed), xpReward = Number(btn.dataset.orderXp || 35), txt = btn.dataset.orderTxt || (uiLang === 'vi' ? 'Món ăn' : 'Meal')
+      setCarryingTask({ type: 'food', bed, xpReward, label: uiLang === 'vi' ? `🍽️ Giao [${txt.slice(0, 28)}...] → Giường #${bed} (+${xpReward} XP)` : `🍽️ Deliver [${txt.slice(0, 28)}...] → Bed #${bed} (+${xpReward} XP)` })
       document.getElementById('modal-canteen').classList.add('hidden')
-      showToast(`🍽️ Bếp Trưởng đã soạn khay! Chạy lên Giường #${bed} giao ngay (+${xpReward} XP)!`, 4000)
+      showToast(uiLang === 'vi' ? `🍽️ Bếp Trưởng đã soạn khay! Chạy lên Giường #${bed} giao ngay (+${xpReward} XP)!` : `🍽️ Chef packed your tray! Deliver to Bed #${bed} now (+${xpReward} XP)!`, 4000)
     }
   })
   document.getElementById('modal-canteen').classList.remove('hidden')
@@ -2788,7 +2828,7 @@ async function openEbmModal(bedNum = 1) {
   const ebmLang = uiLang === 'vi' ? 'vi' : 'en'
   const r = await fetch(`/api/ebm/case?playerId=${encodeURIComponent(session.playerId)}&bed=${bedNum}&lang=${ebmLang}`)
   const d = await r.json().catch(() => ({}))
-  if (!r.ok) { showToast(d.error || 'Chưa thể mở ca EBM'); return }
+  if (!r.ok) { showToast(d.error || (uiLang === 'vi' ? 'Chưa thể mở ca EBM' : 'Could not open EBM case')); return }
   currentEbmCase = d.ebmCase
   renderEbmCaseContent()
   document.getElementById('modal-ebm').classList.remove('hidden')
@@ -2928,7 +2968,7 @@ function renderLiveTaskGuidance() {
       next: lvl === 1 && !session.ticketId,
       icon: '🩺',
       title: isVi ? '1. Check-In Khám Bệnh Tại Lễ Tân (+30 XP)' : '1. Reception Check-In & Consult (+30 XP)',
-      desc: isVi ? 'Khai báo triệu chứng → Lấy số → Khám cùng Bác Sĩ AI để mở khóa Lv.2!' : 'Pick your symptoms → Take a number → Consult with AI Doctor to unlock Lv.2!',
+      desc: isVi ? 'Khai báo triệu chứng → Lấy số → Khám cùng Bác sĩ để mở khóa Lv.2!' : 'Pick your symptoms → Take a number → Consult with your doctor to unlock Lv.2!',
       btnLabel: isVi ? 'Lễ Tân →' : 'Reception →',
       onClick: () => { manualDrawerEl.classList.add('hidden'); guidePlayerWithNurse(1, 'checkin') },
     },
@@ -3191,7 +3231,8 @@ function findPovFrontTarget() {
       return {
         key: `plr:${pid}:${rel}`,
         head: `👤 ${nick}`,
-        sub: `Người chơi thật · ⭐ Lv.${av.playerLevel || 1}`,
+        // [V26_1B_POV_PLAYER]
+        sub: `${uiLang === 'vi' ? 'Người chơi thật' : 'Real Player'} · ⭐ Lv.${av.playerLevel || 1}`,
         actions: [
           { label: '👋 Say Hi (+5 XP)', run: () => void doSayHiToPlayer(pid, nick) },
           {
@@ -3214,19 +3255,20 @@ function findPovFrontTarget() {
     consider(d.doorX, -7.0, 4.2, () => ({
       key: `door:${d.id}`,
       head: `${d.icon} ${uiLang === 'vi' ? d.vi : d.en}`,
-      sub: 'Phòng chẩn đoán chuyên khoa',
-      actions: [{ label: '🚪 Mở Cửa Phòng Khám', run: () => handleInteract('door', d.id) }],
+      // [V26_1B_POV_ROOMS]
+      sub: uiLang === 'vi' ? 'Phòng chẩn đoán chuyên khoa' : 'Specialty Consultation Room',
+      actions: [{ label: uiLang === 'vi' ? '🚪 Mở Cửa Phòng Khám' : '🚪 Enter Clinic Room', run: () => handleInteract('door', d.id) }],
     }))
   })
 
   WARD_BED_POSITIONS.forEach((bp) => {
     consider(bp.x, bp.z, 3.6, () => {
       const b = wardBeds.find((x) => x.bed === bp.bed)
-      const acts = [{ label: `🛏️ Thăm Giường #${bp.bed}`, run: () => openWardBedModal(bp.bed) }]
-      if ((playerProfile?.level || 1) >= 3) acts.push({ label: '📚 Đọc EBM (+15 XP)', run: () => void openEbmModal(bp.bed) })
+      const acts = [{ label: uiLang === 'vi' ? `🛏️ Thăm Giường #${bp.bed}` : `🛏️ Visit Bed #${bp.bed}`, run: () => openWardBedModal(bp.bed) }]
+      if ((playerProfile?.level || 1) >= 3) acts.push({ label: uiLang === 'vi' ? '📚 Đọc EBM (+25 XP)' : '📚 Review EBM (+25 XP)', run: () => void openEbmModal(bp.bed) })
       return {
         key: `bed:${bp.bed}:${playerProfile?.level || 1}:${carryingTask?.type || ''}`,
-        head: `🛏️ Giường #${bp.bed} · ${b?.nickname || 'Bệnh nhân'}`,
+        head: `🛏️ ${uiLang === 'vi' ? 'Giường' : 'Bed'} #${bp.bed} · ${b?.nickname || (uiLang === 'vi' ? 'Bệnh nhân' : 'Patient')}`,
         sub: uiLang === 'vi' ? (b?.condVi || 'Theo dõi nội trú') : (b?.condEn || 'Inpatient'),
         actions: acts,
       }
@@ -3235,27 +3277,27 @@ function findPovFrontTarget() {
 
   consider(WARD_VENDING_POS.x, WARD_VENDING_POS.z, 4.2, () => ({
     key: 'obj:ward_vending',
-    head: uiLang === 'vi' ? '🥤 Máy Nước Miễn Phí (Lv.2)' : '🥤 Free Drink Machine (Lv.2)',
-    sub: 'Lấy nước 0đ giao cho Phòng Cấp Cứu (+15 XP)',
-    actions: [{ label: '🥤 Lấy Đồ Uống Free', run: () => openWardDrinkModal() }],
+    head: uiLang === 'vi' ? '🥤 Máy Nước Miễn Phí' : '🥤 Free Drink Machine',
+    sub: uiLang === 'vi' ? 'Lấy nước miễn phí giao cho Phòng Cấp Cứu (+15 XP)' : 'Grab free drinks to deliver in ER Ward (+15 XP)',
+    actions: [{ label: uiLang === 'vi' ? '🥤 Lấy Đồ Uống Free' : '🥤 Grab Free Drink', run: () => openWardDrinkModal() }],
   }))
   consider(CANTEEN_COUNTER_POS.x, CANTEEN_COUNTER_POS.z, 4.8, () => ({
     key: 'obj:canteen',
     head: uiLang === 'vi' ? '🍽️ Quầy Căn Tin SunnyCare' : '🍽️ SunnyCare Canteen',
-    sub: 'Thực đơn đổi mỗi ngày · Giao món tới giường',
-    actions: [{ label: '🍽️ Xem Thực Đơn & Nhận Đơn', run: () => openCanteenModal() }],
+    sub: uiLang === 'vi' ? 'Thực đơn đổi mỗi ngày · Giao món tới giường' : 'Daily rotating menu · Deliver trays to ER beds',
+    actions: [{ label: uiLang === 'vi' ? '🍽️ Xem Thực Đơn & Nhận Đơn' : '🍽️ View Menu & Orders', run: () => openCanteenModal() }],
   }))
   consider(13.0, -1.2, 4.2, () => ({
     key: 'obj:vending',
-    head: uiLang === 'vi' ? '🧃 Quầy Nước Ủng Hộ AI' : '🧃 Snack & Drink Bar',
-    sub: 'Tặng +5 XP cộng đồng bệnh viện',
-    actions: [{ label: '🧃 Mở Quầy Nước', run: () => handleInteract('vending') }],
+    head: uiLang === 'vi' ? '🧃 Quầy Nước SunnyCare' : '🧃 Snack Bar · Support SunnyCare',
+    sub: uiLang === 'vi' ? 'Ủng hộ cộng đồng SunnyCare (+5 XP)' : 'Support SunnyCare community (+5 XP)',
+    actions: [{ label: uiLang === 'vi' ? '🧃 Mở Quầy Nước' : '🧃 Open Snack Bar', run: () => handleInteract('vending') }],
   }))
   consider(14.5, 3.6, 4.2, () => ({
     key: 'obj:rules',
     head: uiLang === 'vi' ? '🖼️ Bảng Nội Quy Bệnh Viện' : '🖼️ Hospital Rules & Info',
-    sub: 'Hướng dẫn & quy tắc cộng đồng',
-    actions: [{ label: '📖 Đọc Nội Quy', run: () => handleInteract('rules') }],
+    sub: uiLang === 'vi' ? 'Hướng dẫn & quy tắc cộng đồng' : 'Guide & community guidelines',
+    actions: [{ label: uiLang === 'vi' ? '📖 Đọc Nội Quy' : '📖 Read Rules', run: () => handleInteract('rules') }],
   }))
 
   GYM_MACHINES_10.forEach((gm) => {
@@ -3533,7 +3575,8 @@ document.getElementById('btn-start-urine-quest').onclick = () => {
   isSeated = false
   document.getElementById('urine-quest-pill').classList.remove('hidden')
   playDingDong([587, 880])
-  showToast('🧪 BẮT ĐẦU! Bạn có 30 giây chạy ra 🚻 Phòng Vệ Sinh (bên trái Lễ Tân) lấy mẫu nước tiểu rồi quay lại phòng khám!', 4200)
+  // [V26_1B_URINE_QUEST]
+  showToast(uiLang === 'vi' ? '🧪 BẮT ĐẦU! Bạn có 30 giây chạy ra 🚻 Phòng Vệ Sinh (bên trái Lễ Tân) lấy mẫu nước tiểu rồi quay lại phòng khám!' : '🧪 GO! You have 30 seconds to grab a urine sample at the 🚻 Restroom and return to your clinic!', 4200)
 }
 
 setInterval(() => {
@@ -3545,13 +3588,13 @@ setInterval(() => {
     setCarryingTask(null)
     document.getElementById('urine-quest-pill').classList.add('hidden')
     playDingDong([392, 293])
-    showToast('⏱️ Hết 30 giây lấy mẫu nước tiểu rồi! Hãy quay vào phòng khám thử lại nhé.', 3800)
+    showToast(uiLang === 'vi' ? '⏱️ Hết 30 giây lấy mẫu nước tiểu rồi! Hãy quay vào phòng khám thử lại nhé.' : '⏱️ Time is up (30s)! Head back to your clinic to try again.', 3800)
     return
   }
   if (el) {
     el.textContent = urineQuest.collected
-      ? `🧪 CÒN ${leftSec}s! Đã lấy mẫu — Chạy ngay về Phòng Khám của bạn!`
-      : `🧪 CÒN ${leftSec}s! Chạy ra 🚻 Phòng Vệ Sinh (bên trái Lễ Tân) lấy mẫu nước tiểu!`
+      ? (uiLang === 'vi' ? `🧪 CÒN ${leftSec}s! Đã lấy mẫu — Chạy ngay về Phòng Khám của bạn!` : `🧪 ${leftSec}s LEFT! Sample ready — run back to your Clinic!`)
+      : (uiLang === 'vi' ? `🧪 CÒN ${leftSec}s! Chạy ra 🚻 Phòng Vệ Sinh (bên trái Lễ Tân) lấy mẫu nước tiểu!` : `🧪 ${leftSec}s LEFT! Run to the 🚻 Restroom for the urine sample!`)
   }
 }, 250)
 
@@ -3593,15 +3636,16 @@ async function completeUrineSampleQuest() {
     const d = await r.json()
     if (d.profile) applyPlayerProfile(d.profile, d.leveledUp)
     playDingDong([523, 659, 784, 1046])
-    showToast('🎉 KỊP GIỜ! Đã giao mẫu nước tiểu cho Bác Sĩ! +20 XP 🧪', 4200)
+    // [V26_1B_URINE_DONE_PREVIEW]
+    showToast(uiLang === 'vi' ? '🎉 KỊP GIỜ! Đã giao mẫu nước tiểu cho Bác sĩ! +20 XP 🧪' : '🎉 ON TIME! Urine sample delivered to your doctor! +20 XP 🧪', 4200)
     await pollServer()
   }
 }
 
 function openCanteenPreviewToast() {
-  const menu = todayCanteenMenu
-  const itemsStr = (menu?.items || []).slice(0, 4).map((i) => `${i.icon} ${i.nameVi}`).join(' · ')
-  showToast(`📋 Thực đơn Căn Tin hôm nay (${menu?.dayVi || ''}): ${itemsStr} — Đạt Lv.3 (350 XP) để mở cửa!`, 5200)
+  const menu = todayCanteenMenu, isVi = uiLang === 'vi'
+  const itemsStr = (menu?.items || []).slice(0, 4).map((i) => `${i.icon} ${isVi ? i.nameVi : i.nameEn}`).join(' · ')
+  showToast(isVi ? `📋 Thực đơn Căn Tin hôm nay (${menu?.dayVi || ''}): ${itemsStr}` : `📋 Today's Canteen Menu (${menu?.dayEn || ''}): ${itemsStr}`, 5200)
 }
 
 // 5. Multi-Floor Elevator (1F <-> 2F <-> 3F Chapel <-> 4F Rooftop Pet Sanctuary!)
@@ -3749,7 +3793,8 @@ function renderChapelPrayers(prayers) {
         const d = await r.json()
         renderChapelPrayers(d.prayers)
         if (d.profile) applyPlayerProfile(d.profile, d.leveledUp)
-        showToast(d.xpAdded > 0 ? '🤍 Cảm ơn bạn đã gửi lời an ủi ẩn danh! +10 XP' : '🤍 Đã gửi lời an ủi ẩn danh!', 3200)
+        // [V26_1B_CHAPEL_COMFORT]
+        showToast(uiLang === 'vi' ? (d.xpAdded > 0 ? '🤍 Cảm ơn bạn đã gửi lời an ủi ẩn danh! +10 XP' : '🤍 Đã gửi lời an ủi ẩn danh!') : (d.xpAdded > 0 ? '🤍 Thank you for sending anonymous comfort! +10 XP' : '🤍 Anonymous comfort sent!'), 3200)
       }
     }
   })
@@ -3764,18 +3809,19 @@ document.getElementById('btn-close-chapel').onclick = () => document.getElementB
 document.getElementById('btn-post-prayer').onclick = async () => {
   const inp = document.getElementById('chapel-prayer-input')
   const text = inp.value.trim()
-  if (text.length < 4) { showToast('Hãy viết lời cầu nguyện ít nhất 4 ký tự nhé.', 2600); return }
+  // [V26_1B_CHAPEL_POST]
+  if (text.length < 4) { showToast(uiLang === 'vi' ? 'Hãy viết lời cầu nguyện ít nhất 4 ký tự nhé.' : 'Please write at least 4 characters.', 2600); return }
   const r = await fetch('/api/chapel/prayers', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, text }),
   }).catch(() => null)
   const d = r ? await r.json().catch(() => ({})) : {}
-  if (!r || !r.ok) { showToast(d.error || 'Không gửi được lời cầu nguyện'); return }
+  if (!r || !r.ok) { showToast(d.error || (uiLang === 'vi' ? 'Không gửi được lời cầu nguyện' : 'Could not post prayer')); return }
   inp.value = ''
   renderChapelPrayers(d.prayers)
   if (d.profile) applyPlayerProfile(d.profile, d.leveledUp)
   playDingDong([440, 554, 659])
-  showToast(d.xpAdded > 0 ? '🕯️ Lời cầu nguyện ẩn danh của bạn đã được lưu (24h)! +10 XP' : '🕯️ Đã gửi lời cầu nguyện ẩn danh (lưu 24 giờ)!', 3800)
+  showToast(uiLang === 'vi' ? (d.xpAdded > 0 ? '🕯️ Lời cầu nguyện ẩn danh của bạn đã được lưu (24h)! +10 XP' : '🕯️ Đã gửi lời cầu nguyện ẩn danh (lưu 24 giờ)!') : (d.xpAdded > 0 ? '🕯️ Your anonymous prayer is lit for 24h! +10 XP' : '🕯️ Anonymous prayer lit for 24h!'), 3800)
 }
 
 // 8. Floor 4 Rooftop Pet Care & Lv.4 Adoption + Live 3D Follower Companion Pet!
@@ -3820,9 +3866,10 @@ document.getElementById('btn-pet-care').onclick = async () => {
   if (r && r.ok) {
     const d = await r.json()
     if (d.profile) applyPlayerProfile(d.profile, d.leveledUp)
-    showAvatarShout(me, `❤️ Vuốt ve ${activeRooftopPet.name}!`, '', 2500)
+    // [V26_1B_PET_TOASTS]
+    showAvatarShout(me, uiLang === 'vi' ? `❤️ Vuốt ve ${activeRooftopPet.name}!` : `❤️ Petting ${activeRooftopPet.name}!`, '', 2500)
     playDingDong([659, 880])
-    showToast(d.xpAdded > 0 ? `🐾 Bé ${activeRooftopPet.name} rất thích được bạn vuốt ve & thay băng! +${d.xpAdded} XP` : `🐾 Bé ${activeRooftopPet.name} vẫy đuôi vui vẻ! (Hôm nay bạn đã chăm sóc bé này rồi)`, 3500)
+    showToast(uiLang === 'vi' ? (d.xpAdded > 0 ? `🐾 Bé ${activeRooftopPet.name} rất thích được bạn vuốt ve & thay băng! +${d.xpAdded} XP` : `🐾 Bé ${activeRooftopPet.name} vẫy đuôi vui vẻ!`) : (d.xpAdded > 0 ? `🐾 ${activeRooftopPet.name} loved your care! +${d.xpAdded} XP` : `🐾 ${activeRooftopPet.name} wags happily!`), 3500)
   }
 }
 
@@ -3845,11 +3892,12 @@ document.getElementById('btn-pet-adopt').onclick = async () => {
     body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, petId: targetPetId, buyCollar }),
   }).catch(() => null)
   const d = r ? await r.json().catch(() => ({})) : {}
-  if (!r || !r.ok) { showToast(d.error || 'Chưa thể nhận nuôi'); return }
+  // [V26_1B_PET_ADOPT_TOAST]
+  if (!r || !r.ok) { showToast(d.error || (uiLang === 'vi' ? 'Chưa thể nhận nuôi' : 'Could not adopt yet')); return }
   document.getElementById('modal-rooftop-pet').classList.add('hidden')
   if (d.profile) applyPlayerProfile(d.profile)
   playDingDong([523, 659, 784, 1046])
-  showToast(targetPetId ? `🏡 Chúc mừng! Bé ${activeRooftopPet.name} đã khỏe lại và sẽ chạy lon ton đi theo bạn khắp 4 tầng SunnyCare! ❤️` : `🐾 Đã đưa Bé ${activeRooftopPet.name} về Sân Thượng nghỉ ngơi.`, 4800)
+  showToast(uiLang === 'vi' ? (targetPetId ? `🏡 Chúc mừng! Bé ${activeRooftopPet.name} đã khỏe lại và sẽ đi theo bạn khắp 4 tầng SunnyCare! ❤️` : `🐾 Đã đưa Bé ${activeRooftopPet.name} về Sân Thượng nghỉ ngơi.`) : (targetPetId ? `🏡 Yay! ${activeRooftopPet.name} is healthy and will follow you across all 4 floors! ❤️` : `🐾 Returned ${activeRooftopPet.name} to rest on 4F Rooftop.`), 4800)
 }
 
 function syncMyCompanionPet(petId) {
@@ -4038,9 +4086,7 @@ function openNurseGuideCard() {
       : '🧪 You have the Urine Sample! Take the Elevator to 2F → Blood Lab for Nurse Lin (+25 XP).'
     actions.push({ label: '🩸 2F Blood Lab (+15 XP)', cls: 'btn-teal', run: () => guidePlayerWithNurse(2, 'floor2_task', null, { taskId: 'lab' }) })
   } else if (lvl <= 2) {
-    const breakNote = museStatus?.isBreakTime
-      ? (isVi ? ` (Bác sĩ đang nghỉ ${museStatus.pendingCount}/${museStatus.minRoomsToWake} — rủ bạn hoặc làm xét nghiệm cày XP!)` : ` (Doctors on break ${museStatus.pendingCount}/${museStatus.minRoomsToWake} — invite friends or do Lab/X-Ray tasks!)`)
-      : ''
+    const breakNote = museStatus?.isBreakTime ? (isVi ? ' (Bác sĩ đang bận — bạn có thể dạo chơi hoặc làm xét nghiệm nhận XP!)' : ' (Your doctor is currently busy — explore or do Lab/X-Ray tasks while you wait!)') : ''
     msg = isVi
       ? `Chào ${session.nickname || 'bạn'}! Ở Lv.${lvl}, đi làm Xét Nghiệm Máu, Nước Tiểu & Chụp X-Quang (+20~25 XP mỗi lượt) để lên cấp siêu nhanh!${breakNote}`
       : `Hi ${session.nickname || 'friend'}! At Lv.${lvl}, do Blood Lab, Urine Test & X-Ray runs (+20~25 XP each) to level up fast!${breakNote}`
@@ -6438,7 +6484,7 @@ renderLiveTaskGuidance = function () {
     { icon: '🍽️', t: isVi ? `Giao Cơm Căn Tin Lv.3 (còn ${cd.foodTripsLeft ?? 3}/3 ca)` : `Canteen Meals Lv.3 (${cd.foodTripsLeft ?? 3}/3 shifts)`, badge: fmtWait(cd.foodNextInSec || 0), cls: cd.foodNextInSec ? 'wait' : 'done' },
     { icon: '📚', t: isVi ? `Đọc Bệnh Án EBM Lv.3 (${cd.ebmToday || 0}/5 hôm nay)` : `EBM Charts Lv.3 (${cd.ebmToday || 0}/5 today)`, badge: (cd.ebmToday || 0) >= 5 ? '✅ Max' : '+20 XP · +28 🪙', cls: (cd.ebmToday || 0) >= 5 ? 'done' : '' },
     { icon: '🍬', t: isVi ? `Phát Kẹo Khu Trẻ Em (${cd.kidsCandyToday || 0}/3 bé)` : `Give Candy in Kids Zone (${cd.kidsCandyToday || 0}/3)`, badge: (cd.kidsCandyToday || 0) >= 3 ? '✅ Max' : '+12 XP · +15 🪙', cls: (cd.kidsCandyToday || 0) >= 3 ? 'done' : '' },
-    { icon: '🏋️', t: isVi ? `Tập Gym Viện Trưởng (${playerProfile?.gymCountToday || 0}/10 máy)` : `Director Gym (${playerProfile?.gymCountToday || 0}/10)`, badge: (playerProfile?.gymCountToday || 0) >= 10 ? '✅ Max' : '+3 XP/máy', cls: (playerProfile?.gymCountToday || 0) >= 10 ? 'done' : '' },
+    { icon: '🏋️', t: isVi ? `Tập Gym Viện Trưởng (${playerProfile?.gymCountToday || 0}/10 máy)` : `Director Gym (${playerProfile?.gymCountToday || 0}/10)`, badge: (playerProfile?.gymCountToday || 0) >= 10 ? '✅ Max' : (isVi ? '+5 XP/máy' : '+5 XP/machine'), cls: (playerProfile?.gymCountToday || 0) >= 10 ? 'done' : '' },
     { icon: '🙏', t: isVi ? '3F Nhà Nguyện (Viết lời chúc / Thắp nến)' : '3F Prayer Chapel (Anonymous Prayer)', badge: cd.chapelDoneToday ? '✅ Done' : '+10 XP', cls: cd.chapelDoneToday ? 'done' : '' },
   ]
   const block = document.createElement('div')
@@ -6981,7 +7027,7 @@ function detectCurrentZoneV23() {
   if (x < -15 && z > 14) return { icon: '🚻', name: 'WC', hint: isVi ? 'Rửa tay (+3 XP) · Dọn bồn cầu bẩn (+15~25 XP)' : 'Wash hands (+3 XP) · Clean dirty stalls (+15~25 XP)' }
   if (x < -15 && z < -12) return { icon: '👶', name: 'Maternity', hint: isVi ? 'Bấm vào giường sinh/Bác sĩ để phụ đỡ đẻ (+15 XP · +20 🪙) & xem y tá bế bé!' : 'Tap a bed/Doctor to assist OB-GYN delivery (+15 XP · +20 🪙) & watch newborn!' }
   if (x < -15) return { icon: '🎡', name: 'Kids', hint: isVi ? 'Click bé NPC để chọc bé khóc 😭 → Cho Kẹo Trái Cây dỗ bé nín (+12 XP)!' : 'Tap any Kid NPC to make them cry 😭 → Give Fruit Candy to comfort (+12 XP)!' }
-  if (z < -28) return { icon: '🏋️', name: 'Gym', hint: isVi ? 'Bấm vào 10 máy tập thể dục nhận +3 XP & +4 🪙 mỗi máy!' : 'Train on 10 fitness machines for +3 XP & +4 🪙 each!' }
+  if (z < -28) return { icon: '🏋️', name: 'Gym', hint: isVi ? 'Bấm vào 10 máy tập thể dục nhận +5 XP & +8 🪙 mỗi máy!' : 'Train on 10 fitness machines for +5 XP & +8 🪙 each!' }
   if (z < -7) return { icon: '🩺', name: 'Clinics', hint: isVi ? 'Bước vào phòng khám của bạn khi cửa bật xanh · Hoặc đi thẳng lên Gym!' : 'Enter your clinic room when called · Or walk north to the Gym!' }
   if (z > 27) return { icon: '🍽️', name: 'Canteen', hint: isVi ? 'Nhận khay giao cơm (+25~60 XP) · Mua đồ ăn & mời bạn bè ngồi ăn chung!' : 'Deliver ER meals (+25~60 XP) · Order food & invite friends to dine!' }
   if (z > 10) return { icon: '🛏️', name: 'ER Ward', hint: isVi ? 'Giao nước Free (+15 XP) · Đọc Bệnh Án EBM (+20 XP) · Tặng Súp hồi phục!' : 'Deliver Free Drinks (+15 XP) · Solve EBM Charts (+20 XP) · Heal beds!' }
@@ -8287,5 +8333,58 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   setInterval(() => { void pollActiveTicketV261A2() }, 3000)
   setTimeout(() => { syncQueueStripForceV261A2(); void pollActiveTicketV261A2() }, 800)
 })()
+
+// [V26_1B_IDENTITY_I18N_CONTROLLER]
+;(function initV261BIdentityAndI18n() {
+  function syncOneTapLangAndUiV261B() {
+    const isVi = uiLang === 'vi'
+    const langBtn = document.getElementById('btn-lang-quick-v261b')
+    if (langBtn) { langBtn.textContent = isVi ? '🇻🇳 VI' : '🇺🇸 EN'; langBtn.title = isVi ? 'Đổi nhanh EN / VI' : 'Switch EN / VI (1-tap)' }
+    const chSub = document.getElementById('chapel-sub-v261b')
+    if (chSub) chSub.innerHTML = isVi
+      ? 'Viết lời cầu nguyện hoặc tâm sự <strong>100% ẩn danh</strong> (không hiện tên ai cả). Lời cầu nguyện sẽ được giữ trong 24 giờ để mọi người cùng đọc, thắp nến và gửi lời an ủi (+10 XP/ngày).'
+      : 'Write a <strong>100% anonymous</strong> prayer or wish (no names shown). Notes stay for 24 hours so visitors can light candles and share comfort (+10 XP/day).'
+    const exSub = document.getElementById('exit-sub-v261b')
+    if (exSub) exSub.textContent = isVi
+      ? 'Bạn đã rời khỏi bệnh viện (nhân vật 3D của bạn đã được ẩn khỏi sảnh). Tiến trình cấp độ, XP, thú cưng nhận nuôi và danh sách bạn bè vẫn được lưu an toàn!'
+      : 'You have left the hospital (your 3D avatar is hidden from the lobby). Your level, XP, adopted pet, and friends list remain safely saved!'
+    const rb = document.getElementById('room-badge')
+    if (rb && (!ticketData || !ticketData.sideChair)) rb.textContent = t('withAiDoctor')
+    const endB = document.getElementById('btn-end-consult-session')
+    if (endB) { endB.textContent = t('endVisitBtn'); endB.title = t('tipEndVisit') }
+    const endY = document.getElementById('btn-end-consult-yes')
+    if (endY) endY.textContent = t('endConsultYes')
+    const uniB = document.getElementById('btn-hud-uniform-quick')
+    if (uniB) uniB.title = t('tipUniformQuick')
+    const vendB = document.getElementById('btn-open-vending')
+    if (vendB) vendB.textContent = t('snackBar')
+    const shopB = document.getElementById('btn-open-market')
+    if (shopB) shopB.textContent = isVi ? '🏪 Cửa Hàng' : '🏪 Shop'
+    const exitB = document.getElementById('btn-exit-game')
+    if (exitB) exitB.textContent = isVi ? '🚪 Thoát' : '🚪 Exit'
+    const menuB = document.getElementById('btn-toggle-manual')
+    if (menuB) menuB.title = isVi ? 'Menu & Cài Đặt' : 'Menu & Settings'
+    const ebmB = document.getElementById('ebm-bed-badge')
+    if (ebmB) ebmB.textContent = isVi ? '+25 XP khi trả lời đúng' : '+25 XP on correct answer'
+    const f2B = document.getElementById('btn-do-f2-task')
+    if (f2B && (f2B.textContent.includes('Nhiệm Vụ') || f2B.textContent.includes('Start Task'))) f2B.textContent = isVi ? '✅ Thực Hiện Nhiệm Vụ (+15 XP)' : '✅ Start Task (+15 XP)'
+    if (typeof world?.syncWardBedsVisual === 'function' && Array.isArray(wardBeds)) world.syncWardBedsVisual(wardBeds, playerProfile?.level || 1, uiLang)
+    if (typeof renderSettingsControlsGuideV25 === 'function') renderSettingsControlsGuideV25()
+    if (typeof renderLiveTaskGuidance === 'function') renderLiveTaskGuidance()
+    if (typeof syncLangFlagBtns === 'function') syncLangFlagBtns()
+    if (typeof updateDoctorPagerV26 === 'function') updateDoctorPagerV26()
+    if (ticketData && !document.getElementById('consult-panel')?.classList.contains('hidden')) renderConsultHud()
+  }
+  const _prevApplyLang1B = applyUiLanguage
+  applyUiLanguage = function (newLang) { _prevApplyLang1B(newLang); syncOneTapLangAndUiV261B() }
+  const quickLangBtn = document.getElementById('btn-lang-quick-v261b')
+  if (quickLangBtn) quickLangBtn.onclick = () => {
+    const next = uiLang === 'vi' ? 'en' : 'vi'
+    applyUiLanguage(next)
+    showToast(next === 'vi' ? '🇻🇳 Đã chuyển sang Tiếng Việt' : '🇺🇸 Switched to English', 2200)
+  }
+  setTimeout(() => { try { applyUiLanguage(uiLang) } catch {}; syncOneTapLangAndUiV261B() }, 400)
+})()
+
 
 

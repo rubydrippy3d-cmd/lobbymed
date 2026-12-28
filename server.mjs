@@ -3703,7 +3703,8 @@ const server = createServer(async (req, res) => {
             id: `msg-${randomUUID().slice(0, 8)}`,
             role: 'system',
             kind: 'urine_sample',
-            text: '🧪 Bệnh nhân đã hoàn thành nhiệm vụ chạy ra Phòng Vệ Sinh lấy mẫu nước tiểu và quay lại ghế kịp trong 30 giây! (+20 XP)',
+            // [V26_1B_SRV_URINE_I18N]
+            text: ticket.language === 'vi' ? '🧪 Bệnh nhân đã hoàn thành nhiệm vụ chạy ra Phòng Vệ Sinh lấy mẫu nước tiểu và quay lại ghế kịp trong 30 giây! (+20 XP)' : '🧪 Patient completed the 30-second restroom urine sample task and returned on time! (+20 XP)',
             at: new Date().toISOString(),
           })
           ticket.updatedAt = new Date().toISOString()
@@ -4209,7 +4210,8 @@ const server = createServer(async (req, res) => {
           id: `msg-${randomUUID().slice(0, 8)}`,
           role: 'system',
           kind: 'reentry',
-          text: `Receptionist checked ${ticket.nickname} back in — the AI Doctor is free, please take a seat at the desk!`,
+          // [V26_1B_SRV_REENTRY_NO_AI]
+          text: ticket.language === 'vi' ? `Lễ tân đã mời ${ticket.nickname} quay lại phòng — Bác sĩ đang rảnh, mời bạn ngồi vào ghế nhé!` : `Receptionist checked ${ticket.nickname} back in — your doctor is free, please take a seat!`,
           at: nowIso,
         })
         ticket.updatedAt = nowIso
@@ -4233,7 +4235,8 @@ const server = createServer(async (req, res) => {
         id: `msg-${randomUUID().slice(0, 8)}`,
         role: 'system',
         kind: 'reentry',
-        text: `Receptionist seated ${ticket.nickname} on Side Chair #${slot} (AI Doctor is currently with another patient).`,
+        // [V26_1B_SRV_CHAIR_NO_AI]
+        text: ticket.language === 'vi' ? `Lễ tân đã xếp ${ticket.nickname} ngồi ghế chờ #${slot} (Bác sĩ đang khám cho bệnh nhân khác).` : `Receptionist seated ${ticket.nickname} on Side Chair #${slot} (your doctor is currently with another patient).`,
         at: nowIso,
       })
       ticket.updatedAt = nowIso

@@ -1420,6 +1420,13 @@ const SIGN_I18N_VI = {
   '🎬 IMAX 3D · HUMAN BODY JOURNEY': '🎬 IMAX 3D · HÀNH TRÌNH CƠ THỂ NGƯỜI',
   'VIP Lounge · Double Sofas': 'Phòng VIP · Ghế Đôi',
   'FOR SALE': 'ĐANG BÁN',
+  'Karaoke': 'Phòng Karaoke',
+  'WC': 'Nhà Vệ Sinh',
+  'SunnyCare': 'SunnyCare',
+  'Elevator · 1F': 'Thang Máy · 1F',
+  'Elevator · 2F': 'Thang Máy · 2F',
+  'Elevator · 3F': 'Thang Máy · 3F',
+  'Elevator · 4F': 'Thang Máy · 4F',
 }
 const DYNAMIC_SIGN_REGISTRY = []
 function drawSignCanvas(ctx, title, subtitle, bg, fg, subFg) {
@@ -1478,21 +1485,21 @@ function makeTvTexture({ header = '☀️ SUNNYCARE HOSPITAL', callingCode = 'Q1
   return tex
 }
 
-function makeChalkboardMenuTexture(menu) {
-  const c = document.createElement('canvas'); c.width = 768; c.height = 360
+// [V26_1B_CHALKBOARD_I18N]
+function makeChalkboardMenuTexture(menu, lang = 'en') {
+  const isVi = lang === 'vi', c = document.createElement('canvas'); c.width = 768; c.height = 360
   const ctx = c.getContext('2d')
   ctx.fillStyle = '#1e2c24'; ctx.fillRect(0, 0, 768, 360)
   ctx.strokeStyle = '#c89f74'; ctx.lineWidth = 14; ctx.strokeRect(7, 7, 754, 346)
   ctx.fillStyle = '#ffd166'; ctx.font = 'bold 30px -apple-system, sans-serif'; ctx.textAlign = 'center'
-  ctx.fillText(`🍽️ ${menu?.dayEn || 'TODAY CANTEEN MENU'}`, 384, 52, 710)
+  ctx.fillText(`🍽️ ${isVi ? (menu?.dayVi || 'THỰC ĐƠN CĂN TIN HÔM NAY') : (menu?.dayEn || 'TODAY CANTEEN MENU')}`, 384, 52, 710)
   ctx.fillStyle = '#e9f5ef'; ctx.font = '600 22px -apple-system, sans-serif'; ctx.textAlign = 'left'
   ;(menu?.items || []).slice(0, 6).forEach((it, idx) => {
-    const col = idx < 3 ? 38 : 400
-    const row = idx % 3
-    ctx.fillText(`${it.icon} ${it.nameEn}`, col, 118 + row * 68, 335)
+    const col = idx < 3 ? 38 : 400, row = idx % 3
+    ctx.fillText(`${it.icon} ${isVi ? (it.nameVi || it.nameEn) : (it.nameEn || it.nameVi)}`, col, 118 + row * 68, 335)
   })
   ctx.fillStyle = '#90e0ef'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'
-  ctx.fillText('👆 Walk to counter to pick a tray (+30~75 XP)', 384, 326)
+  ctx.fillText(isVi ? '👆 Đến quầy nhận khay giao giường ER (+25~60 XP)' : '👆 Walk to counter to pick a tray (+25~60 XP)', 384, 326)
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace
   return tex
 }
@@ -1723,7 +1730,7 @@ export function buildHospitalWorld(rootScene) {
     clickables.push(hitBox)
     if (hitMesh) { hitMesh.userData = { interact: 'gym', gymId: gm.id }; clickables.push(hitMesh) }
 
-    const lbl = makeTextSprite(`${gm.icon} ${gm.vi}`, 'rgba(30,41,59,0.9)', '#ffd166', 0.36)
+    const lbl = makeTextSprite(`${gm.icon} ${gm.en}`, 'rgba(30,41,59,0.9)', '#ffd166', 0.36)
     lbl.sprite.position.set(0, 2.45, 0)
     g.add(lbl.sprite)
     gymLabels.push({ gm, lbl })
@@ -2120,7 +2127,8 @@ export function buildHospitalWorld(rootScene) {
     if (mode === 'eat' || mode === 'drink') {
       m.eatingUntil = now + 4600
       m.lapBowl.visible = true
-      const bubble = makeTextSprite(mode === 'drink' ? '🥤 Refreshing! +30% HP' : '😋 Yummy meal! +40% HP', 'rgba(255,253,249,0.96)', '#1d4e4a', 0.34)
+      // [V26_1B_WARD_BUBBLE_I18N]
+      const bubble = makeTextSprite(activeLangForWorld === 'vi' ? (mode === 'drink' ? '🥤 Mát quá! +30% HP' : '😋 Ngon quá! +40% HP') : (mode === 'drink' ? '🥤 Refreshing! +30% HP' : '😋 Yummy meal! +40% HP'), 'rgba(255,253,249,0.96)', '#1d4e4a', 0.34)
       bubble.sprite.position.set(bp.x, 2.55, bp.z)
       floor1Group.add(bubble.sprite)
       setTimeout(() => { floor1Group.remove(bubble.sprite) }, 3400)
@@ -2235,14 +2243,16 @@ export function buildHospitalWorld(rootScene) {
   menuBoardMesh.position.set(0, 3.35, 43.7); menuBoardMesh.rotation.y = Math.PI
   menuBoardMesh.userData.interact = 'canteen'; scene.add(menuBoardMesh); clickables.push(menuBoardMesh)
 
-  let lastMenuKey = ''
+  // [V26_1B_MENU_CACHE_LANG]
+  let lastMenuKey = '', lastMenuObjV261B = null
   function updateCanteenMenuBoard(menu) {
     if (!menu) return
-    const key = menu.dayVi || ''
+    lastMenuObjV261B = menu
+    const key = `${menu.dayVi || ''}|${activeLangForWorld}`
     if (key === lastMenuKey) return
     lastMenuKey = key
-    swapMeshMap(menuBoardMesh, makeChalkboardMenuTexture(menu))
-    if (typeof previewBoardMesh !== 'undefined') swapMeshMap(previewBoardMesh, makeChalkboardMenuTexture(menu))
+    swapMeshMap(menuBoardMesh, makeChalkboardMenuTexture(menu, activeLangForWorld))
+    if (typeof previewBoardMesh !== 'undefined') swapMeshMap(previewBoardMesh, makeChalkboardMenuTexture(menu, activeLangForWorld))
   }
 
   // 6 Warm Clickable Bistro Dining Tables + Chairs + Table Food Tray Slots + 5 Lively Canteen NPCs!
@@ -2527,18 +2537,45 @@ export function buildHospitalWorld(rootScene) {
     const isVi = lang === 'vi'
     if (tFn) {
       updateSpriteText(recepNpc.nameTag, isVi ? '💁‍♀️ Lễ Tân' : '💁‍♀️ Reception', 'rgba(255,255,255,0.94)', '#1f1a17')
-      updateSpriteText(vendLabel, isVi ? '🧃 Quầy Nước Ủng Hộ AI' : '🧃 Snack & Drink Bar', 'rgba(255,248,235,0.96)', '#1d4e4a')
-      if (typeof wardVendLabel !== 'undefined' && wardVendLabel) updateSpriteText(wardVendLabel, isVi ? '🥤 Máy Nước Miễn Phí (Lv.2)' : '🥤 Free Drinks (Lv.2)', 'rgba(255,248,235,0.96)', '#1d4e4a')
+      // [V26_1B_WORLD_NO_AI_AND_STAFF_I18N]
+      updateSpriteText(vendLabel, isVi ? '🧃 Quầy Nước SunnyCare' : '🧃 Snack Bar', 'rgba(255,248,235,0.96)', '#1d4e4a')
+      if (typeof wardVendLabel !== 'undefined' && wardVendLabel) updateSpriteText(wardVendLabel, isVi ? '🥤 Máy Nước Miễn Phí' : '🥤 Free Drinks', 'rgba(255,248,235,0.96)', '#1d4e4a')
       swapMeshMap(deskFrontSign, makeSignTexture(isVi ? 'Lễ Tân' : 'Reception', ''))
-      swapMeshMap(frameArt, makeRulesFrameTexture(null))
+      swapMeshMap(frameArt, makeRulesFrameTexture(tFn))
       refreshLevelSign(lastHospitalData)
     }
     DEPT_LIST.forEach((dept) => {
       const obj = deptDoors[dept.id]
       if (obj) swapMeshMap(obj.signMesh, makeSignTexture(`${dept.icon} ${isVi ? (dept.shortVi || dept.shortEn) : dept.shortEn}`, '', dept.color, '#ffffff'))
       const dDoc = deptDoctors[dept.id]
-      if (dDoc) updateSpriteText(dDoc.avatar.nameTag, `${dept.icon} Dr. ${dept.shortEn}`, 'rgba(42,157,143,0.95)', '#ffffff')
+      if (dDoc) updateSpriteText(dDoc.avatar.nameTag, isVi ? `${dept.icon} BS. ${dept.shortVi || dept.shortEn}` : `${dept.icon} Dr. ${dept.shortEn}`, 'rgba(42,157,143,0.95)', '#ffffff')
     })
+    if (typeof stinkTag !== 'undefined' && stinkTag) updateSpriteText(stinkTag, isVi ? '🤢💨 Dọn Sạch +15 XP' : '🤢💨 Clean +15 XP', 'rgba(77,124,15,0.94)', '#ecfccb')
+    if (typeof babyTag !== 'undefined' && babyTag) updateSpriteText(babyTag, isVi ? '👶 Em Bé Sơ Sinh!' : '👶 Newborn!', 'rgba(255,241,242,0.95)', '#be185d')
+    if (typeof lockerTag !== 'undefined' && lockerTag) updateSpriteText(lockerTag, isVi ? '👕 Đồng Phục & Khăn (Free)' : '👕 Uniform & Towels (Free)', 'rgba(15,118,110,0.92)', '#ffffff')
+    if (typeof xrTag !== 'undefined' && xrTag) updateSpriteText(xrTag, isVi ? '📸 X-QUANG & CT (+15 XP)' : '📸 X-RAY & CT (+15 XP)', 'rgba(27,58,87,0.94)', '#bae6fd')
+    if (typeof chapelSign !== 'undefined' && chapelSign) updateSpriteText(chapelSign, isVi ? '🙏 NHÀ NGUYỆN · ẨN DANH 24H' : '🙏 PRAYER CHAPEL · 24H ANONYMOUS', 'rgba(120,53,15,0.94)', '#fef3c7')
+    if (typeof f2TaskVisualsV261B !== 'undefined') {
+      f2TaskVisualsV261B.forEach(({ tk, sign, lbl, staffAv }) => {
+        const tag = isVi ? (tk.tagVi || tk.tagEn) : tk.tagEn
+        swapMeshMap(sign, makeSignTexture(tag, '', tk.color, '#ffffff'))
+        updateSpriteText(lbl, `${tk.icon} ${tag} (+${tk.xp} XP)`, 'rgba(31,26,23,0.9)', '#ffd166')
+        if (staffAv?.nameTag) {
+          const sName = isVi ? String(tk.staffName || '').replace(/Nurse/g, 'Y tá').replace(/\bDr\./g, 'BS.') : String(tk.staffName || '')
+          updateSpriteText(staffAv.nameTag, `${tk.icon} ${sName}`, 'rgba(255,255,255,0.94)', '#1f1a17')
+        }
+      })
+    }
+    if (lastMenuObjV261B) updateCanteenMenuBoard(lastMenuObjV261B)
+    if (typeof staffNpcRegistry !== 'undefined' && staffNpcRegistry instanceof Map) {
+      staffNpcRegistry.forEach((e) => {
+        if (!e?.av?.nameTag || String(e.id || '').startsWith('staff_doc_')) return
+        let lbl = e.name
+        if (isVi) lbl = lbl.replace(/Reception/g, 'Lễ Tân').replace(/Vet Nurse/g, 'Y tá thú y').replace(/Nurse/g, 'Y tá').replace(/Chef /g, 'Đầu bếp ').replace(/\(Shop\)/g, '(Cửa hàng)').replace(/\(X-Ray\)/g, '(X-Quang)').replace(/\(OR Escort\)/g, '(Phẫu thuật)').replace(/\(OR\)/g, '(Phẫu thuật)').replace(/\bDr\./g, 'BS.')
+        const isDoc = e.role === 'doctor'
+        updateSpriteText(e.av.nameTag, lbl, isDoc ? 'rgba(42,157,143,0.95)' : 'rgba(255,255,255,0.94)', isDoc ? '#ffffff' : '#1f1a17')
+      })
+    }
     gymLabels.forEach(({ gm, lbl }) => {
       updateSpriteText(lbl, `${gm.icon} ${isVi ? (gm.vi || gm.en) : gm.en}`, 'rgba(30,41,59,0.9)', '#ffd166')
     })
@@ -5127,6 +5164,8 @@ export function buildHospitalWorld(rootScene) {
   clickablesByFloor[2].push(xrBoard)
 
   // 5 Open Diagnostic Rooms Left & Right of 2F Hallway — EACH STAFFED BY A DEDICATED NURSE OR DOCTOR NPC!
+  // [V26_1B_F2_LABELS_REF]
+  const f2TaskVisualsV261B = []
   FLOOR2_TASKS_6.filter((tk) => tk.id !== 'xray').forEach((tk) => {
     const isLeft = tk.side === 'left'
     const sign = new THREE.Mesh(
@@ -5153,6 +5192,7 @@ export function buildHospitalWorld(rootScene) {
     const lbl = makeTextSprite(`${tk.icon} ${tk.tagEn} (+${tk.xp} XP)`, 'rgba(31,26,23,0.9)', '#ffd166', 0.36)
     lbl.sprite.position.set(tk.x, 2.45, tk.z)
 
+    f2TaskVisualsV261B.push({ tk, sign, lbl, staffAv })
     floor2Group.add(sign, station, prop, ring, staffAv.group, lbl.sprite)
     clickablesByFloor[2].push(station, prop, staffAv.body, staffAv.head)
   })

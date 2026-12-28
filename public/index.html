@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261" />
+  <link rel="stylesheet" href="/styles.css?v=261b" />
   <script type="importmap">
   {
     "imports": {
@@ -125,7 +125,7 @@
       <span class="xp-chip" id="hud-online">🟢 1</span>
       <button type="button" class="xp-chip" id="hud-level" style="cursor:pointer;" title="Level & XP Guide">⭐ Lv.1 · 0/120 XP</button>
       <button type="button" class="coins-chip" id="hud-coins" title="SunnyCare Market">🪙 40</button>
-      <button type="button" class="btn" id="btn-hud-uniform-quick" style="padding:4px 8px;font-size:12px;" title="Đổi Đồng Phục Bệnh Nhân / Đồ Gốc">👕</button>
+      <button type="button" class="btn" id="btn-hud-uniform-quick" style="padding:4px 8px;font-size:12px;" data-i18n-title="tipUniformQuick" title="Switch Patient Uniform / Original Outfit">👕</button>
         <button type="button" class="btn" id="btn-open-notifs" style="padding:4px 9px;font-size:12px;" title="Notifications">🔔<span id="notif-badge-dot" class="nav-badge-dot hidden">0</span></button>
     </div>
 
@@ -135,6 +135,7 @@
       <button id="btn-toggle-pov" type="button" class="btn" style="padding:5px 11px;font-size:12px;" title="Toggle 1st-Person POV (Key V)" data-i18n="povOff">👁️ POV: Off</button>
       <button id="btn-open-market" type="button" class="btn btn-amber" style="padding:5px 9px;font-size:12px;" title="SunnyCare Market">🏪 Shop</button>
       <button id="btn-open-account" type="button" class="btn" style="padding:5px 9px;font-size:12px;" title="Login & Medical History">👤 Guest</button>
+      <button id="btn-lang-quick-v261b" type="button" class="btn" style="padding:4px 8px;font-size:12px;font-weight:800;white-space:nowrap;" title="Switch EN / VI">🇺🇸 EN</button>
       <button id="btn-floor-chip" type="button" class="floor-chip" title="Elevator (1F · 2F · 3F · 4F)">🛗 1F</button>
       <button id="btn-call-nurse" type="button" class="btn" style="padding:5px 10px;font-size:12px;background:#fdf2f8;border-color:#f472b6;color:#9d174d;" data-i18n="nurseBtn">👩‍⚕️ Nurse</button>
       <button id="btn-toggle-manual" type="button" class="btn btn-primary" style="padding:5px 9px;font-size:12px;" title="Menu &amp; Settings">☰<span id="manual-badge-dot" class="nav-badge-dot hidden">0</span></button>
@@ -237,7 +238,7 @@
         <div id="ctrl-guide-body" style="font-size:11.5px;line-height:1.55;color:#334155;"></div>
       </div>
       <button id="btn-invite-friends" type="button" class="btn btn-teal" style="width:100%;" data-i18n="copyInvite">📋 Rủ Bạn Bè (Copy Link)</button>
-      <button id="btn-open-vending" type="button" class="btn btn-amber" style="width:100%;" data-i18n="snackBar">🧃 Quầy Nước Ủng Hộ AI</button>
+      <button id="btn-open-vending" type="button" class="btn btn-amber" style="width:100%;" data-i18n="snackBar">🧃 Snack Bar · Support SunnyCare</button>
       <button id="btn-open-rules" type="button" class="btn" style="width:100%;" data-i18n="infoRules">🖼️ Quy Định &amp; Nội Quy</button>
       <button id="mob-btn-edit-id" type="button" class="btn" style="width:100%;" data-i18n="editIdBtn">✏️ Edit Name / Avatar Color</button>
       <div style="display:flex;gap:8px;"><button id="btn-menu-pov" type="button" class="btn" style="flex:1;" data-i18n="povBtnMenu">👁️ Toggle POV</button><button id="btn-menu-exit" type="button" class="btn btn-danger" style="flex:1;" data-i18n="exitBtnMenu">🚪 Exit Hospital</button></div>
@@ -303,7 +304,7 @@
         <span id="room-urgent-badge" class="hidden" style="font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px;background:#dc2626;color:#fff;">🚨 URGENT</span>
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
-        <span id="room-badge" style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#eef9f7;color:#1d4e4a;">With AI Doctor</span>
+        <span id="room-badge" data-i18n="withAiDoctor" style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#eef9f7;color:#1d4e4a;">With your doctor</span>
         <button id="btn-expand-chat" class="btn desktop-only" style="padding:3px 9px;font-size:11.5px;" data-i18n-title="tipExpandChat" title="Expand / Collapse Chat">⤢</button>
         <button id="btn-min-consult" class="btn" style="padding:4px 10px;font-size:12px;" data-i18n="hideChat">✕ Ẩn Chat</button>
       </div>
@@ -355,13 +356,13 @@
 
     <!-- MULTI-LINE AUTO-GROWING CHAT TEXTAREA (NEWLINES + 16px ANTI-ZOOM!) -->
     <div class="chat-input-row">
-      <textarea id="chat-input" class="chat-textarea" rows="1" data-i18n-ph="chatPlaceholder" placeholder="Trả lời Bác Sĩ... (Shift+Enter xuống dòng)"></textarea>
+      <textarea id="chat-input" class="chat-textarea" rows="1" data-i18n-ph="chatPlaceholder" placeholder="Reply to your doctor... (Shift+Enter for new line)"></textarea>
       <button id="btn-send-chat" class="btn btn-primary" style="padding:11px 16px;font-size:13.5px;" data-i18n="send">Gửi</button>
     </div>
 
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
       <button id="btn-start-urine-quest" type="button" class="btn btn-amber hidden" style="flex:1;padding:8px 10px;font-size:12px;" data-i18n="urineQuestBtn">🧪 NV Lấy Mẫu Nước Tiểu (30s · +20 XP)</button>
-      <button id="btn-end-consult-session" type="button" class="btn btn-danger" style="padding:8px 10px;font-size:12px;" title="Kết thúc phiên khám sớm sẽ khóa check-in 12 tiếng!">🚪 Kết Thúc (Khóa 12h)</button>
+      <button id="btn-end-consult-session" type="button" class="btn btn-danger" style="padding:8px 10px;font-size:12px;" data-i18n="endVisitBtn" data-i18n-title="tipEndVisit" title="Ending early starts a 12h check-in cooldown">🚪 End Visit (12h cooldown)</button>
     </div>
     <button id="btn-open-lab" class="btn btn-teal hidden" style="width:100%;padding:9px 12px;" data-i18n="btnHaveLabs">📄 Mình đã có sẵn kết quả xét nghiệm cần phân tích</button>
   </aside>
@@ -491,10 +492,10 @@
         <div id="symp-chip-grid" class="symp-chip-grid"></div>
         <div class="field">
           <label data-i18n="ciStep2NoteLabel">Mô tả thêm (Không bắt buộc — giúp Bác Sĩ chẩn đoán nhanh hơn)</label>
-          <textarea id="ci-symptoms" rows="2" data-i18n-ph="ciStep2NotePh" placeholder="vd: mới nổi 3 ngày nay, ấn vào hơi đau nhẹ..."></textarea>
+          <textarea id="ci-symptoms" rows="2" data-i18n-ph="ciStep2NotePh" placeholder="e.g. started 3 days ago, mild ache when pressed..."></textarea>
         </div>
-        <p style="margin:0 0 10px;font-size:11.5px;color:var(--muted);line-height:1.4;" data-i18n="ciDisclaimer">
-          🎓 Mô phỏng phòng khám giáo dục — luôn đi khám trực tiếp với bác sĩ có chứng chỉ hành nghề để chẩn đoán chính xác.
+        <p id="ci-disclaimer-v261b" style="margin:0 0 10px;font-size:11.5px;color:var(--muted);line-height:1.4;" data-i18n="ciDisclaimer">
+          🎓 Educational clinic simulation — always see a licensed doctor in person for a definitive diagnosis.
         </p>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:8px;font-size:12px;">
           <span id="ci-age-label" style="font-weight:700;color:#334155;">👤 Age group:</span>
@@ -565,7 +566,7 @@
     <div class="modal-card" style="max-width:520px;">
       <div class="modal-head">
         <h2 data-i18n="sumTitle">📋 Tóm Tắt Buổi Tư Vấn</h2>
-        <span id="sum-urgency-badge" style="font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:#eef9f7;color:#1d4e4a;">🟢 Khám thường quy</span>
+        <span id="sum-urgency-badge" data-i18n="sumUrgRoutine" style="font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:#eef9f7;color:#1d4e4a;">🟢 Routine Visit</span>
       </div>
       <p class="subtext" data-i18n="sumSub">Bạn có thể chụp màn hình phiếu này để mang theo khi đi khám thực tế.</p>
       <div style="background:#faf7f2;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;">
@@ -619,7 +620,7 @@
   <div id="modal-vending" class="modal-backdrop hidden">
     <div class="modal-card" style="max-width:520px;">
       <div class="modal-head">
-        <h2 data-i18n="vendTitle">🧃 Quầy Nước Ủng Hộ Nâng Cấp AI · SunnyCare</h2>
+        <h2 data-i18n="vendTitle">🧃 Snack Bar · Support SunnyCare</h2>
         <button id="btn-close-vending" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
       </div>
       <p class="subtext" data-i18n="vendSub"></p>
@@ -706,9 +707,9 @@
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
       <button id="btn-pop-sayhi" type="button" class="btn btn-amber" style="padding:6px 11px;font-size:12px;">👋 Say Hi (+5 XP)</button>
       <button id="btn-pop-friend" type="button" class="btn btn-teal" style="padding:6px 10px;font-size:12px;" data-i18n="friendSendReq">🤝 Add Friend</button>
-      <button id="btn-pop-beckon" type="button" class="btn btn-amber hidden" style="padding:6px 10px;font-size:12px;">🫶 Quắc Lại Đây</button>
+      <button id="btn-pop-beckon" type="button" class="btn btn-amber hidden" style="padding:6px 10px;font-size:12px;">🫶 Beckon Over</button>
     <button id="btn-pop-canteen" type="button" class="btn btn-amber" style="padding:6px 10px;font-size:12px;">🍽️ Canteen</button>
-      <button id="btn-pop-paybill" type="button" class="btn btn-teal hidden" style="padding:6px 10px;font-size:12px;">💊 Trả Viện Phí</button>
+      <button id="btn-pop-paybill" type="button" class="btn btn-teal hidden" style="padding:6px 10px;font-size:12px;">💊 Pay Bill</button>
       <button id="btn-pop-amen" type="button" class="btn btn-amber hidden" style="padding:6px 10px;font-size:12px;">🙏 Say Amen (3F)</button>
       <button id="btn-pop-close" type="button" class="btn" style="padding:5px 9px;font-size:11.5px;">✕</button>
     </div>
@@ -718,10 +719,10 @@
   <div id="modal-lv3-story" class="modal-backdrop hidden" style="z-index:88;">
     <div class="modal-card" style="max-width:520px;text-align:center;">
       <div id="story-icon" style="font-size:44px;margin-bottom:4px;">☀️💁‍♀️🏥</div>
-      <div id="story-speaker" style="display:inline-block;padding:3px 11px;border-radius:999px;background:#eef9f7;color:#1d4e4a;font-size:11.5px;font-weight:800;margin-bottom:8px;">Cô Lễ Tân SunnyCare</div>
-      <h2 id="lv3-story-title" style="margin:0 0 10px;font-size:18px;">Chương 1 · Chào Mừng Đến SunnyCare!</h2>
+      <div id="story-speaker" style="display:inline-block;padding:3px 11px;border-radius:999px;background:#eef9f7;color:#1d4e4a;font-size:11.5px;font-weight:800;margin-bottom:8px;">SunnyCare Reception</div>
+      <h2 id="lv3-story-title" style="margin:0 0 10px;font-size:18px;">Chapter 1 · Welcome to SunnyCare!</h2>
       <p id="lv3-story-body" class="subtext" style="text-align:left;font-size:13.5px;line-height:1.62;white-space:pre-line;background:#faf7f2;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;"></p>
-      <button id="btn-lv3-story-ok" type="button" class="btn btn-teal" style="width:100%;padding:12px;font-size:14px;">🚀 Bắt Đầu Ngay!</button>
+      <button id="btn-lv3-story-ok" type="button" class="btn btn-teal" style="width:100%;padding:12px;font-size:14px;">🚀 Start Now!</button>
     </div>
   </div>
 
@@ -782,14 +783,14 @@
       <div class="modal-head">
         <h2 style="font-size:16px;" data-i18n="ebmModalTitle">📚 Evidence-Based Clinical Chart</h2>
         <div style="display:flex;gap:6px;align-items:center;">
-          <button id="btn-ebm-lang" type="button" class="btn" style="padding:4px 10px;font-size:11.5px;">Xem gốc EN</button>
+          <button id="btn-ebm-lang" type="button" class="btn" style="padding:4px 10px;font-size:11.5px;">EN / VI</button>
           <button id="btn-close-ebm" type="button" class="btn" style="padding:4px 10px;font-size:12px;" data-i18n="close">Đóng</button>
         </div>
       </div>
       <div class="ebm-card-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <span id="ebm-pmid-badge" class="ebm-pmid-badge">PubMedQA · PMID</span>
-          <span id="ebm-bed-badge" style="font-size:11.5px;font-weight:800;color:var(--teal-dark);">+35 XP khi trả lời đúng</span>
+          <span id="ebm-bed-badge" style="font-size:11.5px;font-weight:800;color:var(--teal-dark);">+25 XP on correct answer</span>
         </div>
         <h3 id="ebm-title" style="margin:0 0 8px;font-size:16px;line-height:1.4;"></h3>
         <div id="ebm-illus" class="ebm-illus-wrap"></div>
@@ -884,7 +885,7 @@
       </div>
       <div id="f2-task-icon" style="font-size:48px;margin:8px 0;">📸</div>
       <p id="f2-task-desc" class="subtext" style="font-size:13.5px;"></p>
-      <button id="btn-do-f2-task" type="button" class="btn btn-teal" style="width:100%;padding:12px;font-size:14px;">✅ Thực Hiện Nhiệm Vụ (+15 XP)</button>
+      <button id="btn-do-f2-task" type="button" class="btn btn-teal" style="width:100%;padding:12px;font-size:14px;">✅ Start Task (+15 XP)</button>
     </div>
   </div>
 
@@ -895,7 +896,7 @@
         <h2 data-i18n="chapelTitle">🙏 Prayer Chapel · 24h Anonymous</h2>
         <button id="btn-close-chapel" class="btn" style="padding:5px 12px;" data-i18n="close">Đóng</button>
       </div>
-      <p class="subtext">Viết lời cầu nguyện hoặc tâm sự <strong>100% ẩn danh</strong> (không hiện tên ai cả). Lời cầu nguyện sẽ được giữ trong 24 giờ để mọi người cùng đọc, thắp nến và gửi lời an ủi bên dưới (+10 XP/ngày).</p>
+      <p id="chapel-sub-v261b" class="subtext">Write a <strong>100% anonymous</strong> prayer or wish (no names shown). Notes stay for 24 hours so visitors can light candles and share comfort (+10 XP/day).</p>
       <div style="display:flex;gap:8px;margin-bottom:12px;">
         <textarea id="chapel-prayer-input" rows="2" maxlength="480" data-i18n-ph="chapelPh" placeholder="🙏 Write an anonymous prayer or thought..." style="flex:1;padding:9px 11px;border-radius:12px;border:1.5px solid var(--line);font:inherit;font-size:14px;background:#fdfaf3;"></textarea>
         <button id="btn-post-prayer" type="button" class="btn btn-amber" style="padding:10px 14px;white-space:nowrap;" data-i18n="chapelPost">🕯️ Post</button>
@@ -915,7 +916,7 @@
       <p id="pet-modal-cond" class="subtext" style="font-size:13.5px;background:#faf7f2;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;"></p>
       <div id="pet-modal-actions" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
         <button id="btn-pet-care" type="button" class="btn btn-amber" style="width:100%;padding:11px;font-size:13.5px;" data-i18n="petCareBtn">🤚 Pet &amp; Change Bandage (+5 XP/day)</button>
-        <button id="btn-pet-adopt" type="button" class="btn btn-teal" style="width:100%;padding:11px;font-size:13.5px;">🏡 Nhận Nuôi Bé Này (Mở khóa ở Lv.4 · 1000 XP)</button>
+        <button id="btn-pet-adopt" type="button" class="btn btn-teal" style="width:100%;padding:11px;font-size:13.5px;">🏡 Adopt Pet</button>
       </div>
     </div>
   </div>
@@ -925,7 +926,7 @@
     <div style="background:rgba(255,255,255,0.96);color:#1f1a17;border-radius:24px;padding:28px 26px;max-width:440px;width:100%;text-align:center;box-shadow:0 24px 64px rgba(0,0,0,0.4);">
       <div style="font-size:48px;margin-bottom:8px;">☀️🏥</div>
       <h2 style="margin:0 0 8px;" data-i18n="exitTitle">See You Soon at SunnyCare!</h2>
-      <p class="subtext" style="font-size:13.5px;">Bạn đã rời khỏi bệnh viện (nhân vật 3D của bạn đã được ẩn khỏi sảnh). Tiến trình cấp độ, XP, thú cưng nhận nuôi và danh sách bạn bè vẫn được lưu an toàn!</p>
+      <p id="exit-sub-v261b" class="subtext" style="font-size:13.5px;">You have left the hospital (your 3D avatar is hidden from the lobby). Your level, XP, adopted pet, and friends list remain safely saved!</p>
       <div style="display:flex;flex-direction:column;gap:9px;margin-top:14px;">
         <button id="btn-reenter-game" type="button" class="btn btn-teal" style="width:100%;padding:12px;font-size:14px;" data-i18n="exitReenter">🔄 Return to Hospital</button>
         <button id="btn-switch-id-exit" type="button" class="btn" style="width:100%;padding:10px;font-size:13px;" data-i18n="exitSwitch">✏️ Switch Name / Avatar</button>
@@ -976,12 +977,12 @@
       <p class="subtext" data-i18n="endConsultBody" style="font-size:13.5px;text-align:left;background:#fff7ed;border:1.5px solid #fdba74;border-radius:12px;padding:10px 12px;"></p>
       <div style="display:flex;gap:8px;margin-top:14px;">
         <button id="btn-end-consult-cancel" type="button" class="btn" style="flex:1;padding:11px;" data-i18n="endConsultNo">Stay in Clinic Room</button>
-        <button id="btn-end-consult-yes" type="button" class="btn btn-danger" style="flex:1;padding:11px;" data-i18n="endConsultYes">🚪 End &amp; Leave (12h Cooldown)</button>
+        <button id="btn-end-consult-yes" type="button" class="btn btn-danger" style="flex:1;padding:11px;" data-i18n="endConsultYes">🚪 End Visit (12h cooldown)</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261a2"></script>
+  <script type="module" src="/game.js?v=261b"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>
