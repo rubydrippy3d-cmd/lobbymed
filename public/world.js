@@ -2018,7 +2018,7 @@ export function buildHospitalWorld(rootScene) {
   scene.add(wardRunner); walkableFloors.push(wardRunner)
 
   // Free Drink Vending Machine inside ER Ward (for Lv.2 Free Drink Delivery Mission!)
-  const wardVendLabel = buildVendingMachine(13.5, 18.5, -Math.PI / 2, '#e67e22', 'ward_vending', '🥤 Free Drinks (Lv.2)')
+  const wardVendLabel = buildVendingMachine(13.5, 18.5, -Math.PI / 2, '#e67e22', 'ward_vending', '🥤 Free Drinks')
 
   // Nurse Station on West wall of ER Ward
   const nurseDesk = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.05, 4.4), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 }))
@@ -2583,6 +2583,14 @@ export function buildHospitalWorld(rootScene) {
     if (typeof wardWalkerNpc !== 'undefined' && wardWalkerNpc?.nameTag) updateSpriteText(wardWalkerNpc.nameTag, isVi ? 'Lucas (Cấp cứu)' : 'Lucas (Ward)', 'rgba(255,255,255,0.94)', '#1f1a17')
     if (typeof matMom !== 'undefined' && matMom?.nameTag) updateSpriteText(matMom.nameTag, isVi ? 'Mẹ Clara' : 'Mom Clara', 'rgba(255,255,255,0.94)', '#1f1a17')
     if (typeof erDoctorNpc !== 'undefined' && erDoctorNpc?.nameTag) updateSpriteText(erDoctorNpc.nameTag, isVi ? '👨‍⚕️ BS. Ethan (Cấp cứu)' : '👨‍⚕️ Dr. Ethan (ER)', 'rgba(42,157,143,0.95)', '#ffffff')
+    // [V26_1B3_STORY_PATIENTS_VI]
+    if (typeof storyPatients !== 'undefined' && Array.isArray(storyPatients)) {
+      storyPatients.forEach((sp) => {
+        if (!sp?.av?.nameTag) return
+        const lbl = isVi ? String(sp.name || '').replace(/\(Patient\)/g, '(Bệnh Nhân)') : String(sp.name || '')
+        updateSpriteText(sp.av.nameTag, lbl, 'rgba(255,255,255,0.94)', '#1f1a17')
+      })
+    }
     if (typeof roamPairs !== 'undefined' && Array.isArray(roamPairs)) {
       roamPairs.forEach((rp) => { if (rp?.nur?.nameTag) updateSpriteText(rp.nur.nameTag, isVi ? String(rp.nur.nameTag.lastKey?.split('|')[0] || '').replace(/Nurse/g, 'Y tá') : String(rp.nur.nameTag.lastKey?.split('|')[0] || '').replace(/Y tá/g, 'Nurse'), 'rgba(255,255,255,0.94)', '#1f1a17') })
     }

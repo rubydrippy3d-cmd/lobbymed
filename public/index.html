@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261b2" />
+  <link rel="stylesheet" href="/styles.css?v=261b3" />
   <script type="importmap">
   {
     "imports": {
@@ -219,11 +219,11 @@
       <div class="manual-warp-grid">
         <button id="warp-lobby" type="button" class="btn" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpLobby">🏥 Sảnh Chính</button>
         <button id="warp-ward" type="button" class="btn" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpWard">🛏️ Cấp Cứu (10 Giường)</button>
-        <button id="warp-canteen" type="button" class="btn" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpCanteen">🔒 Căn Tin (Lv.3)</button>
+        <button id="warp-canteen" type="button" class="btn" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpCanteen">🍽️ Canteen</button>
         <button id="warp-gym" type="button" class="btn" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpGym">🏋️ Gym Viện Trưởng</button>
         <button id="warp-floor2" type="button" class="btn btn-teal" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpFloor2Btn">📸 2F · Lab &amp; X-Ray</button>
         <button id="warp-floor3" type="button" class="btn btn-amber" style="padding:9px 8px;font-size:12px;text-align:left;" data-i18n="warpFloor3Btn">🙏 3F · Prayer Chapel (24h)</button>
-        <button id="warp-floor4" type="button" class="btn btn-teal" style="grid-column:1 / -1;padding:9px 8px;font-size:12px;text-align:center;" data-i18n="warpFloor4Btn">🐾 4F · Rooftop Rescue Pets (Lv.4 Adopt!)</button>
+        <button id="warp-floor4" type="button" class="btn btn-teal" style="grid-column:1 / -1;padding:9px 8px;font-size:12px;text-align:center;" data-i18n="warpFloor4Btn">🐾 4F · Rooftop Rescue Pets</button>
       </div>
 
       <div style="font-size:12px;font-weight:800;color:var(--muted);margin-top:6px;" data-i18n="utilSectionTitle">🧰 UTILITIES &amp; SETTINGS</div>
@@ -982,7 +982,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261b2"></script>
+  <script type="module" src="/game.js?v=261b3"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>
@@ -990,7 +990,7 @@
   <!-- V16 SOLO-MODE REAL-PLAYER SPOTTER PILL -->
   <div id="solo-spot-pill" class="solo-spot-pill hidden">
     <span id="solo-spot-text">👀 A real visitor is in the Lobby!</span>
-    <span style="padding:2px 8px;border-radius:999px;background:#52ffb8;color:#143632;font-weight:900;font-size:11px;">Say Hi →</span>
+    <span id="solo-spot-cta" style="padding:2px 8px;border-radius:999px;background:#52ffb8;color:#143632;font-weight:900;font-size:11px;">Say Hi →</span>
   </div>
 
   <!-- V16 HOSPITAL ENTRY WELCOME & 1-ON-1 TSUNDERE NURSE CHOICE MODAL -->
