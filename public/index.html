@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261c" />
+  <link rel="stylesheet" href="/styles.css?v=261d" />
   <script type="importmap">
   {
     "imports": {
@@ -108,8 +108,108 @@
       z-index: 96 !important;
     }
   </style>
+  <style id="v261d-polish-css">
+    /* V26 1D: Fast Loading Screen + Pager Dock + Zero HUD Overlap */
+    #v261d-loading-screen {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      background: linear-gradient(155deg, #f0fdfa 0%, #fffdf8 55%, #fef3c7 100%);
+      color: #134e4a; font-family: system-ui, -apple-system, sans-serif;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+    #v261d-loading-screen.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+    .v261d-spin {
+      width: 38px; height: 38px; border-radius: 50%;
+      border: 4px solid #ccfbf1; border-top-color: #0d9488;
+      animation: v261dSpin 0.8s linear infinite;
+    }
+    @keyframes v261dSpin { to { transform: rotate(360deg); } }
+    /* Pager Dock: side-by-side Open Chat + View Summary pills centered at bottom */
+    #v261d-pager-dock {
+      position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
+      z-index: 90; display: flex; align-items: center; justify-content: center;
+      gap: 8px; flex-wrap: nowrap; max-width: calc(100vw - 16px); pointer-events: none;
+    }
+    #v261d-pager-dock > button {
+      position: static !important; left: auto !important; bottom: auto !important;
+      transform: none !important; pointer-events: auto;
+    }
+    #v261d-pager-dock > button.hidden,
+    #btn-chat-summary-v261d.hidden { display: none !important; }
+    #btn-pager-summary-v261d {
+      display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px;
+      border-radius: 999px; border: 2px solid #f59e0b; background: #fffbeb; color: #92400e;
+      font-weight: 800; font-size: 13px; box-shadow: 0 8px 22px rgba(245,158,11,0.24);
+      cursor: pointer; white-space: nowrap;
+    }
+    #pager-summary-badge-v261d {
+      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+      background: #dc2626; color: #fff; font-size: 11px; font-weight: 900;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    #pager-summary-badge-v261d.hidden { display: none !important; }
+    /* Keep Zone Pill neatly at bottom-left so it NEVER collides with top-left 3 Fun Things card or top Urgent Banner */
+    #zone-guide-pill {
+      top: auto !important; bottom: 72px !important; left: 12px !important;
+      right: auto !important; transform: none !important;
+      max-width: min(310px, calc(100vw - 24px)) !important; z-index: 34 !important;
+    }
+    /* Keep Visitor Popup clear of top Banner, right Minimap, and bottom Pager dock (86px) */
+    #player-pop-card {
+      top: auto !important; right: auto !important; bottom: 146px !important;
+      left: 50% !important; transform: translateX(-50%) !important;
+      max-width: min(440px, calc(100vw - 24px)) !important; z-index: 56 !important;
+    }
+    #guide-milestones-v261d {
+      display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; font-size: 10.5px; font-weight: 800;
+    }
+    .v261d-ms-chip {
+      padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,0.16); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.22);
+    }
+    .v261d-ms-chip.is-hit {
+      background: #fef08a; color: #134e4a; border-color: #fde047;
+    }
+    @media (max-width: 680px) {
+      #zone-guide-pill { bottom: 68px !important; left: 8px !important; max-width: calc(100vw - 126px) !important; font-size: 11px !important; }
+      #player-pop-card { bottom: 138px !important; }
+      #v261d-pager-dock { gap: 5px; }
+      #btn-pager-summary-v261d { padding: 8px 11px; font-size: 12px; }
+    }
+  </style>
 </head>
 <body>
+  <!-- [V26_1D_LOADING_SCREEN] Instant Bilingual Loading Overlay + Pre-3D Chat/Ticket Prefetch -->
+  <div id="v261d-loading-screen" role="status" aria-live="polite">
+    <div style="font-size:44px;line-height:1;">☀️🏥</div>
+    <div class="v261d-spin"></div>
+    <div id="v261d-load-title" style="font-size:16px;font-weight:800;">Entering SunnyCare Hospital…</div>
+    <div id="v261d-load-sub" style="font-size:12.5px;color:#475569;font-weight:600;">Loading your chart &amp; 3D clinic…</div>
+  </div>
+  <script id="v261d-early-prefetch">
+    (function () {
+      try {
+        var lang = localStorage.getItem('sunnycare_lang_v1') || localStorage.getItem('sunnycare_lang') || 'en'
+        var isVi = lang === 'vi'
+        var tEl = document.getElementById('v261d-load-title')
+        var sEl = document.getElementById('v261d-load-sub')
+        if (tEl) tEl.textContent = isVi ? 'Đang vào Bệnh viện SunnyCare…' : 'Entering SunnyCare Hospital…'
+        if (sEl) sEl.textContent = isVi ? 'Đang tải hồ sơ khám & không gian 3D…' : 'Loading your chart & 3D clinic…'
+        var tok = localStorage.getItem('sunnycare_player_auth_v25') || localStorage.getItem('sunnycare_guest_token_v25') || ''
+        var raw = localStorage.getItem(localStorage.getItem('sunnycare_player_auth_v25') ? 'sunnycare_player_session_v1' : 'sunnycare_guest_session_v24')
+        var sess = raw ? JSON.parse(raw) : null
+        if (sess && sess.ticketId && sess.playerId && tok) {
+          if (sEl) sEl.textContent = isVi ? 'Đang tải khung chat & lịch sử khám trước 3D…' : 'Loading your consultation chat & history first…'
+          window.__prefetchedTicketPromiseV261D = fetch('/api/ticket/' + encodeURIComponent(sess.ticketId) + '?playerId=' + encodeURIComponent(sess.playerId) + '&_t=' + Date.now(), {
+            headers: { 'x-player-token': tok }, cache: 'no-store'
+          }).then(function (r) { return r.ok ? r.json() : null }).catch(function () { return null })
+        }
+      } catch (e) {}
+      setTimeout(function () {
+        var el = document.getElementById('v261d-loading-screen')
+        if (el) el.classList.add('is-done')
+      }, 4500)
+    })()
+  </script>
   <div id="canvas-wrap"></div>
   <div id="toast-banner" class="toast-banner hidden"></div>
   <div id="shout-feed" class="shout-feed"></div>
@@ -204,6 +304,7 @@
         </div>
         <div class="xp-bar-track"><div id="guide-xp-fill" class="xp-bar-fill" style="width:0%;"></div></div>
         <div id="guide-next-goal" style="font-size:11.5px;color:#d9f3ef;line-height:1.4;">Next goal: Reach 120 XP for Lv.2 · 350 XP for Lv.3 · 1200 XP for Lv.4!</div>
+        <div id="guide-milestones-v261d"><span class="v261d-ms-chip is-hit">Lv.1 · 0</span><span class="v261d-ms-chip">Lv.2 · 120 XP</span><span class="v261d-ms-chip">Lv.3 · 350 XP</span><span class="v261d-ms-chip">Lv.4 · 1200 XP</span></div>
       </div>
       <button id="btn-replay-story" type="button" class="btn btn-amber" style="width:100%;padding:8px 10px;font-size:12.5px;" data-i18n="replayStoryBtn">📖 Replay Nurse Intro &amp; Mission</button>
       <div style="font-size:11.5px;font-weight:800;color:var(--teal-dark);margin-top:2px;" data-i18n="storyboardHead">📖 YOUR SUNNYCARE STORYBOARD</div>
@@ -329,7 +430,7 @@
     <!-- BIRTH YEAR INPUT BAR INSIDE EXAM ROOM (NOT AT RECEPTION!) -->
     <div id="birth-bar" class="birth-bar hidden">
       <span data-i18n="birthBarLabel">🎂 Năm sinh (để lập bệnh án):</span>
-      <input id="room-birthyear" type="number" min="1900" max="2026" placeholder="1998" inputmode="numeric" />
+      <input id="room-birthyear" type="number" min="1900" max="2026" placeholder="YYYY" value="" autocomplete="off" inputmode="numeric" />
       <button id="btn-save-birthyear" type="button" class="btn btn-teal" style="padding:5px 12px;font-size:12px;" data-i18n="birthBarSave">Lưu</button>
     </div>
 
@@ -566,7 +667,10 @@
     <div class="modal-card" style="max-width:520px;">
       <div class="modal-head">
         <h2 data-i18n="sumTitle">📋 Tóm Tắt Buổi Tư Vấn</h2>
-        <span id="sum-urgency-badge" data-i18n="sumUrgRoutine" style="font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:#eef9f7;color:#1d4e4a;">🟢 Routine Visit</span>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <span id="sum-urgency-badge" data-i18n="sumUrgRoutine" style="font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:#eef9f7;color:#1d4e4a;">🟢 Routine Visit</span>
+          <button id="btn-close-summary-v261d" type="button" class="btn" style="padding:4px 10px;font-size:12px;font-weight:800;" aria-label="Close">✕</button>
+        </div>
       </div>
       <p class="subtext" data-i18n="sumSub">Bạn có thể chụp màn hình phiếu này để mang theo khi đi khám thực tế.</p>
       <div style="background:#faf7f2;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;">
@@ -982,7 +1086,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261c"></script>
+  <script type="module" src="/game.js?v=261d"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>

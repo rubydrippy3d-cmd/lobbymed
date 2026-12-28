@@ -1,4 +1,4 @@
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261c'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261d'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -12,7 +12,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261c'
+} from '/i18n.js?v=261d'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -58,7 +58,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261c'
+} from '/world.js?v=261d'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -80,7 +80,9 @@ const I18N_OVERRIDES_V261B = {
     cityViewBtn: '🗺️ Map View', followViewBtn: '🎥 Follow', povOff: '👁️ POV: Off', povOn: '👁️ POV: On',
     checkinLaterBtn: "🚶 I'll Check In Later (Explore First)",
     warpFloor4Btn: '🐾 4F · Rooftop Rescue Pets',
+    // [V26_1D_TOAST_DOC_FREE_I18N]
     recepAskMore: '💬 Not yet, I have a question',
+    toastDocFree: '🩺 The doctor is free — opening your consultation chat!',
   },
   vi: {
     withAiDoctor: 'Đang khám cùng Bác sĩ', aiDoctorName: 'Bác sĩ', prefixDoctor: '🩺 Bác sĩ: ',
@@ -96,7 +98,9 @@ const I18N_OVERRIDES_V261B = {
     cityViewBtn: '🗺️ Xem Bản Đồ', followViewBtn: '🎥 Theo Nhân Vật', povOff: '👁️ Góc Nhìn: Tắt', povOn: '👁️ Góc Nhìn: Bật',
     checkinLaterBtn: '🚶 Tôi sẽ Đăng Ký Khám sau (Đi dạo trước)',
     warpFloor4Btn: '🐾 4F · Sân Thượng Cứu Hộ Thú Cưng',
+    // [V26_1D_TOAST_DOC_FREE_VI]
     recepAskMore: '💬 Chưa, mình muốn hỏi thêm Bác sĩ',
+    toastDocFree: '🩺 Bác sĩ đang rảnh — đang mở khung chat khám bệnh!',
   },
 }
 function t(key, vars) {
@@ -1276,12 +1280,15 @@ document.getElementById('btn-recep-ask-more').onclick = async () => {
   const res = await fetch(`/api/ticket/${encodeURIComponent(session.ticketId)}/request-reentry`, { method: 'POST', headers: getPlayerAuthHeaders({ 'Content-Type': 'application/json' }), body: '{}' })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) { errEl.textContent = data.error || (uiLang === 'vi' ? 'Chưa thể mở phòng khám lúc này.' : 'Could not enter right now.'); errEl.classList.remove('hidden'); return }
+  // [V26_1D_RECEP_ASK_MORE_QS]
   ticketData = data.ticket
+  if (data.queueStatus) window.__lastQueueStatusV261A = data.queueStatus
   document.getElementById('modal-receptionist').classList.add('hidden')
   if (data.placement === 'side_chair') showToast(t('toastSideChairRes', { slot: data.sideChair }), 4200)
   else showToast(t('toastDocFree'), 3200)
   if (typeof window.openConsultChatAnywhereV261A === 'function') window.openConsultChatAnywhereV261A()
   if (currentFloor === 1) await enterExamRoom(true)
+  if (typeof renderConsultHud === 'function') renderConsultHud()
 }
 
 document.getElementById('btn-open-lab').onclick = () => {
@@ -1994,10 +2001,17 @@ async function pollServer() {
           if (inExamRoom) exitExamRoom()
           showToast(t('toastSentLobby'), 5000)
         }
+        // [V26_1D_NO_AUTO_SUMMARY_MODAL] NEVER auto-open Consultation Summary on boot/reload/poll; notify gently via toast + Pager badge!
         if (ticketData.clinicAdvice?.advisedAt && ticketData.clinicAdvice.advisedAt !== lastAdviceSeen) {
+          const _advKey = 'sunnycare_v261d_advseen_' + String(ticketData.id || '')
+          const _prevAdv = (() => { try { return localStorage.getItem(_advKey) || '' } catch { return '' } })()
           lastAdviceSeen = ticketData.clinicAdvice.advisedAt
-          playDingDong()
-          openSummaryModal()
+          if (_prevAdv !== lastAdviceSeen) {
+            try { localStorage.setItem(_advKey, lastAdviceSeen) } catch {}
+            playDingDong([587, 784])
+            showToast(uiLang === 'vi' ? '📋 Tóm tắt khám đã sẵn sàng! Bấm "Xem Tóm Tắt" trên Pager hoặc trong Chat để xem.' : '📋 Your Consultation Summary is ready! Tap "View Summary" on your Pager or in Chat.', 4800)
+          }
+          if (typeof window.syncSummaryTriggersV261D === 'function') window.syncSummaryTriggersV261D()
         }
         // [V26_1A_POLL_RENDER_ANYWHERE]
         const _chatOpenNow = !document.getElementById('consult-panel')?.classList.contains('hidden')
@@ -8460,6 +8474,279 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     if (typeof fetchAndRenderLeaderboardV16 === 'function') void fetchAndRenderLeaderboardV16()
   }, 400)
 })()
+
+// [V26_1D_POLISH_LOADING_CONTROLLER]
+;(function initV261DPolishAndLoading() {
+  var returningAwaitToastShownV261D = false
+
+  // 0) Consultation Summary UX: NEVER auto-open; explicit View Summary on Pager & inside Chat; easy ✕ & backdrop close
+  const sumModalEl = document.getElementById('modal-summary')
+  if (sumModalEl) {
+    sumModalEl.classList.add('hidden')
+    sumModalEl.addEventListener('click', (e) => {
+      if (e.target === sumModalEl) sumModalEl.classList.add('hidden')
+    })
+  }
+  const sumCloseBtn = document.getElementById('btn-close-summary-v261d')
+  if (sumCloseBtn) sumCloseBtn.onclick = () => sumModalEl?.classList.add('hidden')
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sumModalEl && !sumModalEl.classList.contains('hidden')) sumModalEl.classList.add('hidden')
+  })
+
+  // Create sleek Pager Dock next to #doctor-pager-pill for manual "View Summary" trigger
+  let pagerDock = document.getElementById('v261d-pager-dock')
+  const origPagerPill = document.getElementById('doctor-pager-pill')
+  if (!pagerDock && origPagerPill && origPagerPill.parentNode) {
+    pagerDock = document.createElement('div')
+    pagerDock.id = 'v261d-pager-dock'
+    origPagerPill.parentNode.insertBefore(pagerDock, origPagerPill)
+    pagerDock.appendChild(origPagerPill)
+  }
+  let pagerSumBtn = document.getElementById('btn-pager-summary-v261d')
+  if (!pagerSumBtn && pagerDock) {
+    pagerSumBtn = document.createElement('button')
+    pagerSumBtn.id = 'btn-pager-summary-v261d'
+    pagerSumBtn.type = 'button'
+    pagerSumBtn.className = 'hidden'
+    pagerSumBtn.innerHTML = '<span>📋</span><span id="pager-summary-text-v261d">View Summary</span><span id="pager-summary-badge-v261d" class="hidden">1</span>'
+    pagerDock.appendChild(pagerSumBtn)
+  }
+  // Create in-chat "View Summary" button right below #consult-queue-strip
+  let chatSumBtn = document.getElementById('btn-chat-summary-v261d')
+  const qStripEl = document.getElementById('consult-queue-strip')
+  if (!chatSumBtn && qStripEl && qStripEl.parentNode) {
+    chatSumBtn = document.createElement('button')
+    chatSumBtn.id = 'btn-chat-summary-v261d'
+    chatSumBtn.type = 'button'
+    chatSumBtn.className = 'btn btn-amber hidden'
+    chatSumBtn.style.cssText = 'width:100%;padding:7px 10px;font-size:12px;font-weight:800;flex-shrink:0;'
+    qStripEl.insertAdjacentElement('afterend', chatSumBtn)
+  }
+
+  function sumSeenKeyV261D(tkt) { return 'sunnycare_v261d_sumopened_' + String(tkt?.id || '') }
+  function openSummaryManuallyV261D() {
+    if (!ticketData?.clinicAdvice) return
+    try { localStorage.setItem(sumSeenKeyV261D(ticketData), String(ticketData.clinicAdvice.advisedAt || '1')) } catch {}
+    if (typeof openSummaryModal === 'function') openSummaryModal()
+    const docLink = document.getElementById('btn-sum-doctolib')
+    if (docLink) {
+      docLink.textContent = uiLang === 'vi' ? '🔎 Tìm bác sĩ chuyên khoa thật trên Doctolib ↗' : '🔎 Find a Real Specialist on Doctolib ↗'
+    }
+    syncSummaryTriggersV261D()
+  }
+  if (pagerSumBtn) pagerSumBtn.onclick = () => openSummaryManuallyV261D()
+  if (chatSumBtn) chatSumBtn.onclick = () => openSummaryManuallyV261D()
+
+  function syncSummaryTriggersV261D() {
+    const isVi = uiLang === 'vi'
+    const hasAdv = Boolean(ticketData?.clinicAdvice && !exitedGameFlag)
+    const chatVis = !document.getElementById('consult-panel')?.classList.contains('hidden')
+    const advTs = String(ticketData?.clinicAdvice?.advisedAt || '')
+    const openedTs = (() => { try { return localStorage.getItem(sumSeenKeyV261D(ticketData)) || '' } catch { return '' } })()
+    const hasUnreadSummary = Boolean(hasAdv && advTs && openedTs !== advTs)
+
+    if (pagerSumBtn) {
+      pagerSumBtn.classList.toggle('hidden', !hasAdv || chatVis)
+      const txtEl = document.getElementById('pager-summary-text-v261d')
+      const bdgEl = document.getElementById('pager-summary-badge-v261d')
+      if (txtEl) txtEl.textContent = isVi ? 'Xem Tóm Tắt' : 'View Summary'
+      if (bdgEl) {
+        bdgEl.classList.toggle('hidden', !hasUnreadSummary)
+        bdgEl.textContent = '1'
+      }
+    }
+    if (chatSumBtn) {
+      chatSumBtn.classList.toggle('hidden', !hasAdv)
+      chatSumBtn.textContent = isVi ? '📋 Xem Tóm Tắt Buổi Khám' : '📋 View Consultation Summary'
+    }
+    // Returning awaiting_labs case: show ONLY a small non-blocking toast once per reload (NEVER modal!)
+    if (!returningAwaitToastShownV261D && ticketData && ['awaiting_labs', 'report_ready'].includes(ticketData.status) && !chatVis && !exitedGameFlag) {
+      returningAwaitToastShownV261D = true
+      if (ticketData.clinicAdvice?.advisedAt) lastAdviceSeen = ticketData.clinicAdvice.advisedAt
+      showToast(
+        isVi
+          ? '📋 Hồ sơ chờ xét nghiệm của bạn đang sẵn sàng — bấm "Xem Tóm Tắt" trên Pager bất cứ lúc nào.'
+          : '📋 Your visit summary is ready — tap "View Summary" on your Pager anytime.',
+        4200
+      )
+    }
+  }
+  window.syncSummaryTriggersV261D = syncSummaryTriggersV261D
+
+  // Keep Pager & Summary trigger synced and NEVER show Upload Lab / Doctolib on the initial lobby banner
+  const _prevPager1D = updateDoctorPagerV26
+  updateDoctorPagerV26 = function () {
+    _prevPager1D()
+    syncSummaryTriggersV261D()
+  }
+  const _prevMission1D = updateMissionHud
+  updateMissionHud = function () {
+    _prevMission1D()
+    const st = ticketData?.status
+    if (!inExamRoom && (st === 'awaiting_labs' || st === 'report_ready' || st === 'completed')) {
+      const b = document.getElementById('urgent-banner')
+      if (b) b.classList.add('hidden')
+      const upBtn = document.getElementById('act-upload-lab-hud')
+      if (upBtn) upBtn.remove()
+    }
+    syncSummaryTriggersV261D()
+  }
+
+  // 1) Fast Loading: hydrate prefetched ticket/chat BEFORE waiting for 3s poll, then dismiss splash cleanly
+  function dismissLoadingScreenV261D() {
+    const el = document.getElementById('v261d-loading-screen')
+    if (el && !el.classList.contains('is-done')) el.classList.add('is-done')
+  }
+  if (window.__prefetchedTicketPromiseV261D) {
+    Promise.resolve(window.__prefetchedTicketPromiseV261D).then((trJson) => {
+      if (trJson?.ticket && session.ticketId && trJson.ticket.id === session.ticketId) {
+        ticketData = trJson.ticket
+        if (ticketData.clinicAdvice?.advisedAt) lastAdviceSeen = ticketData.clinicAdvice.advisedAt
+        if (trJson.queueStatus !== undefined) window.__lastQueueStatusV261A = trJson.queueStatus
+        if (ticketData.department) session.department = ticketData.department
+        if (typeof updateDoctorPagerV26 === 'function') updateDoctorPagerV26()
+        if (typeof updateMissionHud === 'function') updateMissionHud()
+        if (typeof updateCheckinRemindBarV17 === 'function') updateCheckinRemindBarV17()
+        if (inExamRoom || !document.getElementById('consult-panel')?.classList.contains('hidden')) {
+          if (typeof renderConsultHud === 'function') renderConsultHud()
+        }
+      }
+    }).catch(() => {})
+  }
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(dismissLoadingScreenV261D, 120)))
+
+  // 2) Render explicit 120 / 350 / 1200 XP milestones in Guide on every update
+  function renderGuideMilestonesV261D() {
+    const wrap = document.getElementById('guide-milestones-v261d')
+    if (!wrap) return
+    const lvl = Number(playerProfile?.level || 1)
+    const steps = [
+      { l: 1, txt: 'Lv.1 · 0' },
+      { l: 2, txt: 'Lv.2 · 120 XP' },
+      { l: 3, txt: 'Lv.3 · 350 XP' },
+      { l: 4, txt: 'Lv.4 · 1200 XP' },
+    ]
+    wrap.innerHTML = steps.map((s) => `<span class="v261d-ms-chip ${lvl >= s.l ? 'is-hit' : ''}">${s.txt}</span>`).join('')
+  }
+  const _prevGuide1D = renderLiveTaskGuidance
+  renderLiveTaskGuidance = function () {
+    _prevGuide1D()
+    renderGuideMilestonesV261D()
+  }
+  renderGuideMilestonesV261D()
+
+  // 3) Clear stale panels/popups & immediately refresh Zone Pill on ANY teleport / warp / floor switch
+  function refreshZonePillNowV261D() {
+    const zp = document.getElementById('zone-guide-pill')
+    if (!zp) return
+    if (!session.nickname || inExamRoom || exitedGameFlag) { zp.classList.add('hidden'); return }
+    if (typeof detectCurrentZoneV23 === 'function') {
+      const z = detectCurrentZoneV23()
+      zp.innerHTML = `<div style="color:#0f766e;font-weight:900;">${z.icon} ${escapeHtml(z.name)}</div><div style="font-weight:600;color:#334155;">${escapeHtml(z.hint)}</div>`
+      zp.classList.remove('hidden')
+    }
+  }
+  function clearStalePanelsOnTravelV261D() {
+    ;['player-pop-card', 'pov-action-hud', 'nurse-guide-card', 'modal-full-map', 'modal-elevator', 'modal-ward-bed', 'modal-ward-drink', 'modal-canteen'].forEach((id) => {
+      document.getElementById(id)?.classList.add('hidden')
+    })
+    try { poppedPlayer = null } catch {}
+    try { lastPovTargetKey = '' } catch {}
+    refreshZonePillNowV261D()
+  }
+  window.clearStalePanelsOnTravelV261D = clearStalePanelsOnTravelV261D
+
+  try {
+    if (typeof warpPlayerTo === 'function') {
+      const _prevWarp1D = warpPlayerTo
+      warpPlayerTo = function (...args) {
+        const res = _prevWarp1D.apply(this, args)
+        clearStalePanelsOnTravelV261D()
+        return res
+      }
+    }
+  } catch {}
+
+  const _prevSwitchFloor1D = switchHospitalFloor
+  switchHospitalFloor = function (targetFloor) {
+    _prevSwitchFloor1D(targetFloor)
+    clearStalePanelsOnTravelV261D()
+    setTimeout(enforceNameplateOcclusionAndClampV261D, 80)
+  }
+
+  ;['warp-lobby', 'warp-ward', 'warp-canteen', 'warp-gym', 'full-map-canvas'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', () => setTimeout(clearStalePanelsOnTravelV261D, 40))
+  })
+
+  // Ensure birth year input is NEVER pre-filled with 1998
+  const _byInp = document.getElementById('room-birthyear')
+  if (_byInp) { _byInp.placeholder = 'YYYY'; if (_byInp.value === '1998') _byInp.value = '' }
+
+  // 4) Runtime Nameplate & 3D Label Anti-Bloat + Anti-Wall/Floor Bleed Guard (ZERO geometry changes!)
+  const _tmpWorldPos1D = new THREE.Vector3()
+  function enforceNameplateOcclusionAndClampV261D() {
+    if (!scene || !camera) return
+    const isCity = typeof cityViewActiveV22 !== 'undefined' && Boolean(cityViewActiveV22)
+    try {
+      if (remotePlayers && typeof remotePlayers.forEach === 'function') {
+        remotePlayers.forEach((av) => {
+          if (av?.group && av.floor !== undefined && Number(av.floor) !== Number(currentFloor)) {
+            av.group.visible = false
+          }
+        })
+      }
+    } catch {}
+
+    scene.traverse((obj) => {
+      if (!obj) return
+      if (obj.isMesh && obj.material && obj.material.depthTest === false && !obj.userData?.isUiReticle) {
+        obj.material.depthTest = true
+      }
+      if (!obj.isSprite || !obj.material) return
+      if (obj.material.depthTest !== true) { obj.material.depthTest = true; obj.material.needsUpdate = true }
+      if (obj.material.depthWrite !== false) { obj.material.depthWrite = false; obj.material.needsUpdate = true }
+      if (obj.renderOrder > 2) obj.renderOrder = 2
+
+      let p = obj.parent, ancestorHidden = false
+      while (p) { if (p.visible === false) { ancestorHidden = true; break } p = p.parent }
+      if (ancestorHidden) return
+
+      obj.getWorldPosition(_tmpWorldPos1D)
+      const dist = camera.position.distanceTo(_tmpWorldPos1D)
+      const maxDist = isCity ? 180 : 26
+      if (dist > maxDist) {
+        if (obj.visible) { obj.visible = false; obj.userData._v261dCulledDist = true }
+        return
+      } else if (obj.userData._v261dCulledDist) {
+        obj.visible = true
+        obj.userData._v261dCulledDist = false
+      }
+
+      const map = obj.material.map
+      if (map && map.isCanvasTexture && map.image && map.image.height > 0) {
+        if (!obj.userData._v261dBaseH) {
+          const curH = Number(obj.scale?.y || 0.42)
+          if (curH > 0.05 && curH <= 0.72) obj.userData._v261dBaseH = Math.min(curH, 0.44)
+        }
+        const baseH = obj.userData._v261dBaseH
+        if (baseH) {
+          const aspect = map.image.width / Math.max(1, map.image.height)
+          const maxW = 2.25
+          let effH = baseH
+          let effW = effH * aspect
+          if (effW > maxW) { effW = maxW; effH = maxW / Math.max(0.5, aspect) }
+          const closeK = dist < 6.5 ? Math.max(0.54, dist / 6.5) : 1.0
+          obj.scale.set(effW * closeK, effH * closeK, 1)
+        }
+      }
+    })
+  }
+  window.enforceNameplateOcclusionAndClampV261D = enforceNameplateOcclusionAndClampV261D
+  setInterval(enforceNameplateOcclusionAndClampV261D, 180)
+  setTimeout(enforceNameplateOcclusionAndClampV261D, 250)
+  setTimeout(syncSummaryTriggersV261D, 500)
+})()
+
 
 
 

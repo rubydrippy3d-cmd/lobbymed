@@ -4214,7 +4214,10 @@ const server = createServer(async (req, res) => {
         ticket.updatedAt = nowIso
         pushEvent(store, 'patient_reply', ticket)
         writeStore(store)
-        return sendJson(res, 200, { ok: true, placement: 'desk', ticket })
+        // [V26_1D_REENTRY_DESK_QS]
+        ticket.leftAt = null
+        const { clientIp: _rcip1, ...safeReTkt1 } = ticket
+        return sendJson(res, 200, { ok: true, placement: 'desk', ticket: safeReTkt1, queueStatus: computeTicketQueueStatusV261A(store, ticket) })
       }
       const slot = ticket.sideChair || findFreeSideChair(store)
       if (!slot) {
@@ -4240,7 +4243,10 @@ const server = createServer(async (req, res) => {
       ticket.updatedAt = nowIso
       pushEvent(store, 'patient_reply', ticket)
       writeStore(store)
-      return sendJson(res, 200, { ok: true, placement: 'side_chair', sideChair: slot, ticket })
+      // [V26_1D_REENTRY_CHAIR_QS]
+      ticket.leftAt = null
+      const { clientIp: _rcip2, ...safeReTkt2 } = ticket
+      return sendJson(res, 200, { ok: true, placement: 'side_chair', sideChair: slot, ticket: safeReTkt2, queueStatus: computeTicketQueueStatusV261A(store, ticket) })
     }
 
     const replyMatch = path.match(/^\/api\/ticket\/([a-zA-Z0-9-]+)\/reply$/)
