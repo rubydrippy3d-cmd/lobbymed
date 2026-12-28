@@ -4116,7 +4116,7 @@ const server = createServer(async (req, res) => {
       const curSess = getAuthorizedPlayerSession(req, urlObj)
       const issuedTok = curSess && curSess.playerId === playerId ? extractPlayerToken(req, urlObj) : issuePlayerToken(playerId, '', playerId.startsWith('guest-'))
       const { clientIp: _cip, ...safeTicket } = ticket
-      return sendJson(res, 201, { ticket: safeTicket, playerToken: issuedTok })
+      return sendJson(res, 201, { ticket: safeTicket, playerToken: issuedTok, queueStatus: computeTicketQueueStatusV261A(store, ticket) })
     }
 
     const ticketMatch = path.match(/^\/api\/ticket\/([a-zA-Z0-9-]+)$/)
