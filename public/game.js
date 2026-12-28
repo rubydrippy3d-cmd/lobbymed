@@ -1,4 +1,4 @@
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261b3'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261c'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -12,7 +12,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261b3'
+} from '/i18n.js?v=261c'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -58,7 +58,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261b3'
+} from '/world.js?v=261c'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -70,14 +70,17 @@ const I18N_OVERRIDES_V261B = {
     snackBar: '🧃 Snack Bar · Support SunnyCare', vendTitle: '🧃 Snack Bar · Support SunnyCare',
     vendSub: 'Pick a cozy snack or drink to support SunnyCare Hospital!',
     vendNote: 'Every treat helps keep SunnyCare cozy, vibrant & free for everyone!',
-    // [V26_1B2_I18N_OVERRIDES]
+    // [V26_1C_I18N_NO_12H_AND_1B3]
     vendPayBtn: '💳 Support SunnyCare', hintVending: '🧃 Snack Bar · Support SunnyCare (E)',
-    endVisitBtn: '🚪 End Visit (12h cooldown)', tipEndVisit: 'Ending early starts a 12h check-in cooldown',
-    endConsultTitle: 'End Visit Early?',
-    endConsultBody: 'Ending this visit early closes your current ticket and starts a 12-hour check-in cooldown. To keep exploring while waiting for your doctor, hide chat and use your Doctor Pager instead.',
-    endConsultNo: 'Stay & Keep Visit', endConsultYes: '🚪 End Visit (12h cooldown)',
+    endVisitBtn: '🚪 End Visit', tipEndVisit: 'End this consultation visit',
+    endConsultTitle: 'End Visit?',
+    endConsultBody: 'Ending this visit closes your current ticket. You can walk around SunnyCare and check in again anytime!',
+    endConsultNo: 'Stay in Visit', endConsultYes: '🚪 End Visit',
     tipUniformQuick: 'Switch Patient Uniform / Original Outfit', sumUrgRoutine: '🟢 Routine Visit',
     cityViewBtn: '🗺️ Map View', followViewBtn: '🎥 Follow', povOff: '👁️ POV: Off', povOn: '👁️ POV: On',
+    checkinLaterBtn: "🚶 I'll Check In Later (Explore First)",
+    warpFloor4Btn: '🐾 4F · Rooftop Rescue Pets',
+    recepAskMore: '💬 Not yet, I have a question',
   },
   vi: {
     withAiDoctor: 'Đang khám cùng Bác sĩ', aiDoctorName: 'Bác sĩ', prefixDoctor: '🩺 Bác sĩ: ',
@@ -85,12 +88,15 @@ const I18N_OVERRIDES_V261B = {
     vendSub: 'Chọn một món nước hoặc bánh nhỏ để ủng hộ Bệnh viện SunnyCare nhé!',
     vendNote: 'Mỗi món quà nhỏ giúp giữ SunnyCare luôn đông vui và miễn phí cho mọi người!',
     vendPayBtn: '💳 Ủng Hộ SunnyCare', hintVending: '🧃 Quầy Nước · Ủng Hộ SunnyCare (E)',
-    endVisitBtn: '🚪 Kết Thúc (Khóa 12h)', tipEndVisit: 'Kết thúc phiên khám sớm sẽ khóa check-in 12 tiếng!',
-    endConsultTitle: 'Kết Thúc Phiên Khám Sớm?',
-    endConsultBody: 'Kết thúc phiên khám sớm sẽ đóng vé hiện tại và kích hoạt khóa check-in trong 12 giờ. Nếu bạn chỉ muốn đi dạo trong lúc chờ bác sĩ, hãy ẩn khung chat và bật Máy Nhắn Tin (Pager) thay vì kết thúc phiên.',
-    endConsultNo: 'Ở Lại Tiếp Tục Khám', endConsultYes: '🚪 Kết Thúc (Khóa 12h)',
+    endVisitBtn: '🚪 Kết Thúc Khám', tipEndVisit: 'Kết thúc phiên khám hiện tại',
+    endConsultTitle: 'Kết Thúc Phiên Khám?',
+    endConsultBody: 'Kết thúc phiên khám sẽ đóng vé hiện tại. Bạn có thể dạo chơi tại SunnyCare và đăng ký khám lại bất cứ lúc nào!',
+    endConsultNo: 'Ở Lại Tiếp Tục Khám', endConsultYes: '🚪 Kết Thúc Khám',
     tipUniformQuick: 'Đổi Đồng Phục Bệnh Nhân / Đồ Gốc', sumUrgRoutine: '🟢 Khám thường quy',
     cityViewBtn: '🗺️ Xem Bản Đồ', followViewBtn: '🎥 Theo Nhân Vật', povOff: '👁️ Góc Nhìn: Tắt', povOn: '👁️ Góc Nhìn: Bật',
+    checkinLaterBtn: '🚶 Tôi sẽ Đăng Ký Khám sau (Đi dạo trước)',
+    warpFloor4Btn: '🐾 4F · Sân Thượng Cứu Hộ Thú Cưng',
+    recepAskMore: '💬 Chưa, mình muốn hỏi thêm Bác sĩ',
   },
 }
 function t(key, vars) {
@@ -244,7 +250,7 @@ let selectedSnackId = ''
 let jumpY = 0
 let jumpVy = 0
 let onlinePlayerCount = 1
-let playerProfile = { xp: 0, level: 1, nextXp: 50, friends: [], friendRequestsIn: [], friendRequestsOut: [], socialNotifs: [], gymCountToday: 0, hiCountToday: 0, storyLv3Seen: false, assignedDrinkBed: 1, assignedFoodBed: 2 }
+let playerProfile = { xp: 0, level: 1, nextXp: 120, friends: [], friendRequestsIn: [], friendRequestsOut: [], socialNotifs: [], gymCountToday: 0, hiCountToday: 0, storyLv3Seen: false, assignedDrinkBed: 1, assignedFoodBed: 2 }
 let wardBeds = []
 let todayCanteenMenu = null
 let wardDrinksPool = []
@@ -785,10 +791,21 @@ document.getElementById('btn-submit-checkin').onclick = async () => {
   session.m1DeadlineAt = 0
   saveSession()
   updateSpriteText(me.nameTag, `#${session.ticketCode} ${session.nickname}`, 'rgba(255,255,255,0.95)', '#1f1a17')
+  // [V26_1C_CHECKIN_REWARD_AND_HIDE_BANNER]
   document.getElementById('modal-checkin').classList.add('hidden')
+  document.getElementById('checkin-remind-bar')?.classList.add('hidden')
+  if (data.profile) {
+    applyPlayerProfile(data.profile, Boolean(data.leveledUp))
+    if (typeof updateAccountChipV19 === 'function') updateAccountChipV19()
+    if (typeof fetchAndRenderLeaderboardV16 === 'function') void fetchAndRenderLeaderboardV16()
+  }
+  if (Number(data.xpAdded || 0) > 0) {
+    showToast(uiLang === 'vi' ? `🎉 Đăng ký khám thành công! +${data.xpAdded} XP · +${data.coinsAdded || 25} 🪙` : `🎉 Checked in! +${data.xpAdded} XP · +${data.coinsAdded || 25} 🪙`, 3800)
+  }
   playDingDong([523, 659, 784])
   refreshQueueTv3D()
   updateMissionHud()
+  if (typeof updateCheckinRemindBarV17 === 'function') updateCheckinRemindBarV17()
   // V26 Step 1: Open consult chat immediately so patient sees 0-second Doctor Greeting + Q1 buttons!
   if (typeof enterExamRoom === 'function') {
     await enterExamRoom(true)
@@ -1251,18 +1268,20 @@ document.getElementById('btn-recep-has-lab').onclick = () => {
   document.getElementById('lab-email').value = session.email || ticketData?.email || ''
   document.getElementById('modal-lab').classList.remove('hidden')
 }
+// [V26_1C_RECEP_ASK_MORE_REAL_CHAT]
 document.getElementById('btn-recep-ask-more').onclick = async () => {
-  if (!session.ticketId) return
+  if (!session.ticketId) { document.getElementById('modal-receptionist').classList.add('hidden'); openCheckinModal(); return }
   const errEl = document.getElementById('recep-err')
   errEl.classList.add('hidden')
-  const res = await fetch(`/api/ticket/${encodeURIComponent(session.ticketId)}/request-reentry`, { method: 'POST' })
+  const res = await fetch(`/api/ticket/${encodeURIComponent(session.ticketId)}/request-reentry`, { method: 'POST', headers: getPlayerAuthHeaders({ 'Content-Type': 'application/json' }), body: '{}' })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) { errEl.textContent = data.error || 'Could not enter right now.'; errEl.classList.remove('hidden'); return }
+  if (!res.ok) { errEl.textContent = data.error || (uiLang === 'vi' ? 'Chưa thể mở phòng khám lúc này.' : 'Could not enter right now.'); errEl.classList.remove('hidden'); return }
   ticketData = data.ticket
   document.getElementById('modal-receptionist').classList.add('hidden')
   if (data.placement === 'side_chair') showToast(t('toastSideChairRes', { slot: data.sideChair }), 4200)
   else showToast(t('toastDocFree'), 3200)
-  await enterExamRoom(true)
+  if (typeof window.openConsultChatAnywhereV261A === 'function') window.openConsultChatAnywhereV261A()
+  if (currentFloor === 1) await enterExamRoom(true)
 }
 
 document.getElementById('btn-open-lab').onclick = () => {
@@ -2932,13 +2951,15 @@ function renderLiveTaskGuidance() {
   const isVi = uiLang === 'vi'
   const lvl = Number(playerProfile?.level || 1)
   const xp = Number(playerProfile?.xp || 0)
-  const next = Number(playerProfile?.nextXp || 50)
-  const prevMilestone = lvl === 1 ? 0 : lvl === 2 ? 50 : lvl === 3 ? 150 : 1000
+  // [V26_1C_GUIDE_SINGLE_THRESHOLDS] Single source of truth: 120 / 350 / 1200
+  const next = Number(playerProfile?.nextXp || (lvl === 1 ? 120 : lvl === 2 ? 350 : lvl === 3 ? 1200 : 2500))
+  const prevMilestone = lvl === 1 ? 0 : lvl === 2 ? 120 : lvl === 3 ? 350 : 1200
   const pct = Math.max(0, Math.min(100, Math.round(((xp - prevMilestone) / Math.max(1, next - prevMilestone)) * 100)))
   const gymDone = Number(playerProfile?.gymCountToday || 0)
   const hiDone = Number(playerProfile?.hiCountToday || 0)
-  const needToLv2 = Math.max(0, 50 - xp)
-  const needToCanteen = Math.max(0, 150 - xp)
+  const needToLv2 = Math.max(0, 120 - xp)
+  const needToLv3 = Math.max(0, 350 - xp)
+  const needToLv4 = Math.max(0, 1200 - xp)
 
   const titleEl = document.getElementById('guide-lvl-title')
   const numsEl = document.getElementById('guide-xp-nums')
@@ -2951,24 +2972,23 @@ function renderLiveTaskGuidance() {
   numsEl.textContent = `${xp} / ${next} XP`
   fillEl.style.width = `${pct}%`
 
-  if (playerProfile?.gateLocked) {
-    goalEl.textContent = `🔒 ${isVi ? playerProfile.gateReasonVi : playerProfile.gateReasonEn}`
-  } else if (lvl === 1) {
+  // [V26_1C_GUIDE_GOAL_NO_LOCKS]
+  if (lvl === 1) {
     goalEl.textContent = isVi
-      ? `Còn ${needToLv2} XP để lên Lv.2 (mở giao nước Cấp Cứu) · Còn ${needToCanteen} XP để mở Căn Tin Lv.3!`
-      : `${needToLv2} XP to Lv.2 (ER Free Drinks) · ${needToCanteen} XP to unlock Lv.3 Canteen!`
+      ? `Còn ${needToLv2} XP lên Lv.2 (120 XP) · Mọi khu vực SunnyCare đều mở tự do từ Lv.1!`
+      : `${needToLv2} XP to Lv.2 (120 XP) · All SunnyCare areas are open from Lv.1!`
   } else if (lvl === 2) {
     goalEl.textContent = isVi
-      ? `Còn ${needToCanteen} XP (~${Math.ceil(needToCanteen / 25)} lượt giao nước Free) để mở khóa CĂN TIN Lv.3!`
-      : `${needToCanteen} XP (~${Math.ceil(needToCanteen / 25)} drink deliveries) to unlock Lv.3 Canteen!`
+      ? `Còn ${needToLv3} XP lên Lv.3 (350 XP) · Nhận nuôi thú cưng 4F ngay!`
+      : `${needToLv3} XP to Lv.3 (350 XP) · Adopt a 4F rescue pet anytime!`
   } else if (lvl === 3) {
     goalEl.textContent = isVi
-      ? `Căn Tin & Bệnh Án EBM đã mở! Đạt 1200 XP lên Lv.4 để nhận nuôi 1 bé chó/mèo trên 4F!`
-      : `Canteen & EBM Charts unlocked! Reach 1200 XP (Lv.4) to adopt a 4F Rooftop Pet!`
+      ? `Còn ${needToLv4} XP lên Lv.4 (1200 XP) · Thực Tập Sinh Xuất Sắc!`
+      : `${needToLv4} XP to Lv.4 (1200 XP) · Senior Intern!`
   } else {
     goalEl.textContent = isVi
-      ? `🏆 Bạn đã đạt cấp tối đa Lv.4! Lên Tầng 4 nhận nuôi thú cưng đi theo bạn khắp bệnh viện.`
-      : `🏆 Max Level Lv.4 reached! Visit 4F Rooftop to adopt a rescue pet companion.`
+      ? `🏆 Bạn đã đạt cấp tối đa Lv.4 (1200+ XP)! Cảm ơn bạn đã đồng hành cùng SunnyCare.`
+      : `🏆 Max Level Lv.4 (1200+ XP) reached! Thank you for being part of SunnyCare.`
   }
 
   const tasks = [
@@ -3557,8 +3577,8 @@ async function executeEndConsultSession() {
     urineQuest = { active: false, collected: false, deadlineAt: 0 }
     document.getElementById('urine-quest-pill').classList.add('hidden')
     exitExamRoom()
-    // [V26_1B3_END_VISIT_TOAST]
-    showToast(uiLang === 'vi' ? '🚪 Đã kết thúc phiên khám (khóa đăng ký khám 12 giờ). Bạn vẫn có thể dạo chơi tại SunnyCare!' : '🚪 Visit ended (12-hour check-in cooldown active). You can still explore SunnyCare!', 4400)
+    // [V26_1C_END_VISIT_TOAST_NO_12H]
+    showToast(uiLang === 'vi' ? '🚪 Đã kết thúc phiên khám. Bạn có thể tiếp tục dạo chơi hoặc đăng ký khám lại bất cứ lúc nào!' : '🚪 Visit ended. You can keep exploring SunnyCare or check in again anytime!', 4200)
     updateMissionHud()
   }
 }
@@ -3689,7 +3709,7 @@ function switchHospitalFloor(targetFloor) {
   renderBreakTimeBanner()
   if (f === 2) showToast(uiLang === 'vi' ? '📸 Tầng 2 · Xét Nghiệm, Nhà Thuốc, ECG & Chụp X-Quang (+20~25 XP)!' : '📸 2F Diagnostics · Blood Lab, Pharmacy, ECG & X-Ray (+20~25 XP)!', 3800)
   else if (f === 3) showToast(uiLang === 'vi' ? '🙏 Nhà Nguyện Tầng 3 · Viết & đọc lời cầu nguyện ẩn danh (24h).' : '🙏 3F Prayer Chapel · Sit on a pew or tap the Altar for 24h anonymous prayers.', 4200)
-  else if (f === 4) showToast(uiLang === 'vi' ? '🐾 Tầng 4 Sân Thượng · Vuốt ve chó mèo (+5 XP) · Lv.4 Nhận Nuôi!' : '🐾 4F Rooftop Pet Sanctuary · Pet rescue dogs & cats (+5 XP) · Adopt 1 at Lv.4!', 4500)
+  else if (f === 4) showToast(uiLang === 'vi' ? '🐾 Tầng 4 Sân Thượng · Chăm chó mèo hoang (+10 XP) · Chăm 3 lần để Nhận Nuôi!' : '🐾 4F Rooftop Pet Sanctuary · Care for rescue pets (+10 XP) · Care 3× to Adopt!', 4500)
   else showToast(uiLang === 'vi' ? '🏥 Tầng 1 · Sảnh Chính & Phòng Khám.' : '🏥 1F · Main Lobby, Clinic Hallway, ER Ward & Canteen.', 3000)
 }
 document.querySelectorAll('[data-go-floor]').forEach((b) => { b.onclick = () => switchHospitalFloor(Number(b.dataset.goFloor)) })
@@ -4074,7 +4094,8 @@ function openNurseGuideCard() {
   const isVi = uiLang === 'vi'
   const lvl = Number(playerProfile?.level || 1)
   const xp = Number(playerProfile?.xp || 0)
-  const next = Number(playerProfile?.nextXp || 50)
+  // [V26_1C_NURSE_NEXTXP_120]
+  const next = Number(playerProfile?.nextXp || 120)
   document.getElementById('nurse-card-title').textContent = isVi ? 'Y Tá Mei · Hướng Dẫn Viên' : 'Nurse Mei · Your Guide'
   document.getElementById('nurse-card-lvl').textContent = `⭐ Lv.${lvl} · ${xp}/${next} XP · ${currentFloor}F`
 
@@ -5038,7 +5059,7 @@ openNurseGuideCard = function () {
       { label: isVi ? '🛗 Thang Máy' : '🛗 Elevator', cls: '', run: () => { document.getElementById('nurse-guide-card').classList.add('hidden'); openElevatorModalV16() } },
     )
   } else if (currentFloor === 4) {
-    msgEl.textContent = isVi ? '🐾 Sân Thượng Cứu Hộ Tầng 4! Vuốt ve 8 bé chó mèo quấn băng — đạt Lv.4 nhận nuôi 1 bé theo bạn khắp nơi!' : '🐾 4F Rooftop Rescue Pets! Pet all 8 bandaged dogs & cats — adopt 1 healed buddy at Lv.4!'
+    msgEl.textContent = isVi ? '🐾 Sân Thượng Cứu Hộ Tầng 4! Chăm 8 bé chó mèo quấn băng — chăm 3 lần hoặc Lv.2 để nhận nuôi bé đi theo bạn!' : '🐾 4F Rooftop Rescue Pets! Care for 8 bandaged dogs & cats — care 3× or Lv.2 to adopt your buddy!'
     actions.push(
       { label: '🐱 Snowy', cls: 'btn-teal', run: () => guidePlayerWithNurse(4, 'rooftop_pet', null, { petId: 'pet-bong' }) },
       { label: '🐶 Biscuit', cls: 'btn-amber', run: () => guidePlayerWithNurse(4, 'rooftop_pet', null, { petId: 'pet-muc' }) },
@@ -5152,10 +5173,10 @@ function renderStoryboardV16() {
     { ch: 4, icon: '🐾', tEn: 'Ch.4 · Rooftop Rescue', tVi: 'Ch.4 · Cứu Hộ Chó Mèo 4F', dEn: 'Your heart melts for 8 bandaged rescue dogs & cats on 4F — care for them & adopt 1 buddy!', dVi: 'Thấy thương 8 bé chó mèo hoang quấn băng trên sân thượng 4F — nhận nuôi 1 bé!' },
   ]
   sbEl.innerHTML = items.map((it) => {
-    const unlocked = lvl >= it.ch
+    // [V26_1C_STORYBOARD_UNLOCKED_1]
     const isCur = lvl === it.ch
-    const badge = lvl > it.ch ? '✅ ' : isCur ? '▶ ' : '🔒 '
-    return `<div class="story-card ${isCur ? 'is-current' : !unlocked ? 'is-locked' : ''}" data-sb-ch="${it.ch}">
+    const badge = lvl > it.ch ? '✅ ' : isCur ? '▶ ' : '📖 '
+    return `<div class="story-card ${isCur ? 'is-current' : ''}" data-sb-ch="${it.ch}">
       <div style="font-size:12px;font-weight:800;color:#1f1a17;">${badge}${it.icon} ${escapeHtml(isVi ? it.tVi : it.tEn)}</div>
       <div style="font-size:11px;color:var(--muted);line-height:1.38;">${escapeHtml(isVi ? it.dVi : it.dEn)}</div>
     </div>`
@@ -5284,7 +5305,8 @@ function updateCheckinRemindBarV17() {
   const shouldShow = Boolean(
     session.nickname &&
     hasEnteredHospitalV16 &&
-    !session.ticketId &&
+    // [V26_1C_HIDE_REMIND_HAS_TICKET]
+    !session.ticketId && !ticketData &&
     !checkinSnoozedV17 &&
     !inExamRoom &&
     !exitedGameFlag &&
@@ -5501,10 +5523,10 @@ renderStoryboardV16 = function () {
     { ch: 4, icon: '🐾', tEn: 'Ch.4 · Rooftop Rescue', tVi: 'Ch.4 · Cứu Hộ Chó Mèo 4F', dEn: 'Your heart melts for 8 bandaged rescue dogs & cats on 4F — care for them & adopt 1 buddy!', dVi: 'Thấy thương 8 bé chó mèo hoang quấn băng trên sân thượng 4F — nhận nuôi 1 bé!' },
   ]
   sbEl.innerHTML = items.map((it) => {
-    const unlocked = lvl >= it.ch
+    // [V26_1C_STORYBOARD_UNLOCKED_2]
     const isCur = lvl === it.ch
-    const badge = lvl > it.ch ? '✅ ' : isCur ? '▶ ' : '🔒 '
-    return `<div class="story-card ${isCur ? 'is-current' : !unlocked ? 'is-locked' : ''}" ${unlocked ? `data-sb-ch="${it.ch}"` : ''} style="${unlocked ? '' : 'cursor:default;'}">
+    const badge = lvl > it.ch ? '✅ ' : isCur ? '▶ ' : '📖 '
+    return `<div class="story-card ${isCur ? 'is-current' : ''}" data-sb-ch="${it.ch}">
       <div style="font-size:12px;font-weight:800;color:#1f1a17;">${badge}${it.icon} ${escapeHtml(isVi ? it.tVi : it.tEn)}</div>
       <div style="font-size:11px;color:var(--muted);line-height:1.38;">${escapeHtml(isVi ? it.dVi : it.dEn)}</div>
     </div>`
@@ -6241,23 +6263,20 @@ renderTvQuizV18 = function () {
   if (box && item) box.innerHTML = TV_QUIZ_SVGS_V19[item.illus || 'heart'] || TV_QUIZ_SVGS_V19.heart
 }
 
-// [V26_1B3_FAST_TRAVEL_NO_LV]
+// [V26_1C_FAST_TRAVEL_EXACT_MAP_BOXES] Hitboxes 1:1 with drawn Full Map canvas + real 3D room warp targets!
 const FAST_TRAVEL_ZONES_1F = [
   { id: 'gym', x1: -15, z1: -44, x2: 15, z2: -28, tx: 0, tz: -34, req: 1, fill: '#dcfce7', stroke: '#16a34a', full: '🏋️ Gym', fullVi: '🏋️ Phòng Gym', short: 'Gym' },
   { id: 'clinics', x1: -15, z1: -28, x2: 15, z2: -7, tx: 0, tz: -14, req: 1, fill: '#e0f2fe', stroke: '#0284c7', full: '🩺 5 Clinics', fullVi: '🩺 5 Phòng Khám', short: 'Clinics' },
-  { id: 'lobby', x1: -15, z1: -7, x2: 15, z2: 10, tx: 0, tz: 3, req: 1, fill: '#fef9c3', stroke: '#ca8a04', full: '🏥 Lobby · 🏪 Shop', fullVi: '🏥 Sảnh Chính · 🏪 Cửa Hàng', short: 'Lobby' },
+  { id: 'lobby', x1: -15, z1: -7, x2: 15, z2: 10, tx: 0, tz: 3, req: 1, fill: '#fef9c3', stroke: '#ca8a04', full: '🏥 Lobby', fullVi: '🏥 Sảnh Chính', short: 'Lobby' },
   { id: 'er', x1: -15, z1: 10, x2: 15, z2: 27, tx: 0, tz: 18.5, req: 1, fill: '#fee2e2', stroke: '#dc2626', full: '🛏️ ER Ward', fullVi: '🛏️ Phòng Cấp Cứu', short: 'ER' },
   { id: 'canteen', x1: -15, z1: 27, x2: 15, z2: 44, tx: 0, tz: 34, req: 1, fill: '#ffedd5', stroke: '#f97316', full: '🍽️ Canteen', fullVi: '🍽️ Căn Tin', short: 'Canteen' },
-  { id: 'surgery', x1: -41, z1: -44, x2: -15, z2: -20, tx: -28, tz: -28, req: 1, fill: '#cffafe', stroke: '#0891b2', full: '🔪 Surgery Center', fullVi: '🔪 Phòng Phẫu Thuật', short: 'OR' },
-  { id: 'kids', x1: -41, z1: -20, x2: -15, z2: 10, tx: -28, tz: -4, req: 1, fill: '#fce7f3', stroke: '#db2777', full: '🎡 Kids Zone', fullVi: '🎡 Khu Trẻ Em', short: 'Kids' },
-  { id: 'nursery', x1: -36, z1: 10, x2: -15, z2: 27, tx: -25.5, tz: 18.5, req: 1, fill: '#fef3c7', stroke: '#ec4899', full: '👶 Nursery & NICU', fullVi: '👶 Phòng Sơ Sinh', short: 'Baby' },
-  { id: 'wc', x1: -36, z1: 27, x2: -15, z2: 35, tx: -25.5, tz: 31, req: 1, fill: '#bae6fd', stroke: '#0369a1', full: '🚻 Restroom', fullVi: '🚻 Nhà Vệ Sinh', short: 'WC' },
-  { id: 'conn', x1: -41, z1: 35, x2: -15, z2: 44, tx: -28, tz: 39.5, req: 1, fill: '#f1f5f9', stroke: '#64748b', full: '🚶 Gallery', fullVi: '🚶 Hành Lang', short: 'Hall' },
-  { id: 'cinema', x1: -65, z1: -44, x2: -41, z2: 12, tx: -53, tz: -6, req: 1, fill: '#312e81', stroke: '#fbbf24', full: '🎬 Cinema', fullVi: '🎬 Rạp Phim', short: '🎬', dark: true },
-  { id: 'karaoke', x1: -65, z1: 18, x2: -41, z2: 44, tx: -53, tz: 31, req: 1, fill: '#581c87', stroke: '#e879f9', full: '🎤 Karaoke', fullVi: '🎤 Phòng Karaoke', short: '🎤', dark: true },
-  { id: 'spa', x1: -99, z1: -44, x2: -71, z2: -2, tx: -84, tz: -22, req: 1, fill: '#ccfbf1', stroke: '#0d9488', full: '🛁 Grand Spa', fullVi: '🛁 Khu Spa', short: 'Spa' },
-  { id: 'maternity', x1: -99, z1: 2, x2: -71, z2: 44, tx: -84, tz: 22, req: 1, fill: '#fce7f3', stroke: '#f472b6', full: '🤰 Maternity', fullVi: '🤰 Phòng Hộ Sinh', short: 'OB' },
-  { id: 'park', x1: 15, z1: -20, x2: 43, z2: 26, tx: 26, tz: 3, req: 1, fill: '#ecfccb', stroke: '#65a30d', full: '🌳 Park', fullVi: '🌳 Công Viên', short: 'Park' },
+  { id: 'park', x1: 15, z1: -14, x2: 42, z2: 24, tx: 26, tz: 3, req: 1, fill: '#d9f99d', stroke: '#65a30d', full: '🌳 Park', fullVi: '🌳 Công Viên', short: 'Park' },
+  { id: 'maternity', x1: -34, z1: -44, x2: -15, z2: -12, tx: -84, tz: 22, req: 1, fill: '#fce7f3', stroke: '#db2777', full: '👶 Maternity', fullVi: '👶 Phòng Hộ Sinh', short: 'OB' },
+  { id: 'kids', x1: -34, z1: -12, x2: -15, z2: 14, tx: -28, tz: -4, req: 1, fill: '#fdf4ff', stroke: '#c026d3', full: '🎡 Kids Zone', fullVi: '🎡 Khu Trẻ Em', short: 'Kids' },
+  { id: 'cinema', x1: -49, z1: -12, x2: -34, z2: 14, tx: -53, tz: -6, req: 1, fill: '#312e81', stroke: '#fbbf24', full: '🎬 Cinema', fullVi: '🎬 Rạp Phim', short: '🎬', dark: true },
+  { id: 'karaoke', x1: -74, z1: -12, x2: -49, z2: 20, tx: -53, tz: 31, req: 1, fill: '#581c87', stroke: '#e879f9', full: '🎤 Karaoke', fullVi: '🎤 Phòng Karaoke', short: '🎤', dark: true },
+  { id: 'wc', x1: -25, z1: 14, x2: -15, z2: 23, tx: -25.5, tz: 31, req: 1, fill: '#bae6fd', stroke: '#0369a1', full: '🚻 Restroom', fullVi: '🚻 Nhà Vệ Sinh', short: 'WC' },
+  { id: 'spa', x1: -49, z1: 14, x2: -25, z2: 44, tx: -84, tz: -22, req: 1, fill: '#ccfbf1', stroke: '#0d9488', full: '🛁 Spa', fullVi: '🛁 Khu Spa', short: 'Spa' },
 ]
 
 function renderFloorPlanOnCanvasV19(canvas, floorNum, isFull = false) {
@@ -8409,7 +8428,37 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     applyUiLanguage(next)
     showToast(next === 'vi' ? '🇻🇳 Đã chuyển sang Tiếng Việt' : '🇺🇸 Switched to English', 2200)
   }
-  setTimeout(() => { try { applyUiLanguage(uiLang) } catch {}; syncOneTapLangAndUiV261B() }, 400)
+  // [V26_1C_NICKNAME_LEADERBOARD_SYNC]
+  const _prevWelGo1C = document.getElementById('btn-welcome-go')?.onclick
+  const _welBtn1C = document.getElementById('btn-welcome-go')
+  if (_welBtn1C) {
+    _welBtn1C.onclick = () => {
+      if (typeof _prevWelGo1C === 'function') _prevWelGo1C()
+      if (session.nickname) {
+        void (async () => {
+          try {
+            await fetch('/api/lobby/heartbeat', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ playerId: session.playerId, role: 'patient', nickname: session.nickname, ticketCode: session.ticketCode || '', color: selectedColor, inRoom: inExamRoom, x: me?.group?.position?.x || 0, z: me?.group?.position?.z || 4.5, level: playerProfile?.level || 1, floor: currentFloor }),
+            })
+            if (typeof fetchAndRenderLeaderboardV16 === 'function') await fetchAndRenderLeaderboardV16()
+            if (typeof updateAccountChipV19 === 'function') updateAccountChipV19()
+          } catch {}
+        })()
+      }
+    }
+  }
+  const _prevFloor1C = switchHospitalFloor
+  switchHospitalFloor = function (targetFloor) {
+    _prevFloor1C(targetFloor)
+    if (typeof updateCheckinRemindBarV17 === 'function') updateCheckinRemindBarV17()
+  }
+  setTimeout(() => {
+    try { applyUiLanguage(uiLang) } catch {}
+    syncOneTapLangAndUiV261B()
+    if (typeof updateCheckinRemindBarV17 === 'function') updateCheckinRemindBarV17()
+    if (typeof fetchAndRenderLeaderboardV16 === 'function') void fetchAndRenderLeaderboardV16()
+  }, 400)
 })()
 
 

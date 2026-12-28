@@ -1,3 +1,4 @@
+// [V26_1C_I18N_CLEAN]
 // [V26_1B_I18N_CLEAN]
 export const SUPPORTED_LANGS = ['en', 'vi', 'fr', 'es', 'ja', 'ko']
 export const LANG_STORAGE_KEY = 'lobbymed_ui_lang_v1'
@@ -1167,7 +1168,7 @@ Object.assign(I18N.en, {
   exitConfirmNo: 'Stay in Hospital',
   endConsultTitle: '⚠️ End Consultation Early?',
   endConsultBody: 'Leaving an active consultation early activates a 12-hour check-in cooldown before you can report a new illness. You can still roam, do 2F Lab/X-Ray, Gym, 3F Chapel & 4F Pets.',
-  endConsultYes: '🚪 End & Leave (12h Cooldown)',
+  endConsultYes: '🚪 End Visit',
   endConsultNo: 'Stay in Clinic Room',
   cooldownBannerTitle: '⏳ Check-In Cooldown Active',
   cooldownBannerBody: 'You ended an earlier consultation early. New medical check-ins unlock in {hrs}h {mins}m. Meanwhile, you can earn XP at 2F Lab/X-Ray, Gym, 3F Chapel, or 4F Rooftop Pets!',
@@ -1205,7 +1206,7 @@ Object.assign(I18N.en, {
   utilSectionTitle: '🧰 UTILITIES & SETTINGS',
   warpFloor2Btn: '📸 2F · Lab & X-Ray',
   warpFloor3Btn: '🙏 3F · Prayer Chapel (24h)',
-  warpFloor4Btn: '🐾 4F · Rooftop Rescue Pets (Lv.4 Adopt!)',
+  warpFloor4Btn: '🐾 4F · Rooftop Rescue Pets ',
   editIdBtn: '✏️ Edit Name / Avatar Color',
   reqInHead: '📩 INCOMING REQUESTS',
   reqOutHead: '⏳ SENT REQUESTS',
@@ -1354,7 +1355,7 @@ Object.assign(I18N.en, {
 Object.assign(I18N.vi, {
   checkinPriorityTitle: '🩺 Nhiệm Vụ Chính: Tới Quầy Lễ Tân Check-In & Khai Báo Bệnh',
   checkinPrioritySub: 'Bước quan trọng nhất! Bạn có thể check-in ngay hoặc bấm "Để sau" để đi dạo trước.',
-  checkinLaterBtn: '🚶 Tôi sẽ Check-In sau (Đi dạo trước)',
+  checkinLaterBtn: '🚶 Tôi sẽ Đăng Ký Khám sau (Đi dạo trước)',
   checkinSnoozedToast: '👍 Cứ thoải mái dạo chơi nhé! Nhiệm vụ Check-In Lễ Tân vẫn luôn chờ bạn bất cứ lúc nào.',
   nurseSettingOn: '👩‍⚕️ Y tá 1-1 Mei: Đang đi cùng (Đuổi đi)',
   nurseSettingOff: '👩‍⚕️ Y tá 1-1 Mei: Đang nghỉ (Vẫy gọi lại)',

@@ -714,37 +714,7 @@ function computePlayerLevel(pOrXp) {
   const deliveries = isObj ? Number(pOrXp.deliveriesCount || 0) : 3
   const ebmCount = isObj ? Number(pOrXp.ebmCorrectCount || 0) : 1
 
-  const lv1GateOk = hasCheckedIn || labCount >= 3
-  const lv2GateOk = deliveries >= 2
-  const lv3GateOk = deliveries >= 4 || ebmCount >= 2
-
-  if (n >= 120 && !lv1GateOk) {
-    return {
-      level: 1, nextXp: 120,
-      titleEn: 'New Patient', titleVi: 'Bệnh Nhân Mới',
-      gateLocked: true,
-      gateReasonEn: 'Complete 1 Reception Check-In (or 3 Lab/X-Ray tasks on 2F) to unlock Lv.2!',
-      gateReasonVi: 'Hoàn thành 1 lượt Check-In Lễ Tân (hoặc 3 nhiệm vụ Xét Nghiệm/X-Quang ở 2F) để mở Lv.2!',
-    }
-  }
-  if (n >= 350 && !lv2GateOk) {
-    return {
-      level: 2, nextXp: 350,
-      titleEn: 'Hospital Helper', titleVi: 'Người Bạn Bệnh Viện',
-      gateLocked: true,
-      gateReasonEn: 'Deliver 2 Free Drinks in the 1F ER Ward to graduate to Lv.3!',
-      gateReasonVi: 'Giao 2 ly nước miễn phí tại Phòng Cấp Cứu (1F) để lên Lv.3!',
-    }
-  }
-  if (n >= 1200 && !lv3GateOk) {
-    return {
-      level: 3, nextXp: 1200,
-      titleEn: 'Medical Volunteer', titleVi: 'Tình Nguyện Viên Y Tế',
-      gateLocked: true,
-      gateReasonEn: 'Complete 4 Deliveries or 2 EBM Clinical Charts to reach Lv.4 & adopt a Pet!',
-      gateReasonVi: 'Hoàn thành 4 lượt giao đồ hoặc 2 Bệnh Án EBM để lên Lv.4 nhận nuôi Thú Cưng!',
-    }
-  }
+  // [V26_1C_SINGLE_THRESHOLDS_NO_GATE] Pure XP milestones 120 / 350 / 1200 (zero gateLocked!)
   if (n >= 1200) return { level: 4, nextXp: 2500, titleEn: 'Senior Intern', titleVi: 'Thực Tập Sinh Xuất Sắc', gateLocked: false, gateReasonEn: '', gateReasonVi: '' }
   if (n >= 350) return { level: 3, nextXp: 1200, titleEn: 'Medical Volunteer', titleVi: 'Tình Nguyện Viên Y Tế', gateLocked: false, gateReasonEn: '', gateReasonVi: '' }
   if (n >= 120) return { level: 2, nextXp: 350, titleEn: 'Hospital Helper', titleVi: 'Người Bạn Bệnh Viện', gateLocked: false, gateReasonEn: '', gateReasonVi: '' }
@@ -1299,7 +1269,7 @@ function computeMuseWakeStatus(store) {
     return false
   })
   const occupiedDepts = new Set(pending.map((t) => t.department || 'internal'))
-  // V26 Step 1: Continuous Pax polling active — AI Doctor is ALWAYS on duty (never waiting for 3 patients!)
+  // [V26_1C_NO_AI_COMMENT] Continuous polling active — doctor is always on duty
   const threshold = 1
   const shouldWake = !store.aiPausedGlobal && pending.length >= 1
   return {
@@ -3202,15 +3172,18 @@ const server = createServer(async (req, res) => {
           })
           if (recentJoins.length > 20) recentJoins.shift()
         }
-        // [V26_1B2_HB_CLEAR_LEFT]
+        // [V26_1C_NICK_PERSIST_HB]
         const changed = recordPlayerVisit(store, id, !prev)
+        const prevStoredNick = String(store.playerProfiles?.[id]?.nickname || '')
         const prof = ensurePlayerProfile(store, id, body.nickname || prev?.nickname || 'Visitor')
+        const nickChanged = Boolean(prof.nickname && prof.nickname !== prevStoredNick)
         profileSummary = summarizeProfile(prof)
         let leftCleared = false
         for (const tk of store.tickets || []) {
           if (tk.playerId === id && tk.leftAt && ['waiting', 'called', 'in_consult'].includes(tk.status)) { tk.leftAt = null; leftCleared = true }
+          if (nickChanged && tk.playerId === id && ['waiting', 'called', 'in_consult'].includes(tk.status)) tk.nickname = prof.nickname
         }
-        if (changed || leftCleared) writeStore(store)
+        if (changed || leftCleared || nickChanged) writeStore(store)
       }
       const pendingAlert = store.pendingAlerts?.[id] || null
       return sendJson(res, 200, { ok: true, pendingAlert, trollStrikes: Number(store.trollStrikes?.[id] || 0), profile: profileSummary })
@@ -4081,7 +4054,8 @@ const server = createServer(async (req, res) => {
         const curSess = getAuthorizedPlayerSession(req, urlObj)
         const issuedTok = curSess && curSess.playerId === playerId ? extractPlayerToken(req, urlObj) : issuePlayerToken(playerId, '', playerId.startsWith('guest-'))
         const { clientIp: _cip, ...safeExisting } = activeExisting
-        return sendJson(res, 200, { ticket: safeExisting, playerToken: issuedTok, duplicateMerged: true, queueStatus: computeTicketQueueStatusV261A(store, activeExisting) })
+        // [V26_1C_DEDUP_NO_REWARD] Never double-award XP/coins on duplicate check-in
+        return sendJson(res, 200, { ticket: safeExisting, playerToken: issuedTok, duplicateMerged: true, xpAdded: 0, coinsAdded: 0, profile: summarizeProfile(existingProf), queueStatus: computeTicketQueueStatusV261A(store, activeExisting) })
       }
 
       const num = store.nextTicketNum
@@ -4126,8 +4100,10 @@ const server = createServer(async (req, res) => {
       }
       ticket.messages.push(buildScreeningGreetingMsg(ticket))
       store.tickets.unshift(ticket)
+      // [V26_1C_CHECKIN_REWARD_30_25]
       const ciProf = ensurePlayerProfile(store, playerId, nickname)
       ciProf.hasCheckedIn = true
+      const ciRewardRes = awardPlayerXp(store, playerId, 30, nickname, 25)
       const _ciEvNow = Date.now()
       recentEvents.push({ id: `ev-${randomUUID().slice(0, 8)}`, type: 'checkin', nickname: ticket.nickname, ticketCode: ticket.ticketCode, at: _ciEvNow, expiresAt: _ciEvNow + 14000 })
       if (recentEvents.length > 20) recentEvents.shift()
@@ -4138,7 +4114,7 @@ const server = createServer(async (req, res) => {
       const curSess = getAuthorizedPlayerSession(req, urlObj)
       const issuedTok = curSess && curSess.playerId === playerId ? extractPlayerToken(req, urlObj) : issuePlayerToken(playerId, '', playerId.startsWith('guest-'))
       const { clientIp: _cip, ...safeTicket } = ticket
-      return sendJson(res, 201, { ticket: safeTicket, playerToken: issuedTok, queueStatus: computeTicketQueueStatusV261A(store, ticket) })
+      return sendJson(res, 201, { ticket: safeTicket, playerToken: issuedTok, xpAdded: 30, coinsAdded: 25, profile: ciRewardRes.profile, leveledUp: Boolean(ciRewardRes.leveledUp), queueStatus: computeTicketQueueStatusV261A(store, ticket) })
     }
 
     const ticketMatch = path.match(/^\/api\/ticket\/([a-zA-Z0-9-]+)$/)
@@ -4204,7 +4180,7 @@ const server = createServer(async (req, res) => {
       if (!ticket) return sendJson(res, 404, { error: 'Ticket not found' })
       if (ticket.status === 'called') {
         ticket.status = 'in_consult'
-        startTurnTimer(ticket, TURN_DURATION_MS)
+        // [V26_1C_REENTRY_NO_TIMER] Keep room relaxed without 3-min timer pressure
         ticket.updatedAt = new Date().toISOString()
         writeStore(store)
       }
@@ -4231,8 +4207,8 @@ const server = createServer(async (req, res) => {
           id: `msg-${randomUUID().slice(0, 8)}`,
           role: 'system',
           kind: 'reentry',
-          // [V26_1B_SRV_REENTRY_NO_AI]
-          text: ticket.language === 'vi' ? `Lễ tân đã mời ${ticket.nickname} quay lại phòng — Bác sĩ đang rảnh, mời bạn ngồi vào ghế nhé!` : `Receptionist checked ${ticket.nickname} back in — your doctor is free, please take a seat!`,
+          // [V26_1C_REENTRY_THE_DOCTOR_FREE]
+          text: ticket.language === 'vi' ? `Lễ tân đã mời ${ticket.nickname} quay lại phòng — Bác sĩ đang rảnh, mời bạn ngồi vào ghế nhé!` : `Receptionist checked ${ticket.nickname} back in — the doctor is free, please take a seat at the desk!`,
           at: nowIso,
         })
         ticket.updatedAt = nowIso
@@ -4245,7 +4221,8 @@ const server = createServer(async (req, res) => {
         return sendJson(res, 409, {
           ok: false,
           placement: 'lobby_wait',
-          error: 'The AI Doctor is busy and all 3 waiting chairs inside the room are full right now. Please hang out in the lobby and try again shortly!',
+          // [V26_1C_REENTRY_BUSY_NO_AI]
+          error: ticket.language === 'vi' ? 'Bác sĩ đang bận và 3 ghế chờ trong phòng đã kín. Bạn vui lòng chờ ở sảnh và thử lại sau ít phút nhé!' : 'The doctor is busy and all 3 waiting chairs inside the room are full right now. Please hang out in the lobby and try again shortly!',
         })
       }
       ticket.status = 'in_consult'
@@ -4601,7 +4578,8 @@ const server = createServer(async (req, res) => {
         const ticket = store.tickets.find((t) => t.id === msgMatch[1])
         if (!ticket) return sendJson(res, 404, { error: 'not_found', detail: 'Ticket not found.' })
         if (store.aiPausedGlobal || ticket.aiPaused) {
-          return sendJson(res, 409, { error: 'paused_by_supervisor', detail: 'Supervisor has paused AI Doctor for this case. Wait until resumed.' })
+          // [V26_1C_SUPERVISOR_NO_AI_DOCTOR]
+          return sendJson(res, 409, { error: 'paused_by_supervisor', detail: 'Supervisor has paused doctor automation for this case. Wait until resumed.' })
         }
         const nowIso = new Date().toISOString()
         const messageId = `msg-${randomUUID().slice(0, 8)}`
@@ -4959,7 +4937,8 @@ const server = createServer(async (req, res) => {
           count: enriched.length,
           aiPausedGlobal: Boolean(store.aiPausedGlobal),
           aiDoctorActivity: aiAct,
-          desks: [{ id: 'desk-1', name: 'Bàn #1 · Bác Sĩ AI (Muse)', activity: aiAct, paused: Boolean(store.aiPausedGlobal) }],
+          // [V26_1C_DESK_NO_AI_DOCTOR]
+          desks: [{ id: 'desk-1', name: 'Bàn #1 · Bác Sĩ Trực', activity: aiAct, paused: Boolean(store.aiPausedGlobal) }],
           sideChairs: getOccupiedSideChairs(store),
           museWake: computeMuseWakeStatus(store),
           wardBeds: buildWardBedsState(store),

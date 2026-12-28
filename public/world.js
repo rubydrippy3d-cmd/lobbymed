@@ -2557,9 +2557,12 @@ export function buildHospitalWorld(rootScene) {
     if (typeof lockerTag !== 'undefined' && lockerTag) updateSpriteText(lockerTag, isVi ? '👕 Đồng Phục & Khăn (Free)' : '👕 Uniform & Towels (Free)', 'rgba(15,118,110,0.92)', '#ffffff')
     if (typeof xrTag !== 'undefined' && xrTag) updateSpriteText(xrTag, isVi ? '📸 X-QUANG & CT (+15 XP)' : '📸 X-RAY & CT (+15 XP)', 'rgba(27,58,87,0.94)', '#bae6fd')
     if (typeof chapelSign !== 'undefined' && chapelSign) updateSpriteText(chapelSign, isVi ? '🙏 NHÀ NGUYỆN · ẨN DANH 24H' : '🙏 PRAYER CHAPEL · 24H ANONYMOUS', 'rgba(120,53,15,0.94)', '#fef3c7')
+    // [V26_1C_F2_SIGNS_VI_MAP]
+    const F2_VI_MAP = { lab: 'XÉT NGHIỆM MÁU', blood: 'XÉT NGHIỆM MÁU', pharmacy: 'NHÀ THUỐC', ultrasound: 'SIÊU ÂM 4D', ecg: 'ĐIỆN TIM ECG', physio: 'VẬT LÝ TRỊ LIỆU', library: 'THƯ VIỆN Y KHOA', xray: 'X-QUANG & CT', 'BLOOD LAB': 'XÉT NGHIỆM MÁU', 'PHARMACY': 'NHÀ THUỐC', 'ULTRASOUND': 'SIÊU ÂM 4D', 'PHYSIO': 'VẬT LÝ TRỊ LIỆU', 'LIBRARY': 'THƯ VIỆN Y KHOA', 'ECG': 'ĐIỆN TIM ECG' }
     if (typeof f2TaskVisualsV261B !== 'undefined') {
       f2TaskVisualsV261B.forEach(({ tk, sign, lbl, staffAv }) => {
-        const tag = isVi ? (tk.tagVi || tk.tagEn) : tk.tagEn
+        const rawKey = String(tk.tagEn || '').trim().toUpperCase()
+        const tag = isVi ? (tk.tagVi || F2_VI_MAP[tk.id] || F2_VI_MAP[rawKey] || tk.tagEn) : tk.tagEn
         swapMeshMap(sign, makeSignTexture(tag, '', tk.color, '#ffffff'))
         updateSpriteText(lbl, `${tk.icon} ${tag} (+${tk.xp} XP)`, 'rgba(31,26,23,0.9)', '#ffd166')
         if (staffAv?.nameTag) {
