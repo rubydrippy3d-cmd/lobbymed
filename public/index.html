@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261d" />
+  <link rel="stylesheet" href="/styles.css?v=261d2" />
   <script type="importmap">
   {
     "imports": {
@@ -148,6 +148,10 @@
       display: inline-flex; align-items: center; justify-content: center;
     }
     #pager-summary-badge-v261d.hidden { display: none !important; }
+    /* [V26_1D2_FUN3_NO_OVERLAP] Push Fun3 below top Urgent Banner so zero collision with banner or bottom-left Zone Pill */
+    #fun3-card {
+      top: 118px !important; left: 12px !important; z-index: 33 !important;
+    }
     /* Keep Zone Pill neatly at bottom-left so it NEVER collides with top-left 3 Fun Things card or top Urgent Banner */
     #zone-guide-pill {
       top: auto !important; bottom: 72px !important; left: 12px !important;
@@ -170,6 +174,7 @@
       background: #fef08a; color: #134e4a; border-color: #fde047;
     }
     @media (max-width: 680px) {
+      #fun3-card { top: 106px !important; left: 8px !important; max-width: 210px !important; }
       #zone-guide-pill { bottom: 68px !important; left: 8px !important; max-width: calc(100vw - 126px) !important; font-size: 11px !important; }
       #player-pop-card { bottom: 138px !important; }
       #v261d-pager-dock { gap: 5px; }
@@ -304,7 +309,7 @@
         </div>
         <div class="xp-bar-track"><div id="guide-xp-fill" class="xp-bar-fill" style="width:0%;"></div></div>
         <div id="guide-next-goal" style="font-size:11.5px;color:#d9f3ef;line-height:1.4;">Next goal: Reach 120 XP for Lv.2 · 350 XP for Lv.3 · 1200 XP for Lv.4!</div>
-        <div id="guide-milestones-v261d"><span class="v261d-ms-chip is-hit">Lv.1 · 0</span><span class="v261d-ms-chip">Lv.2 · 120 XP</span><span class="v261d-ms-chip">Lv.3 · 350 XP</span><span class="v261d-ms-chip">Lv.4 · 1200 XP</span></div>
+        <div id="guide-milestones-v261d"><span class="v261d-ms-chip is-hit">Lv.1 · 0 XP</span><span class="v261d-ms-chip">Lv.2 · 120 XP</span><span class="v261d-ms-chip">Lv.3 · 350 XP</span><span class="v261d-ms-chip">Lv.4 · 1200 XP</span></div>
       </div>
       <button id="btn-replay-story" type="button" class="btn btn-amber" style="width:100%;padding:8px 10px;font-size:12.5px;" data-i18n="replayStoryBtn">📖 Replay Nurse Intro &amp; Mission</button>
       <div style="font-size:11.5px;font-weight:800;color:var(--teal-dark);margin-top:2px;" data-i18n="storyboardHead">📖 YOUR SUNNYCARE STORYBOARD</div>
@@ -1086,7 +1091,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261d"></script>
+  <script type="module" src="/game.js?v=261d2"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>

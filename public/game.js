@@ -1,4 +1,4 @@
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261d'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261d2'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -12,7 +12,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261d'
+} from '/i18n.js?v=261d2'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -58,7 +58,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261d'
+} from '/world.js?v=261d2'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -795,6 +795,11 @@ document.getElementById('btn-submit-checkin').onclick = async () => {
   session.m1DeadlineAt = 0
   saveSession()
   updateSpriteText(me.nameTag, `#${session.ticketCode} ${session.nickname}`, 'rgba(255,255,255,0.95)', '#1f1a17')
+  // [V26_1D2_CLEAN_OLD_CHAT_ON_CHECKIN] Wipe any previous ticket chat/summary/birthyear before opening new ticket
+  window.__consultOpenAnywhereV261A = false; consultMinimized = false; lastAdviceSeen = ''
+  const _oldChatBox1D2 = document.getElementById('chat-box'); if (_oldChatBox1D2) _oldChatBox1D2.innerHTML = ''
+  ;['modal-summary', 'modal-active-ticket-v261a', 'modal-receptionist', 'modal-lab'].forEach((id) => document.getElementById(id)?.classList.add('hidden'))
+  const _byNew1D2 = document.getElementById('room-birthyear'); if (_byNew1D2) { _byNew1D2.value = ''; _byNew1D2.placeholder = 'YYYY' }
   // [V26_1C_CHECKIN_REWARD_AND_HIDE_BANNER]
   document.getElementById('modal-checkin').classList.add('hidden')
   document.getElementById('checkin-remind-bar')?.classList.add('hidden')
@@ -3591,6 +3596,15 @@ async function executeEndConsultSession() {
     urineQuest = { active: false, collected: false, deadlineAt: 0 }
     document.getElementById('urine-quest-pill').classList.add('hidden')
     exitExamRoom()
+    // [V26_1D2_CLEAN_END_VISIT_NAMEPLATE_CHAT] Clear old #A00X nameplate, bandage, chat DOM, summary modal & pager state
+    window.__consultOpenAnywhereV261A = false; window.__lastQueueStatusV261A = null; consultMinimized = false; lastAdviceSeen = ''
+    try { applyBandage(me, 'none') } catch {}
+    try { updateSpriteText(me.nameTag, session.nickname || t('you'), 'rgba(255,255,255,0.95)', '#1f1a17') } catch {}
+    const _endChatBox = document.getElementById('chat-box'); if (_endChatBox) _endChatBox.innerHTML = ''
+    const _endBy = document.getElementById('room-birthyear'); if (_endBy) { _endBy.value = ''; _endBy.placeholder = 'YYYY' }
+    ;['consult-panel', 'modal-summary', 'modal-active-ticket-v261a', 'modal-receptionist', 'doctor-pager-pill', 'btn-pager-summary-v261d', 'btn-chat-summary-v261d'].forEach((id) => document.getElementById(id)?.classList.add('hidden'))
+    if (typeof updateDoctorPagerV26 === 'function') updateDoctorPagerV26()
+    if (typeof window.syncSummaryTriggersV261D === 'function') window.syncSummaryTriggersV261D()
     // [V26_1C_END_VISIT_TOAST_NO_12H]
     showToast(uiLang === 'vi' ? '🚪 Đã kết thúc phiên khám. Bạn có thể tiếp tục dạo chơi hoặc đăng ký khám lại bất cứ lúc nào!' : '🚪 Visit ended. You can keep exploring SunnyCare or check in again anytime!', 4200)
     updateMissionHud()
@@ -8621,7 +8635,7 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     if (!wrap) return
     const lvl = Number(playerProfile?.level || 1)
     const steps = [
-      { l: 1, txt: 'Lv.1 · 0' },
+      { l: 1, txt: 'Lv.1 · 0 XP' },
       { l: 2, txt: 'Lv.2 · 120 XP' },
       { l: 3, txt: 'Lv.3 · 350 XP' },
       { l: 4, txt: 'Lv.4 · 1200 XP' },
@@ -8705,7 +8719,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       if (!obj.isSprite || !obj.material) return
       if (obj.material.depthTest !== true) { obj.material.depthTest = true; obj.material.needsUpdate = true }
       if (obj.material.depthWrite !== false) { obj.material.depthWrite = false; obj.material.needsUpdate = true }
-      if (obj.renderOrder > 2) obj.renderOrder = 2
+      // [V26_1D2_SCREEN_SPACE_CLAMP]
+      if (obj.renderOrder !== 0) obj.renderOrder = 0
 
       let p = obj.parent, ancestorHidden = false
       while (p) { if (p.visible === false) { ancestorHidden = true; break } p = p.parent }
@@ -8730,13 +8745,16 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         }
         const baseH = obj.userData._v261dBaseH
         if (baseH) {
+          // [V26_1D2_PERSPECTIVE_CAP] Mathematical screen-space cap: <=5.2% viewport height in POV, <=6.2% normal (zero Reception/POV bloat!)
+          const vFovRad = (Number(camera.fov || 50) * Math.PI) / 180
+          const visH = 2 * Math.max(0.7, dist) * Math.tan(vFovRad / 2)
+          const isPovNow = Boolean(camCtrl?.state?.povMode)
           const aspect = map.image.width / Math.max(1, map.image.height)
-          const maxW = 2.25
-          let effH = baseH
+          let effH = Math.min(baseH, visH * (isPovNow ? 0.052 : 0.062))
+          const maxW = Math.min(2.15, visH * (isPovNow ? 0.24 : 0.30))
           let effW = effH * aspect
           if (effW > maxW) { effW = maxW; effH = maxW / Math.max(0.5, aspect) }
-          const closeK = dist < 6.5 ? Math.max(0.54, dist / 6.5) : 1.0
-          obj.scale.set(effW * closeK, effH * closeK, 1)
+          obj.scale.set(effW, effH, 1)
         }
       }
     })
@@ -8744,6 +8762,20 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   window.enforceNameplateOcclusionAndClampV261D = enforceNameplateOcclusionAndClampV261D
   setInterval(enforceNameplateOcclusionAndClampV261D, 180)
   setTimeout(enforceNameplateOcclusionAndClampV261D, 250)
+  // [V26_1D2_BIRTHYEAR_GUARD] Guarantee room-birthyear is blank on every profile/ticket
+  var lastBirthTktId1D2 = ''
+  const _prevRenderConsult1D2 = renderConsultHud
+  renderConsultHud = function () {
+    _prevRenderConsult1D2()
+    const byEl = document.getElementById('room-birthyear')
+    if (byEl) {
+      byEl.placeholder = 'YYYY'
+      const curId = String(ticketData?.id || '')
+      if (curId !== lastBirthTktId1D2) { lastBirthTktId1D2 = curId; byEl.value = '' }
+      if (!ticketData?.intake?.birth_year && byEl.value === '1998') byEl.value = ''
+    }
+    if (typeof window.syncSummaryTriggersV261D === 'function') window.syncSummaryTriggersV261D()
+  }
   setTimeout(syncSummaryTriggersV261D, 500)
 })()
 
