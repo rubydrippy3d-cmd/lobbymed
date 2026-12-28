@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261d2" />
+  <link rel="stylesheet" href="/styles.css?v=261d3" />
   <script type="importmap">
   {
     "imports": {
@@ -149,9 +149,11 @@
     }
     #pager-summary-badge-v261d.hidden { display: none !important; }
     /* [V26_1D2_FUN3_NO_OVERLAP] Push Fun3 below top Urgent Banner so zero collision with banner or bottom-left Zone Pill */
+    /* [V26_1D3_FUN3_SPACING] Clear top Urgent Banner & bottom-left Zone Pill cleanly */
     #fun3-card {
-      top: 118px !important; left: 12px !important; z-index: 33 !important;
+      top: 124px !important; left: 12px !important; z-index: 33 !important; max-width: 232px !important;
     }
+    #guide-milestones-v261d { display: flex !important; flex-wrap: wrap !important; gap: 4px !important; margin-top: 6px !important; }
     /* Keep Zone Pill neatly at bottom-left so it NEVER collides with top-left 3 Fun Things card or top Urgent Banner */
     #zone-guide-pill {
       top: auto !important; bottom: 72px !important; left: 12px !important;
@@ -1091,7 +1093,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261d2"></script>
+  <script type="module" src="/game.js?v=261d3"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>
@@ -1353,6 +1355,29 @@
       </div>
       <div id="lost-q-text" style="font-size:14px;font-weight:700;color:#0f172a;margin:8px 0 12px;"></div>
       <div id="lost-q-opts" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+  <!-- [V26_1D3_DOCTOR_BRIEF_MODAL] Informational Specialist Brief (ZERO Doctolib link while permission_status=not_contacted) -->
+  <div id="modal-doctor-brief-v261d3" class="modal-backdrop hidden" style="z-index:95;">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-head" style="align-items:flex-start;gap:10px;">
+        <div>
+          <div id="docbrief-role-tag" style="display:inline-block;padding:2px 9px;border-radius:999px;background:#eef9f7;color:#0f766e;font-size:11px;font-weight:800;margin-bottom:5px;">🩺 Specialist</div>
+          <h2 id="docbrief-name" style="margin:0;font-size:18px;line-height:1.25;">Doctor</h2>
+          <div id="docbrief-sub" style="font-size:12.5px;color:var(--muted);font-weight:700;margin-top:3px;"></div>
+        </div>
+        <button id="btn-close-docbrief-v261d3" type="button" class="btn" style="padding:4px 10px;font-size:12px;font-weight:800;flex-shrink:0;" aria-label="Close">✕</button>
+      </div>
+      <div id="docbrief-badges" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px;"></div>
+      <div style="background:#faf7f2;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;">
+        <div id="docbrief-hl-label" style="font-size:11px;font-weight:800;color:var(--teal-dark);text-transform:uppercase;letter-spacing:0.3px;margin-bottom:5px;">PUBLIC SPECIALTY HIGHLIGHTS</div>
+        <div id="docbrief-bio" style="font-size:13.5px;line-height:1.55;color:#1f1a17;"></div>
+      </div>
+      <p id="docbrief-note" style="margin:0 0 12px;font-size:11.5px;color:var(--muted);line-height:1.45;"></p>
+      <div style="display:flex;gap:8px;">
+        <button id="btn-docbrief-checkin-v261d3" type="button" class="btn btn-teal" style="flex:1;padding:10px 12px;font-size:13px;font-weight:800;">🩺 Check In / Share Symptoms</button>
+        <button id="btn-docbrief-ok-v261d3" type="button" class="btn" style="padding:10px 14px;font-size:13px;">Close</button>
+      </div>
     </div>
   </div>
 </body>

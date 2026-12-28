@@ -1,6 +1,6 @@
 // [V26_1D_WORLD_SPRITE_OCCLUSION]
 import * as THREE from 'three'
-import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js'
+import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=261d3'
 
 // --- CRISP CANVAS-TEXTURE SPRITES ---
 function disposeAndSetMap(sprite, canvas) {
@@ -6639,6 +6639,8 @@ export function buildHospitalWorld(rootScene) {
     deptDoors,
     deptDoctors,
     doorPivot: deptDoors.internal.pivot,
+    // [V26_1D3_WORLD_EXPORTS]
+    floor1Group, floor2Group, clickablesByFloor, deptDoctors, surgDocs: typeof surgDocs !== 'undefined' ? surgDocs : [],
     aiDoctorAvatar: deptDoctors.internal.avatar,
     animateAiDoctor,
     animateDepartmentDoors,

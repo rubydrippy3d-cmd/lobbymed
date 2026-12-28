@@ -1,4 +1,5 @@
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261d2'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261d3'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261d3'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -12,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261d2'
+} from '/i18n.js?v=261d3'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -58,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261d2'
+} from '/world.js?v=261d3'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -8778,6 +8779,379 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   }
   setTimeout(syncSummaryTriggersV261D, 500)
 })()
+
+// [V26_1D3_HARDENING_AND_REAL_DOCTORS]
+;(function initV261D3HardeningAndDoctors() {
+  // -------------------------------------------------------------------------
+  // PART A: 1D3 HARDENING (Summary guard, 60fps POV nameplate clamp, Guide 4 chips, Birthyear, End Visit)
+  // -------------------------------------------------------------------------
+  window.__allowManualSummaryV261D3 = false
+  if (typeof openSummaryModal === 'function') {
+    const _rawOpenSum1D3 = openSummaryModal
+    openSummaryModal = function () {
+      if (!window.__allowManualSummaryV261D3) return
+      return _rawOpenSum1D3.apply(this, arguments)
+    }
+  }
+  const _pSum1D3 = document.getElementById('btn-pager-summary-v261d')
+  const _cSum1D3 = document.getElementById('btn-chat-summary-v261d')
+  function triggerManualSummary1D3() {
+    if (!ticketData?.clinicAdvice) return
+    try { localStorage.setItem('sunnycare_v261d_sumopened_' + String(ticketData.id || ''), String(ticketData.clinicAdvice.advisedAt || '1')) } catch {}
+    window.__allowManualSummaryV261D3 = true
+    try { openSummaryModal() } finally { window.__allowManualSummaryV261D3 = false }
+    const docLink = document.getElementById('btn-sum-doctolib')
+    if (docLink) docLink.textContent = uiLang === 'vi' ? '🔎 Tìm bác sĩ chuyên khoa thật trên Doctolib ↗' : '🔎 Find a Real Specialist on Doctolib ↗'
+    if (typeof window.syncSummaryTriggersV261D === 'function') window.syncSummaryTriggersV261D()
+  }
+  if (_pSum1D3) _pSum1D3.onclick = triggerManualSummary1D3
+  if (_cSum1D3) _cSum1D3.onclick = triggerManualSummary1D3
+
+  // Prevent syncRoomPanels from ever unhiding #urgent-banner with Upload Lab / Doctolib for awaiting_labs/report_ready/completed
+  if (typeof syncRoomPanels === 'function') {
+    const _prevSyncRooms1D3 = syncRoomPanels
+    syncRoomPanels = function () {
+      _prevSyncRooms1D3()
+      const st = ticketData?.status
+      if (!inExamRoom && (st === 'awaiting_labs' || st === 'report_ready' || st === 'completed')) {
+        document.getElementById('urgent-banner')?.classList.add('hidden')
+        document.getElementById('act-upload-lab-hud')?.remove()
+      }
+      if (typeof window.syncSummaryTriggersV261D === 'function') window.syncSummaryTriggersV261D()
+    }
+  }
+
+  // Force #modal-summary hidden on boot/reload
+  document.getElementById('modal-summary')?.classList.add('hidden')
+
+  // Guarantee Guide ALWAYS renders all 4 milestone chips in EN & VI on real UI
+  function ensureGuideChips1D3() {
+    const goalEl = document.getElementById('guide-next-goal')
+    let wrap = document.getElementById('guide-milestones-v261d')
+    if (!wrap && goalEl && goalEl.parentNode) {
+      wrap = document.createElement('div')
+      wrap.id = 'guide-milestones-v261d'
+      goalEl.insertAdjacentElement('afterend', wrap)
+    }
+    if (!wrap) return
+    const lvl = Number(playerProfile?.level || 1)
+    const steps = [
+      { l: 1, txt: 'Lv.1 · 0 XP' },
+      { l: 2, txt: 'Lv.2 · 120 XP' },
+      { l: 3, txt: 'Lv.3 · 350 XP' },
+      { l: 4, txt: 'Lv.4 · 1200 XP' },
+    ]
+    wrap.innerHTML = steps.map((s) => `<span class="v261d-ms-chip ${lvl >= s.l ? 'is-hit' : ''}">${s.txt}</span>`).join('')
+  }
+  const _prevGuide1D3 = renderLiveTaskGuidance
+  renderLiveTaskGuidance = function () { _prevGuide1D3(); ensureGuideChips1D3() }
+  const _prevSyncLvl1D3 = syncPersonalLevelHud
+  syncPersonalLevelHud = function () { _prevSyncLvl1D3(); ensureGuideChips1D3() }
+  ;['btn-toggle-manual', 'hud-level'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', () => setTimeout(ensureGuideChips1D3, 30))
+  })
+  ensureGuideChips1D3()
+
+  // Strictly purge 1998 placeholder/value on room-birthyear
+  function purgeBirthYear1998() {
+    const by = document.getElementById('room-birthyear')
+    if (!by) return
+    by.removeAttribute('data-i18n-ph')
+    by.placeholder = 'YYYY'
+    if (by.value === '1998' || (!ticketData?.intake?.birth_year && !document.activeElement?.isSameNode?.(by))) {
+      if (!ticketData?.intake?.birth_year && by.value === '1998') by.value = ''
+    }
+  }
+  purgeBirthYear1998()
+
+  // Send immediate heartbeat clearing ticketCode on End Visit so remote nameplates clear too
+  const _endYesBtn1D3 = document.getElementById('btn-end-consult-yes')
+  if (_endYesBtn1D3) {
+    _endYesBtn1D3.addEventListener('click', () => {
+      setTimeout(() => {
+        if (!session.ticketId) {
+          try { updateSpriteText(me.nameTag, session.nickname || t('you'), 'rgba(255,255,255,0.95)', '#1f1a17') } catch {}
+          void fetch('/api/lobby/heartbeat', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ playerId: session.playerId, role: 'patient', nickname: session.nickname || 'Visitor', ticketCode: '', color: selectedColor, inRoom: false, x: me?.group?.position?.x || 0, z: me?.group?.position?.z || 4.5, level: playerProfile?.level || 1, floor: currentFloor }),
+          }).catch(() => {})
+        }
+      }, 350)
+    })
+  }
+
+  // Clear old chat cleanly the moment user clicks Submit Check-In
+  document.getElementById('btn-submit-checkin')?.addEventListener('click', () => {
+    const cb = document.getElementById('chat-box'); if (cb) cb.innerHTML = ''
+    const by = document.getElementById('room-birthyear'); if (by) { by.value = ''; by.placeholder = 'YYYY' }
+  }, true)
+
+  // -------------------------------------------------------------------------
+  // PART B: REAL DOCTOR NPC ROSTER (39 profiles: 10 Surgery + Anesthesia + 13x2 Clinics)
+  // -------------------------------------------------------------------------
+  const rosterById = new Map((DOCTOR_NPC_ROSTER_V2 || []).map((d) => [d.id, d]))
+  const realDoctorActors = []
+  const realDoctorMeshesByFloor = { 1: [], 2: [], 3: [], 4: [] }
+  let activeBriefDocId = ''
+
+  function formatDoctorNameplateV261D3(doc, isVi) {
+    let nm = String(doc.name || '')
+    if (isVi) nm = nm.replace(/^Pr\s+/i, 'GS. ').replace(/^Dr\s+/i, 'BS. ')
+    const icon = doc.room === 'surgery_room' ? '🔪' : doc.room === 'surgery_support_anesthesia' ? '💉' : '🩺'
+    return `${icon} ${nm}`
+  }
+
+  function renderDoctorBriefModalV261D3(doc) {
+    if (!doc) return
+    const isVi = uiLang === 'vi'
+    const roleTag = document.getElementById('docbrief-role-tag')
+    const nameEl = document.getElementById('docbrief-name')
+    const subEl = document.getElementById('docbrief-sub')
+    const badgesEl = document.getElementById('docbrief-badges')
+    const hlLbl = document.getElementById('docbrief-hl-label')
+    const bioEl = document.getElementById('docbrief-bio')
+    const noteEl = document.getElementById('docbrief-note')
+    const ciBtn = document.getElementById('btn-docbrief-checkin-v261d3')
+    const okBtn = document.getElementById('btn-docbrief-ok-v261d3')
+
+    const isSurg = doc.room === 'surgery_room'
+    const isAnes = doc.room === 'surgery_support_anesthesia'
+    if (roleTag) roleTag.textContent = isSurg ? (isVi ? '🔪 Bác sĩ Phẫu thuật' : '🔪 Surgical Specialist') : isAnes ? (isVi ? '💉 Gây mê Hồi sức' : '💉 Anesthesiology Support') : (isVi ? '🩺 Bác sĩ Chuyên khoa' : '🩺 Clinic Specialist')
+    if (nameEl) nameEl.textContent = doc.name
+    if (subEl) subEl.textContent = `${isVi ? doc.specVi : doc.specEn} · ${doc.city}`
+
+    // Badges: Verified experience ONLY for the 3 verified profiles (Chapelon 15+, d'Arailh 15+, Vranic 30), else OMITTED!
+    const chips = []
+    if (doc.exp === '15+') chips.push(`<span style="padding:3px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:800;">⭐ ${isVi ? 'Hơn 15 năm kinh nghiệm' : '15+ years experience'}</span>`)
+    else if (doc.exp === '30') chips.push(`<span style="padding:3px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:800;">⭐ ${isVi ? '30 năm kinh nghiệm' : '30 years experience'}</span>`)
+    if (Array.isArray(doc.langs) && doc.langs.length) {
+      chips.push(`<span style="padding:3px 9px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:11.5px;font-weight:700;">🌐 ${escapeHtml(doc.langs.join(' · '))}</span>`)
+    }
+    if (badgesEl) {
+      badgesEl.innerHTML = chips.join('')
+      badgesEl.classList.toggle('hidden', chips.length === 0)
+    }
+    if (hlLbl) hlLbl.textContent = isVi ? 'THÔNG TIN CHUYÊN KHOA & ĐIỂM NỔI BẬT' : 'SPECIALTY BIO & PUBLIC HIGHLIGHTS'
+    if (bioEl) bioEl.textContent = isVi ? doc.bioVi : doc.bioEn
+    // STRICTLY NO Doctolib link/button while permission_status !== 'approved' or click_enabled !== true!
+    if (noteEl) noteEl.textContent = isVi
+      ? 'Hồ sơ giới thiệu chuyên khoa mang tính tham khảo giúp bạn hiểu rõ lĩnh vực từng bác sĩ tại SunnyCare. Bạn có thể đăng ký khám tại Lễ Tân để chia sẻ triệu chứng.'
+      : 'Specialty brief for educational orientation at SunnyCare so you feel comfortable before sharing your symptoms at Reception.'
+    if (ciBtn) ciBtn.textContent = session.ticketId ? (isVi ? '💬 Mở Khung Chat Khám' : '💬 Open My Clinic Chat') : (isVi ? '🩺 Đăng Ký Khám Tại Lễ Tân' : '🩺 Check In at Reception')
+    if (okBtn) okBtn.textContent = isVi ? 'Đóng' : 'Close'
+  }
+
+  function openRealDoctorBriefV261D3(docId) {
+    const doc = rosterById.get(String(docId || ''))
+    if (!doc) return
+    activeBriefDocId = doc.id
+    renderDoctorBriefModalV261D3(doc)
+    document.getElementById('modal-doctor-brief-v261d3')?.classList.remove('hidden')
+  }
+  window.openRealDoctorBriefV261D3 = openRealDoctorBriefV261D3
+
+  const briefModalEl = document.getElementById('modal-doctor-brief-v261d3')
+  const closeBrief = () => { activeBriefDocId = ''; briefModalEl?.classList.add('hidden') }
+  document.getElementById('btn-close-docbrief-v261d3')?.addEventListener('click', closeBrief)
+  document.getElementById('btn-docbrief-ok-v261d3')?.addEventListener('click', closeBrief)
+  briefModalEl?.addEventListener('click', (e) => { if (e.target === briefModalEl) closeBrief() })
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && briefModalEl && !briefModalEl.classList.contains('hidden')) closeBrief() })
+  document.getElementById('btn-docbrief-checkin-v261d3')?.addEventListener('click', () => {
+    closeBrief()
+    if (session.ticketId && typeof window.openConsultChatAnywhereV261A === 'function') window.openConsultChatAnywhereV261A()
+    else if (typeof openCheckinModal === 'function') openCheckinModal()
+  })
+
+  // Spawn all 37 active 3D real doctor NPCs (10 Surgery + 1 Anesthesia + 13x2 Clinics) without touching 3D geometry!
+  function spawnRealDoctorNpcsV261D3() {
+    const f1 = world?.floor1Group || scene?.children?.[0]
+    const f2 = world?.floor2Group || scene?.children?.[1]
+    if (!f1 || !f2 || typeof createAvatar !== 'function') return
+
+    // Hide generic placeholder dummies in Surgery & 5 1F Clinics (keep objects alive in memory so animateAiDoctor never breaks)
+    try {
+      if (Array.isArray(world?.surgDocs)) world.surgDocs.forEach((sd) => { if (sd?.av?.group) sd.av.group.visible = false })
+      if (world?.deptDoctors) {
+        const vals = world.deptDoctors instanceof Map ? Array.from(world.deptDoctors.values()) : Object.values(world.deptDoctors)
+        vals.forEach((dd) => { if (dd?.avatar?.group) dd.avatar.group.visible = false })
+      }
+    } catch {}
+
+    const isVi = uiLang === 'vi'
+    let idxCounter = 0
+    for (const [docId, plan] of Object.entries(DOCTOR_ROOM_PLANS_V2 || {})) {
+      const doc = rosterById.get(docId)
+      if (!doc || !Array.isArray(plan.wps) || plan.wps.length < 2) continue
+      const grpTarget = plan.floor === 2 ? f2 : f1
+      const av = createAvatar(plan.col || '#0d9488', formatDoctorNameplateV261D3(doc, isVi), 'doctor')
+      const wp0 = plan.wps[0]
+      av.group.position.set(wp0[0], 0, wp0[1])
+      if (av.nameTag?.sprite?.material) {
+        av.nameTag.sprite.material.depthTest = true
+        av.nameTag.sprite.material.depthWrite = false
+        av.nameTag.sprite.renderOrder = 0
+      }
+      ;[av.hitBox, av.body, av.head, av.nameTag?.sprite].forEach((m) => {
+        if (!m) return
+        m.userData = { ...(m.userData || {}), interact: 'real_doctor_npc', doctorId: doc.id, realDoctorId: doc.id }
+        if (m !== av.nameTag?.sprite) {
+          if (world?.clickablesByFloor?.[plan.floor]) world.clickablesByFloor[plan.floor].push(m)
+          realDoctorMeshesByFloor[plan.floor].push(m)
+        }
+      })
+      grpTarget.add(av.group)
+      realDoctorActors.push({
+        doc, plan, av,
+        wpIdx: idxCounter % plan.wps.length,
+        pauseUntil: performance.now() + 800 + (idxCounter * 310) % 2400,
+        nextShoutAt: performance.now() + 5000 + (idxCounter * 1900) % 14000,
+        speed: 0.92 + ((idxCounter % 5) * 0.09),
+      })
+      idxCounter += 1
+    }
+    window.__realDoctorActorsCountV261D3 = realDoctorActors.length
+  }
+  spawnRealDoctorNpcsV261D3()
+
+  // Hook handleInteract + canvas short-click raycaster so clicking ANY real doctor NPC opens brief immediately
+  if (typeof handleInteract === 'function') {
+    const _prevHI1D3 = handleInteract
+    handleInteract = function (kind, deptId, extra) {
+      if (kind === 'real_doctor_npc') { openRealDoctorBriefV261D3(extra?.doctorId || extra?.realDoctorId || deptId); return }
+      return _prevHI1D3.apply(this, arguments)
+    }
+  }
+  const _docRay1D3 = new THREE.Raycaster()
+  const _docPtr1D3 = new THREE.Vector2()
+  let _downX1D3 = 0, _downY1D3 = 0
+  const _canvasWrap1D3 = document.getElementById('canvas-wrap')
+  if (_canvasWrap1D3) {
+    _canvasWrap1D3.addEventListener('pointerdown', (e) => { _downX1D3 = e.clientX; _downY1D3 = e.clientY }, true)
+    _canvasWrap1D3.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - _downX1D3, e.clientY - _downY1D3) > 7) return
+      const meshes = realDoctorMeshesByFloor[currentFloor]
+      if (!meshes?.length || !camera) return
+      const rect = _canvasWrap1D3.getBoundingClientRect()
+      _docPtr1D3.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
+      _docPtr1D3.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
+      _docRay1D3.setFromCamera(_docPtr1D3, camera)
+      const hits = _docRay1D3.intersectObjects(meshes, false)
+      if (hits.length && hits[0].object?.userData?.realDoctorId) {
+        openRealDoctorBriefV261D3(hits[0].object.userData.realDoctorId)
+      }
+    }, false)
+  }
+
+  // Sync all 37 doctor nameplates + open brief modal immediately on EN/VI language switch
+  const _prevLang1D3 = applyUiLanguage
+  applyUiLanguage = function (newLang) {
+    _prevLang1D3(newLang)
+    const isVi = uiLang === 'vi'
+    realDoctorActors.forEach((a) => {
+      if (a.av?.nameTag) updateSpriteText(a.av.nameTag, formatDoctorNameplateV261D3(a.doc, isVi), 'rgba(42,157,143,0.95)', '#ffffff')
+    })
+    if (activeBriefDocId && briefModalEl && !briefModalEl.classList.contains('hidden')) {
+      renderDoctorBriefModalV261D3(rosterById.get(activeBriefDocId))
+    }
+    ensureGuideChips1D3()
+    purgeBirthYear1998()
+  }
+
+  // 60fps animation loop: (1) smooth living doctor patrols & care actions + (2) flicker-free screen-space nameplate clamp
+  const SURG_LINES_EN = ['🩺 Checking OR vitals', '📋 Reviewing surgical plan', '🩹 Patient care check', '✨ Ready to assist']
+  const SURG_LINES_VI = ['🩺 Kiểm tra chỉ số mổ', '📋 Xem kế hoạch phẫu thuật', '🩹 Chăm sóc bệnh nhân', '✨ Sẵn sàng hỗ trợ']
+  const CLIN_LINES_EN = ['🩺 Reviewing chart', '💬 Here to listen', '📋 Checking symptoms', '✨ Welcome to our clinic']
+  const CLIN_LINES_VI = ['🩺 Đang xem hồ sơ', '💬 Luôn sẵn sàng lắng nghe', '📋 Kiểm tra triệu chứng', '✨ Chào mừng đến phòng khám']
+  const _tmpPos1D3 = new THREE.Vector3()
+  let _lastFrame1D3 = performance.now()
+
+  function tick1D3Frame(nowMs) {
+    const dt = Math.min(0.08, Math.max(0.004, (nowMs - _lastFrame1D3) / 1000))
+    _lastFrame1D3 = nowMs
+    const tSec = nowMs * 0.001
+    const isVi = uiLang === 'vi'
+
+    // 1) Animate all active real doctor NPCs on the current floor (never frozen!)
+    for (let i = 0; i < realDoctorActors.length; i++) {
+      const a = realDoctorActors[i]
+      if (a.plan.floor !== currentFloor) continue
+      const wps = a.plan.wps
+      const tgt = wps[a.wpIdx]
+      const pos = a.av.group.position
+      let moving = false
+      if (nowMs >= a.pauseUntil) {
+        const dx = tgt[0] - pos.x, dz = tgt[1] - pos.z
+        const d = Math.hypot(dx, dz)
+        if (d < 0.22) {
+          a.wpIdx = (a.wpIdx + 1) % wps.length
+          a.pauseUntil = nowMs + 1600 + ((i * 370) % 1800)
+        } else {
+          const step = Math.min(d, a.speed * dt)
+          pos.x += (dx / d) * step
+          pos.z += (dz / d) * step
+          a.av.group.rotation.y = Math.atan2(dx, dz)
+          moving = true
+        }
+      }
+      if (typeof animateAvatarLocomotion === 'function') {
+        animateAvatarLocomotion(a.av, moving, 0, tSec + i * 0.4, moving ? '' : 'care')
+      }
+      if (!moving && a.av.rig?.armR) {
+        a.av.rig.armR.rotation.x = -0.45 + Math.sin(tSec * 3.2 + i) * 0.22
+      }
+      if (nowMs >= a.nextShoutAt && typeof showAvatarShout === 'function') {
+        a.nextShoutAt = nowMs + 16000 + ((i * 2300) % 14000)
+        const pool = a.plan.role === 'clinic' ? (isVi ? CLIN_LINES_VI : CLIN_LINES_EN) : (isVi ? SURG_LINES_VI : SURG_LINES_EN)
+        showAvatarShout(a.av, pool[Math.floor(Math.random() * pool.length)], '', 2800)
+      }
+    }
+
+    // 2) Flicker-free 60fps screen-space nameplate clamp + strict occlusion (zero POV bloat!)
+    if (scene && camera) {
+      const isCity = typeof cityViewActiveV22 !== 'undefined' && Boolean(cityViewActiveV22)
+      const isPov = Boolean(camCtrl?.state?.povMode)
+      const vFovRad = (Number(camera.fov || 50) * Math.PI) / 180
+      const tanHalfFov = Math.tan(vFovRad / 2)
+      const maxDist = isCity ? 165 : 22
+      scene.traverse((obj) => {
+        if (!obj || !obj.isSprite || !obj.material) return
+        if (obj.material.depthTest !== true) { obj.material.depthTest = true; obj.material.needsUpdate = true }
+        if (obj.material.depthWrite !== false) { obj.material.depthWrite = false; obj.material.needsUpdate = true }
+        if (obj.renderOrder !== 0) obj.renderOrder = 0
+        let p = obj.parent
+        while (p) { if (p.visible === false) return; p = p.parent }
+        obj.getWorldPosition(_tmpPos1D3)
+        const dist = camera.position.distanceTo(_tmpPos1D3)
+        if (dist > maxDist) {
+          if (obj.visible) { obj.visible = false; obj.userData._v261dCulledDist = true }
+          return
+        } else if (obj.userData._v261dCulledDist) {
+          obj.visible = true; obj.userData._v261dCulledDist = false
+        }
+        const map = obj.material.map
+        if (map && map.isCanvasTexture && map.image && map.image.height > 0) {
+          if (!obj.userData._v261dBaseH) {
+            const curH = Number(obj.scale?.y || 0.40)
+            if (curH > 0.05 && curH <= 0.72) obj.userData._v261dBaseH = Math.min(curH, 0.42)
+          }
+          const baseH = obj.userData._v261dBaseH
+          if (baseH) {
+            const visH = 2 * Math.max(0.65, dist) * tanHalfFov
+            const aspect = map.image.width / Math.max(1, map.image.height)
+            let effH = Math.min(baseH, visH * (isPov ? 0.045 : 0.056))
+            const maxW = Math.min(1.95, visH * (isPov ? 0.22 : 0.28))
+            let effW = effH * aspect
+            if (effW > maxW) { effW = maxW; effH = maxW / Math.max(0.5, aspect) }
+            obj.scale.set(effW, effH, 1)
+          }
+        }
+      })
+    }
+    requestAnimationFrame(tick1D3Frame)
+  }
+  requestAnimationFrame(tick1D3Frame)
+})()
+
 
 
 

@@ -1,3 +1,4 @@
+// [V26_1D3_NO_1998]
 // [V26_1C_I18N_CLEAN]
 // [V26_1B_I18N_CLEAN]
 export const SUPPORTED_LANGS = ['en', 'vi', 'fr', 'es', 'ja', 'ko']
