@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f8'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f8'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f9'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f9'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f8'
+} from '/i18n.js?v=261f9'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f8'
+} from '/world.js?v=261f9'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -8992,6 +8992,20 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         av.nameTag.sprite.material.depthWrite = false
         av.nameTag.sprite.renderOrder = 0
       }
+      // [V26_1F9_DIRECT_DOCTOR_BINDING] Register EVERY spawned real doctor directly for abbreviated nameplate & in-game profile!
+      if (!window.__realDocEntries1F9) window.__realDocEntries1F9 = []
+      if (!window.__realDocMeshesByFloor1F9) window.__realDocMeshesByFloor1F9 = { 1: [], 2: [], 3: [], 4: [] }
+      if (!window.__realDocMeshMap1F9) window.__realDocMeshMap1F9 = new Map()
+      if (av?.group) av.group.userData = { ...(av.group.userData || {}), realDoctorId: doc.id }
+      ;[av.hitBox, av.body, av.head, av.nameTag?.sprite].forEach((m) => {
+        if (!m) return
+        m.userData = { ...(m.userData || {}), realDoctorId: doc.id }
+        if (m !== av.nameTag?.sprite) {
+          window.__realDocMeshMap1F9.set(m, doc)
+          window.__realDocMeshesByFloor1F9[plan.floor].push(m)
+        }
+      })
+      window.__realDocEntries1F9.push({ doc, av, floor: plan.floor })
       // [V26_1F4_RECORD_UNCONSENTED_DOCS] Track unconsented real-doctor meshes so clicks are swallowed (no walk-to!)
       if (!window.__unconsentedDocMeshesByFloor1F4) window.__unconsentedDocMeshesByFloor1F4 = { 1: [], 2: [], 3: [], 4: [] }
       if (!doc.click_enabled || doc.permission_status !== 'approved') {
@@ -10329,7 +10343,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         ctxSubEl.textContent = isVi ? 'Chọn nơi bạn muốn đi tới ngay' : 'Pick where you want to go'
         ctxBodyEl.innerHTML = ''; addBackButtonV261F3('checkin', extra)
         const list = document.createElement('div'); list.className = 'v261f3-ctx-detail'
-        ;[{ icon: '🍽️', vi: 'Căn Tin (Đầu bếp Sunny)', en: 'Canteen (Chef Sunny)', x: 0, z: 36.5 }, { icon: '🛏️', vi: 'Phòng Cấp Cứu (10 giường)', en: 'ER Ward (10 beds)', x: 0, z: 18.5 }, { icon: '🏋️', vi: 'Phòng Gym (+5 XP/máy)', en: 'Gym (+5 XP/machine)', x: 0, z: -32.0 }].forEach((s, i) => {
+        // [V26_1F9_RECEP_SURGERY_CLINIC_DIRS] Direct 1-tap routes to Surgery Center (10 Surgeons), Clinic Hall & Canteen (max 3 items!)
+        ;[{ icon: '🔪', vi: 'Phòng Phẫu Thuật (10 BS)', en: 'Surgery Center (10 Surgeons)', x: -24.0, z: -26.0 }, { icon: '🏥', vi: 'Khu Phòng Khám (1F)', en: 'Clinic Wing (1F)', x: 18.0, z: -16.0 }, { icon: '🍽️', vi: 'Căn Tin (Đầu bếp Sunny)', en: 'Canteen (Chef Sunny)', x: 0, z: 36.5 }].forEach((s, i) => {
           const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'v261f3-ctx-btn' + (i === 0 ? ' is-primary' : '')
           btn.innerHTML = `<span>${s.icon} ${isVi ? s.vi : s.en}</span><span class="v261f3-ctx-badge">→</span>`
           btn.onclick = () => { if (currentFloor !== 1) switchHospitalFloor(1); warpPlayerTo(s.x, s.z, 0); playActionCompleteV261F3('', isVi ? `🚶 Đã tới ${s.vi}!` : `🚶 Arrived at ${s.en}!`) }
@@ -12300,6 +12315,287 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     setTimeout(refreshDoctorNameplates1F8, 60)
   }
 })()
+
+// [V26_1F9_FINAL_CLOSURE_CONTROLLER]
+;(function initV261F9FinalClosure() {
+  // -------------------------------------------------------------------------
+  // 1) REAL-DOCTOR ABBREVIATED NAMEPLATES & DIRECT CLICK-TO-PROFILE (ALL 37 DOCTORS ON 1F & 2F!)
+  // -------------------------------------------------------------------------
+  function formatAbbrDoc1F9(rawName, isVi) {
+    if (typeof window.abbreviateDoctorName1F8 === 'function') return window.abbreviateDoctorName1F8(rawName, isVi)
+    let s = String(rawName || '').trim().replace(/^(?:Dr\.?|Pr\.?|BS\.?)\s+/i, '').trim()
+    const parts = s.split(/\s+/).filter(Boolean)
+    const pfx = isVi ? 'BS. ' : 'Dr. '
+    if (parts.length <= 1) return pfx + (parts[0] || 'Doctor')
+    const last = parts[parts.length - 1]
+    const abbr = /^[dl]'[A-Za-z]/i.test(last) ? (last.slice(0, 3) + '.') : (last[0].toUpperCase() + '.')
+    return `${pfx}${parts[0]} ${abbr}`
+  }
+
+  function applyAbbreviatedDoctorTags1F9() {
+    const entries = window.__realDocEntries1F9 || []
+    const isVi = uiLang === 'vi'
+    for (let i = 0; i < entries.length; i++) {
+      const { doc, av } = entries[i]
+      if (!av?.nameTag) continue
+      const abbr = formatAbbrDoc1F9(doc.name || doc.display_name, isVi)
+      try {
+        updateSpriteText(av.nameTag, `🩺 ${abbr}`, 'rgba(255,255,255,0.96)', '#0f766e')
+        if (av.nameTag.sprite) {
+          av.nameTag.sprite.visible = true
+          av.nameTag.sprite.userData._v261dCulledDist = false
+        }
+      } catch {}
+    }
+  }
+  setTimeout(applyAbbreviatedDoctorTags1F9, 250)
+  setTimeout(applyAbbreviatedDoctorTags1F9, 1200)
+  setInterval(() => {
+    const entries = window.__realDocEntries1F9 || []
+    if (!camera || !entries.length) return
+    for (let i = 0; i < entries.length; i++) {
+      const { av, floor } = entries[i]
+      if (floor !== currentFloor || !av?.nameTag?.sprite || !av?.group) continue
+      if (camera.position.distanceTo(av.group.position) < 28) {
+        av.nameTag.sprite.visible = true
+        av.nameTag.sprite.userData._v261dCulledDist = false
+      }
+    }
+  }, 550)
+
+  // Bubble-phase raycast on ALL directly bound real-doctor meshes (never blocks camCtrl drag-release!)
+  const _docRay1F9 = new THREE.Raycaster(), _docPtr1F9 = new THREE.Vector2(), _wrap1F9 = document.getElementById('canvas-wrap')
+  let _d1F9DownX = 0, _d1F9DownY = 0
+  if (_wrap1F9) {
+    _wrap1F9.addEventListener('pointerdown', (e) => { _d1F9DownX = e.clientX; _d1F9DownY = e.clientY }, false)
+    _wrap1F9.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - _d1F9DownX, e.clientY - _d1F9DownY) > 8 || !camera) return
+      const meshes = window.__realDocMeshesByFloor1F9?.[currentFloor] || []
+      if (!meshes.length) return
+      const rect = _wrap1F9.getBoundingClientRect()
+      _docPtr1F9.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
+      _docPtr1F9.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
+      _docRay1F9.setFromCamera(_docPtr1F9, camera)
+      const hits = _docRay1F9.intersectObjects(meshes, false)
+      if (hits.length) {
+        const doc = window.__realDocMeshMap1F9?.get(hits[0].object)
+        if (doc && typeof window.openInGameDoctorProfileCard1F8 === 'function') {
+          setTimeout(() => { try { clickTarget = null } catch {} }, 0)
+          window.openInGameDoctorProfileCard1F8(doc)
+        }
+      }
+    }, false)
+  }
+
+  // -------------------------------------------------------------------------
+  // 2) TELEPORT-SAFE OVERHEAD SIGN AUTO-FADE ACROSS ALL ROOMS & FLOORS
+  // -------------------------------------------------------------------------
+  let allOverheadSigns1F9 = []
+  const _sRay1F9 = new THREE.Raycaster(), _sHead1F9 = new THREE.Vector3(), _sDir1F9 = new THREE.Vector3()
+  const _sExpBox1F9 = new THREE.Box3()
+
+  function scanAllOverheadSigns1F9() {
+    if (!scene) return
+    scene.updateMatrixWorld(true)
+    const found = []
+    const tb = new THREE.Box3(), ts = new THREE.Vector3(), tc = new THREE.Vector3()
+    scene.traverse((o) => {
+      if (!o?.isMesh || !o.geometry || o.userData?.isCharacterRoot || o.name?.startsWith('walkable-')) return
+      tb.setFromObject(o)
+      if (tb.isEmpty()) return
+      tb.getSize(ts); tb.getCenter(tc)
+      // Any elevated overhead sign, header beam, or hanging board across hospital footprint
+      if (tb.min.y >= 1.45 && tb.max.y <= 9.5 && Math.abs(tc.x) <= 58 && tc.z >= -48 && tc.z <= 48 && Math.max(ts.x, ts.z) >= 1.1 && ts.y <= 3.6) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material]
+        mats.forEach((m) => {
+          if (m && !m.userData?._v261f9SignTracked) {
+            m.userData = { ...(m.userData || {}), _v261f9SignTracked: true, origOp: m.opacity ?? 1, origTr: Boolean(m.transparent) }
+          }
+        })
+        found.push({ mesh: o, box: tb.clone(), center: tc.clone() })
+      }
+    })
+    allOverheadSigns1F9 = found
+  }
+
+  function applyOverheadSignFadeNow1F9() {
+    if (!camera || !me?.group || !allOverheadSigns1F9.length) return
+    _sHead1F9.set(me.group.position.x, 1.55, me.group.position.z)
+    _sDir1F9.subVectors(camera.position, _sHead1F9)
+    const camDist = _sDir1F9.length()
+    const hasRay = camDist > 0.4
+    if (hasRay) { _sDir1F9.normalize(); _sRay1F9.set(_sHead1F9, _sDir1F9); _sRay1F9.far = camDist + 0.5 }
+    for (let i = 0; i < allOverheadSigns1F9.length; i++) {
+      const s = allOverheadSigns1F9[i]
+      if (!s.mesh?.visible) continue
+      const nearCam = camera.position.distanceTo(s.center) < 5.8
+      _sExpBox1F9.copy(s.box).expandByScalar(0.45)
+      const blocksView = hasRay && _sRay1F9.ray.intersectsBox(_sExpBox1F9)
+      const fade = nearCam || blocksView
+      const mats = Array.isArray(s.mesh.material) ? s.mesh.material : [s.mesh.material]
+      for (let j = 0; j < mats.length; j++) {
+        const m = mats[j]; if (!m) continue
+        const tgt = fade ? 0.06 : (m.userData?.origOp ?? 1)
+        if (Math.abs((m.opacity ?? 1) - tgt) > 0.02) {
+          m.transparent = fade ? true : Boolean(m.userData?.origTr)
+          m.opacity = tgt
+          m.needsUpdate = true
+        }
+      }
+    }
+  }
+  setTimeout(() => { scanAllOverheadSigns1F9(); applyOverheadSignFadeNow1F9() }, 220)
+  setTimeout(() => { scanAllOverheadSigns1F9(); applyOverheadSignFadeNow1F9() }, 1600)
+  setInterval(applyOverheadSignFadeNow1F9, 85)
+
+  // Hook warpPlayerTo & switchHospitalFloor so teleporting immediately fades blocking signs & clears old cards!
+  if (typeof warpPlayerTo === 'function') {
+    const _prevWarp1F9 = warpPlayerTo
+    warpPlayerTo = function (...args) {
+      if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+      const r = _prevWarp1F9.apply(this, args)
+      setTimeout(() => {
+        if (typeof window.resetCameraStandardV261E === 'function') window.resetCameraStandardV261E()
+        applyOverheadSignFadeNow1F9()
+      }, 40)
+      return r
+    }
+  }
+  if (typeof switchHospitalFloor === 'function') {
+    const _prevFl1F9 = switchHospitalFloor
+    switchHospitalFloor = function (tf) {
+      if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+      const r = _prevFl1F9(tf)
+      setTimeout(() => {
+        scanAllOverheadSigns1F9()
+        if (typeof window.resetCameraStandardV261E === 'function') window.resetCameraStandardV261E()
+        applyOverheadSignFadeNow1F9()
+      }, 80)
+      return r
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 3) STRICT 1-CARD / 1-MODAL MUTUAL EXCLUSION (ZERO STALE OVERLAPPING CARDS!)
+  // -------------------------------------------------------------------------
+  const ALL_CARD_IDS_1F9 = [
+    'v261f3-ctx-card', 'player-pop-card', 'nurse-guide-card',
+    'modal-canteen', 'modal-elevator', 'modal-guide', 'modal-manual',
+    'guide-drawer', 'modal-market-v19', 'modal-player-auth',
+    'modal-ward-bed', 'modal-ward-drink', 'modal-full-map', 'modal-checkin',
+  ]
+  function enforceSingleCard1F9(activeId) {
+    for (let i = 0; i < ALL_CARD_IDS_1F9.length; i++) {
+      const id = ALL_CARD_IDS_1F9[i]
+      if (id === activeId) continue
+      const el = document.getElementById(id)
+      if (el && !el.classList.contains('hidden')) {
+        if (id === 'v261f3-ctx-card' && typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+        else el.classList.add('hidden')
+      }
+    }
+    document.getElementById('v261f3-hint-pill')?.classList.add('hidden')
+    document.getElementById('solo-spot-pill')?.classList.add('hidden')
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    ALL_CARD_IDS_1F9.forEach((id) => {
+      const el = document.getElementById(id)
+      if (!el) return
+      new MutationObserver(() => {
+        if (!el.classList.contains('hidden')) enforceSingleCard1F9(id)
+      }).observe(el, { attributes: true, attributeFilter: ['class'] })
+    })
+  }
+
+  // -------------------------------------------------------------------------
+  // 4) COMPLETE VI TRANSLATOR FOR SHOP, GUIDE & QUEUE BOARD (SKIPPING #chat-box & DOCTOR NAMES!)
+  // -------------------------------------------------------------------------
+  const VI_EXTRA_1F9 = [
+    [/\bNow\s+Serving\b/gi, 'Đang Gọi Số'],
+    [/\bNo\s+patients?\s+waiting\b/gi, 'Chưa có bệnh nhân chờ'],
+    [/\bLobby\s+Open\b/gi, 'Sảnh Đang Mở'],
+    [/\bQueue\s+Board\b/gi, 'Bảng Hàng Đợi'],
+    [/\bQueue\s+TV\b/gi, 'Bảng Số Thứ Tự'],
+    [/\bIn\s+Queue\b/gi, 'Đang Chờ'],
+    [/\bWaiting\s+Room\b/gi, 'Phòng Chờ'],
+    [/\bCheck[-\s]In\b/gi, 'Đăng Ký Khám'],
+    [/\bKids\s+Zone\b/gi, 'Khu Trẻ Em'],
+    [/\bMap\s+View\b/gi, 'Xem Bản Đồ'],
+    [/\bReset\s+View\b/gi, 'Góc Chuẩn'],
+    [/\bInvite\s+Friends?\b/gi, 'Mời Bạn Bè'],
+    [/\bMy\s+Profile\b/gi, 'Hồ Sơ'],
+    [/\bMedical\s+History\b/gi, 'Lịch Sử Khám'],
+    [/\bComing\s+Soon\b/gi, 'Sắp Ra Mắt'],
+    [/\bAvailable\b/gi, 'Sẵn Sàng'],
+    [/\bCompleted\b/gi, 'Hoàn Thành'],
+    [/\bUnlocked\b/gi, 'Đã Mở Khóa'],
+    [/\bLocked\b/gi, 'Đang Khóa'],
+    [/\bWaiting\b/gi, 'Đang Chờ'],
+    [/\bServing\b/gi, 'Đang Khám'],
+    [/\bQueue\b/gi, 'Hàng Đợi'],
+    [/\bCosmetics\b/gi, 'Trang Phục'],
+    [/\bUniforms?\b/gi, 'Đồng Phục'],
+    [/\bConsumables\b/gi, 'Vật Phẩm'],
+    [/\bSpecials?\b/gi, 'Đặc Biệt'],
+    [/\bRewards?\b/gi, 'Phần Thưởng'],
+    [/\bMissions?\b/gi, 'Nhiệm Vụ'],
+    [/\bAchievements?\b/gi, 'Thành Tích'],
+    [/\bInventory\b/gi, 'Túi Đồ'],
+    [/\bControls\b/gi, 'Điều Khiển'],
+    [/\bExplore\b/gi, 'Khám Phá'],
+    [/\bPatients?\b/gi, 'Bệnh Nhân'],
+    [/\bTicket\b/gi, 'Vé Khám'],
+    [/\bClinics?\b/gi, 'Phòng Khám'],
+    [/\bOnline\b/gi, 'Trực Tuyến'],
+    [/\bActive\b/gi, 'Đang Mở'],
+    [/\bCancel\b/gi, 'Hủy'],
+    [/\bConfirm\b/gi, 'Xác Nhận'],
+    [/\bContinue\b/gi, 'Tiếp Tục'],
+    [/\bStart\b/gi, 'Bắt Đầu'],
+    [/\bBack\b/gi, 'Quay Lại'],
+    [/\bNext\b/gi, 'Tiếp'],
+    [/\bDone\b/gi, 'Xong'],
+    [/\bHelp\b/gi, 'Trợ Giúp'],
+    [/\bFloor\b/gi, 'Tầng'],
+    [/\bShop\b/gi, 'Cửa Hàng'],
+    [/\bGuide\b/gi, 'Hướng Dẫn'],
+    [/\bOpen\b/gi, 'Mở'],
+  ]
+
+  function scrubShopGuideQueueVi1F9() {
+    if (uiLang !== 'vi') return
+    const selectors = [
+      '#hud-led', '#mission-banner', '#mission-label', '#mission-text',
+      '#queue-board', '#consult-queue-strip',
+      '#modal-market-v19:not(.hidden)', '#modal-guide:not(.hidden)',
+      '#modal-manual:not(.hidden)', '#guide-drawer:not(.hidden)',
+      '#manual-panel:not(.hidden)', '#modal-player-auth:not(.hidden)',
+      '.modal-backdrop:not(.hidden)', '.drawer:not(.hidden)',
+    ]
+    document.querySelectorAll(selectors.join(',')).forEach((root) => {
+      if (!root || root.id === 'consult-panel' || root.id === 'v261f3-ctx-card') return
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      let node
+      while ((node = walker.nextNode())) {
+        const parent = node.parentElement
+        if (!parent || parent.closest('#chat-box, .v261f8-doc-bio, #v261f3-ctx-title, input, textarea')) continue
+        const raw = node.nodeValue || ''
+        if (!raw.trim() || raw.length > 160) continue
+        let nxt = raw
+        for (let i = 0; i < VI_EXTRA_1F9.length; i++) nxt = nxt.replace(VI_EXTRA_1F9[i][0], VI_EXTRA_1F9[i][1])
+        if (nxt !== raw) node.nodeValue = nxt
+      }
+    })
+  }
+  setInterval(scrubShopGuideQueueVi1F9, 750)
+
+  const _prevLang1F9 = applyUiLanguage
+  applyUiLanguage = function (newLang) {
+    _prevLang1F9(newLang)
+    setTimeout(() => { applyAbbreviatedDoctorTags1F9(); scrubShopGuideQueueVi1F9() }, 50)
+  }
+})()
+
 
 
 
