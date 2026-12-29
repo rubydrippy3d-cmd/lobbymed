@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261e" />
+  <link rel="stylesheet" href="/styles.css?v=261f" />
   <script type="importmap">
   {
     "imports": {
@@ -224,6 +224,78 @@
       #hud-level, #hud-coins, #btn-floor-chip, #btn-toggle-manual { min-height: 34px !important; padding: 4px 7px !important; font-size: 11px !important; }
       #btn-reset-cam-v261e { right: 8px; bottom: 80px; padding: 7px 10px; font-size: 11.5px; }
       #zone-guide-pill { bottom: 72px !important; left: 8px !important; max-width: calc(100vw - 110px) !important; font-size: 11px !important; }
+    }
+  </style>
+  <style id="v261f-layer1-close-css">
+    /* [V26_1F_CLOSE_CSS] 5-Second Rule + Zero Overlap First Screen + 3-Tab Canteen + 390px Mobile HUD */
+    /* P0-3: Keep Real-Doctor Brief Modal strictly hidden until per-doctor consent */
+    #modal-doctor-brief-v261d3 { display: none !important; }
+
+    /* First-screen hierarchy: clean separation between Visitor pill, Main Mission bar, Zone pill & Reset Cam */
+    #solo-spot-pill {
+      top: 56px !important; bottom: auto !important; left: 50% !important; transform: translateX(-50%) !important;
+      max-width: min(380px, calc(100vw - 24px)) !important; z-index: 36 !important;
+      font-size: 11.5px !important; padding: 5px 11px !important;
+    }
+    body.v261f-needs-checkin #solo-spot-pill { display: none !important; }
+    #checkin-remind-bar {
+      bottom: 122px !important; top: auto !important; left: 50% !important; transform: translateX(-50%) !important;
+      max-width: min(520px, calc(100vw - 18px)) !important; padding: 8px 12px !important;
+      gap: 6px !important; flex-wrap: wrap !important; justify-content: center !important; z-index: 42 !important;
+    }
+    #zone-guide-pill {
+      bottom: 66px !important; left: 10px !important; right: auto !important; top: auto !important;
+      max-width: min(260px, calc(100vw - 132px)) !important; padding: 5px 10px !important; font-size: 11.5px !important;
+      z-index: 34 !important;
+    }
+    #btn-reset-cam-v261e {
+      bottom: 66px !important; right: 10px !important; z-index: 44 !important;
+    }
+
+    /* Progressive Disclosure: 3-Tab Canteen Switcher */
+    #v261f-canteen-tabs {
+      display: flex; gap: 6px; margin: 4px 0 10px; background: #f1f5f9; padding: 4px; border-radius: 12px;
+    }
+    .v261f-ctab {
+      flex: 1; border: none; background: transparent; padding: 7px 6px; border-radius: 9px;
+      font-size: 12px; font-weight: 800; color: #475569; cursor: pointer; white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .v261f-ctab.active {
+      background: #0d9488; color: #ffffff; box-shadow: 0 2px 8px rgba(13,148,136,0.25);
+    }
+    .v261f-canteen-pane.hidden { display: none !important; }
+    .v261f-dish-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 10px; border-radius: 12px; border: 1.5px solid #e2e8f0; background: #fffdf9;
+    }
+    .v261f-locked-fold {
+      margin-top: 8px; font-size: 11.5px; color: #64748b; background: #f8fafc;
+      border: 1px dashed #cbd5e1; border-radius: 10px; padding: 6px 10px;
+    }
+    .v261f-locked-fold summary { cursor: pointer; font-weight: 700; color: #475569; }
+
+    /* Strict 390px Mobile HUD Fit: zero horizontal overflow, zero clipped text */
+    @media (max-width: 680px) {
+      .hud-top {
+        padding: 6px 6px !important; gap: 4px !important; flex-wrap: nowrap !important;
+        max-width: 100vw !important; overflow: hidden !important;
+      }
+      .hud-top .pill-card {
+        padding: 3px 5px !important; gap: 4px !important; min-width: 0 !important; flex-shrink: 1 !important;
+      }
+      .brand-dot { width: 26px !important; height: 26px !important; font-size: 14px !important; flex-shrink: 0 !important; }
+      #hud-level, #hud-coins { font-size: 10.5px !important; padding: 3px 6px !important; white-space: nowrap !important; }
+      #btn-invite-hud-v261e { padding: 4px 8px !important; font-size: 11px !important; min-height: 30px !important; }
+      #btn-lang-quick-v261b, #btn-floor-chip, #btn-toggle-manual {
+        padding: 4px 6px !important; font-size: 10.5px !important; min-height: 30px !important;
+      }
+      #checkin-remind-bar { bottom: 118px !important; padding: 7px 9px !important; }
+      #checkin-remind-bar #ci-rem-text { font-size: 11px !important; }
+      #zone-guide-pill { bottom: 64px !important; left: 8px !important; max-width: calc(100vw - 118px) !important; font-size: 10.5px !important; }
+      #btn-reset-cam-v261e { bottom: 64px !important; right: 8px !important; padding: 6px 9px !important; font-size: 11px !important; }
+      /* Focused compact mobile chat panel */
+      #consult-panel { width: calc(100vw - 12px) !important; right: 6px !important; left: 6px !important; bottom: 8px !important; max-height: 82vh !important; }
     }
   </style>
 </head>
@@ -1137,7 +1209,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261e"></script>
+  <script type="module" src="/game.js?v=261f"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>

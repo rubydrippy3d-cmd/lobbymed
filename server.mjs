@@ -354,7 +354,8 @@ function detectCriticalEmergencyV261E(raw) {
   if (!s.trim()) return null
   const isPoison = /(uong thuoc tay|nuot thuoc tay|thuoc tay|bleach|eau de javel|javel|ngo doc|poison|overdose|qua lieu|hoa chat|thuoc tru sau|pesticide|intoxication|surdose|nuot pin|uong xang|uong dau|uong axit|swallowed.*chemical|drank.*bleach|drink.*bleach)/i.test(s)
   const isSelfHarm = /(tu tu|tu sat|tu hai|muon chet|chet di|ket thuc cuoc doi|suicide|suicider|kill myself|end my life|self.?harm|hurt myself|want to die|envie de mourir|me tuer)/i.test(s)
-  const isAcute = /(khong tho duoc|ngung tho|dau nguc du doi|chay mau o at|cant breathe|can't breathe|cannot breathe|severe chest pain|unconscious|bat tinh)/i.test(s)
+  // [V26_1F_BROAD_RED_FLAG_SRV] Include chest pain, đau ngực, tức ngực, khó thở nặng, severe breathing
+  const isAcute = /(khong tho duoc|kho tho nang|kho tho du doi|ngat tho|ngung tho|dau nguc|tuc nguc|chay mau o at|cant breathe|can't breathe|cannot breathe|hard to breathe|severe shortness of breath|chest pain|crushing chest|unconscious|bat tinh|dot quy|stroke)/i.test(s)
   if (!isPoison && !isSelfHarm && !isAcute) return null
   return { isPoison, isSelfHarm, isAcute }
 }

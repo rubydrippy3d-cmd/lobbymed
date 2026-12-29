@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261e'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261e'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261e'
+} from '/i18n.js?v=261f'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261e'
+} from '/world.js?v=261f'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -8761,7 +8761,7 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     })
   }
   window.enforceNameplateOcclusionAndClampV261D = enforceNameplateOcclusionAndClampV261D
-  setInterval(enforceNameplateOcclusionAndClampV261D, 180)
+  // [V26_1F_DISABLE_180MS_LOOP] Removed competing 180ms loop (root cause of sprite/TV flicker!)
   setTimeout(enforceNameplateOcclusionAndClampV261D, 250)
   // [V26_1D2_BIRTHYEAR_GUARD] Guarantee room-birthyear is blank on every profile/ticket
   var lastBirthTktId1D2 = ''
@@ -8941,9 +8941,10 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     if (okBtn) okBtn.textContent = isVi ? 'Đóng' : 'Close'
   }
 
+  // [V26_1F_CONSENT_OFF_BRIEF] Option (a): Disable brief modal completely until per-doctor consent is approved
   function openRealDoctorBriefV261D3(docId) {
     const doc = rosterById.get(String(docId || ''))
-    if (!doc) return
+    if (!doc || !doc.click_enabled || doc.permission_status !== 'approved') return
     activeBriefDocId = doc.id
     renderDoctorBriefModalV261D3(doc)
     document.getElementById('modal-doctor-brief-v261d3')?.classList.remove('hidden')
@@ -9112,7 +9113,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       const isPov = Boolean(camCtrl?.state?.povMode)
       const vFovRad = (Number(camera.fov || 50) * Math.PI) / 180
       const tanHalfFov = Math.tan(vFovRad / 2)
-      const maxDist = isCity ? 165 : 22
+      // [V26_1F_SINGLE_HYSTERESIS_60FPS] Single 60fps controller with 5m deadband hysteresis (zero flicker!)
+      const hideDist = isCity ? 170 : 22, showDist = isCity ? 150 : 17
       scene.traverse((obj) => {
         if (!obj || !obj.isSprite || !obj.material) return
         if (obj.material.depthTest !== true) { obj.material.depthTest = true; obj.material.needsUpdate = true }
@@ -9122,11 +9124,13 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         while (p) { if (p.visible === false) return; p = p.parent }
         obj.getWorldPosition(_tmpPos1D3)
         const dist = camera.position.distanceTo(_tmpPos1D3)
-        if (dist > maxDist) {
+        if (dist > hideDist) {
           if (obj.visible) { obj.visible = false; obj.userData._v261dCulledDist = true }
           return
-        } else if (obj.userData._v261dCulledDist) {
+        } else if (dist < showDist && obj.userData._v261dCulledDist) {
           obj.visible = true; obj.userData._v261dCulledDist = false
+        } else if (obj.userData._v261dCulledDist) {
+          return
         }
         const map = obj.material.map
         if (map && map.isCanvasTexture && map.image && map.image.height > 0) {
@@ -9138,11 +9142,13 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
           if (baseH) {
             const visH = 2 * Math.max(0.65, dist) * tanHalfFov
             const aspect = map.image.width / Math.max(1, map.image.height)
-            let effH = Math.min(baseH, visH * (isPov ? 0.045 : 0.056))
-            const maxW = Math.min(1.95, visH * (isPov ? 0.22 : 0.28))
+            let effH = Math.min(baseH, visH * (isPov ? 0.045 : 0.054))
+            const maxW = Math.min(1.90, visH * (isPov ? 0.22 : 0.27))
             let effW = effH * aspect
             if (effW > maxW) { effW = maxW; effH = maxW / Math.max(0.5, aspect) }
-            obj.scale.set(effW, effH, 1)
+            if (Math.abs((obj.scale.x || 0) - effW) > 0.012 || Math.abs((obj.scale.y || 0) - effH) > 0.008) {
+              obj.scale.set(effW, effH, 1)
+            }
           }
         }
       })
@@ -9242,7 +9248,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     if (!s.trim()) return null
     const isPoison = /(uong thuoc tay|nuot thuoc tay|thuoc tay|bleach|eau de javel|javel|ngo doc|poison|overdose|qua lieu|hoa chat|thuoc tru sau|pesticide|intoxication|surdose|nuot pin|uong xang|uong dau|uong axit|swallowed.*chemical|drank.*bleach|drink.*bleach)/i.test(s)
     const isSelfHarm = /(tu tu|tu sat|tu hai|muon chet|chet di|ket thuc cuoc doi|suicide|suicider|kill myself|end my life|self.?harm|hurt myself|want to die|envie de mourir|me tuer)/i.test(s)
-    const isAcute = /(khong tho duoc|ngung tho|dau nguc du doi|chay mau o at|cant breathe|can't breathe|cannot breathe|severe chest pain|unconscious|bat tinh)/i.test(s)
+    // [V26_1F_BROAD_RED_FLAG_CLIENT]
+    const isAcute = /(khong tho duoc|kho tho nang|kho tho du doi|ngat tho|ngung tho|dau nguc|tuc nguc|chay mau o at|cant breathe|can't breathe|cannot breathe|hard to breathe|severe shortness of breath|chest pain|crushing chest|unconscious|bat tinh|dot quy|stroke)/i.test(s)
     if (!isPoison && !isSelfHarm && !isAcute) return null
     return { isPoison, isSelfHarm, isAcute }
   }
@@ -9280,6 +9287,9 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     syncEmergencyOneLineStripV261E(info)
     try { playDingDong([880, 660, 880]) } catch {}
     const uBadge = document.getElementById('room-urgent-badge')
+    // [V26_1F_STOP_SCREENING_ON_EMERG] Immediately stop screening choices & quiz on emergency
+    document.getElementById('quick-ans-box')?.classList.add('hidden')
+    document.getElementById('modal-medsnack-tv')?.classList.add('hidden')
     if (uBadge) { uBadge.classList.remove('hidden'); uBadge.textContent = uiLang === 'vi' ? '🚨 KHẨN · URGENT' : '🚨 URGENT' }
     const box = document.getElementById('chat-box')
     if (box) {
@@ -9523,14 +9533,16 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     if (me?.group && camera && camCtrl?.state) {
       const isPov = Boolean(camCtrl.state.povMode), isCity = typeof cityViewActiveV22 !== 'undefined' && Boolean(cityViewActiveV22)
       if (!isPov && !isCity) {
-        if (camCtrl.state.distance < 5.2) camCtrl.state.distance = 5.2
+        // [V26_1F_HARD_CAM_CLAMP] Prevent camera clipping into avatar head or floor on mobile/desktop
+        if (camCtrl.state.distance < 5.6) camCtrl.state.distance = 5.6
         if (camCtrl.state.distance > 115) camCtrl.state.distance = 115
-        if (camCtrl.state.pitch < 0.24) camCtrl.state.pitch = 0.24
-        if (camCtrl.state.pitch > 1.22) camCtrl.state.pitch = 1.22
+        if (camCtrl.state.pitch < 0.26) camCtrl.state.pitch = 0.26
+        if (camCtrl.state.pitch > 1.18) camCtrl.state.pitch = 1.18
         _headVec1E.set(me.group.position.x, 1.45, me.group.position.z)
-        if (camera.position.distanceTo(_headVec1E) < 3.6 || camera.position.y < 1.35) {
-          camCtrl.state.distance = Math.max(camCtrl.state.distance, 8.6)
-          camCtrl.state.pitch = Math.max(camCtrl.state.pitch, 0.42)
+        if (camera.position.distanceTo(_headVec1E) < 4.0 || camera.position.y < 1.50) {
+          camCtrl.state.distance = Math.max(camCtrl.state.distance, 9.0)
+          camCtrl.state.pitch = Math.max(camCtrl.state.pitch, 0.44)
+          if (camera.position.y < 1.45) camera.position.y = 1.45
         }
       }
       const chatOpen = !document.getElementById('consult-panel')?.classList.contains('hidden')
@@ -9548,6 +9560,280 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     if (session.nickname) void trySpawnBesideInviterV261E()
   }, 550)
 })()
+
+// [V26_1F_LAYER1_CLOSURE]
+;(function initV261FLayer1Closure() {
+  // -------------------------------------------------------------------------
+  // A. P1-2: ANTI-FLICKER SPEECH BUBBLES (>=3.8s min duration, max 3 concurrent, smooth fade)
+  // -------------------------------------------------------------------------
+  const activeAmbientShouts1F = new Map() // sprite -> { shownAt, hideAt, isPlayer }
+  if (typeof showAvatarShout === 'function') {
+    const _rawShout1F = showAvatarShout
+    showAvatarShout = function (avatar, text, sub = '', durationMs = 3800) {
+      if (!avatar?.emoteTag?.sprite) return _rawShout1F(avatar, text, sub, durationMs)
+      const now = performance.now()
+      const sp = avatar.emoteTag.sprite
+      const isMe = Boolean(typeof me !== 'undefined' && avatar === me)
+      const cur = activeAmbientShouts1F.get(sp)
+      // Prevent rapid flicker / text thrashing on the same NPC within 3.5s
+      if (!isMe && cur && now < cur.hideAt - 300) return
+      // Enforce max 3 concurrent ambient NPC bubbles (player shout always allowed)
+      if (!isMe) {
+        let liveAmbient = 0
+        for (const [k, v] of activeAmbientShouts1F.entries()) {
+          if (now >= v.hideAt || !k.visible) { activeAmbientShouts1F.delete(k); continue }
+          if (!v.isPlayer) liveAmbient += 1
+        }
+        if (liveAmbient >= 3) return
+        // Skip spawning ambient bubble if NPC is too far to read (> 16m)
+        if (camera && avatar.group) {
+          const d = camera.position.distanceTo(avatar.group.position)
+          if (d > 16) return
+        }
+      }
+      const safeDur = Math.max(isMe ? 3000 : 3800, Number(durationMs || 3800))
+      activeAmbientShouts1F.set(sp, { shownAt: now, hideAt: now + safeDur, isPlayer: isMe })
+      if (sp.material) { sp.material.transparent = true; sp.material.opacity = 0.05 }
+      return _rawShout1F(avatar, text, sub, safeDur)
+    }
+  }
+
+  // Smooth fade in (250ms) / fade out (400ms) for speech bubbles in 60fps loop
+  function tickBubbleFades1F() {
+    const now = performance.now()
+    for (const [sp, st] of activeAmbientShouts1F.entries()) {
+      if (!sp?.material) { activeAmbientShouts1F.delete(sp); continue }
+      if (now >= st.hideAt || !sp.visible) {
+        sp.material.opacity = 1
+        activeAmbientShouts1F.delete(sp)
+        continue
+      }
+      const age = now - st.shownAt
+      const rem = st.hideAt - now
+      let op = 1
+      if (age < 250) op = Math.max(0.05, age / 250)
+      else if (rem < 400) op = Math.max(0.05, rem / 400)
+      sp.material.opacity = op
+    }
+    requestAnimationFrame(tickBubbleFades1F)
+  }
+  requestAnimationFrame(tickBubbleFades1F)
+
+  // -------------------------------------------------------------------------
+  // B. P1-1: FIRST SCREEN DECLUTTER (Sync body.v261f-needs-checkin + concise mobile invite button)
+  // -------------------------------------------------------------------------
+  function syncFirstScreenClean1F() {
+    const ciBar = document.getElementById('checkin-remind-bar')
+    const needsCi = Boolean(ciBar && !ciBar.classList.contains('hidden'))
+    document.body.classList.toggle('v261f-needs-checkin', needsCi)
+    const invB = document.getElementById('btn-invite-hud-v261e')
+    if (invB && window.innerWidth <= 430) {
+      invB.textContent = uiLang === 'vi' ? '👥 Mời Bạn' : '👥 Invite'
+    } else if (invB) {
+      invB.textContent = uiLang === 'vi' ? '👥 Mời Bạn Bè' : '👥 Invite Friends'
+    }
+  }
+  setInterval(syncFirstScreenClean1F, 600)
+  window.addEventListener('resize', syncFirstScreenClean1F)
+  syncFirstScreenClean1F()
+
+  // -------------------------------------------------------------------------
+  // C. P1-1: PROGRESSIVE DISCLOSURE 3-TAB CANTEEN (Dine Here / Treat Friend / ER Deliveries)
+  // Max 3 visible dishes, Coins-only currency (XP never spent!), unaffordable items folded cleanly
+  // -------------------------------------------------------------------------
+  const CANTEEN_COIN_DISHES_1F = [
+    { id: 'pho_ga', icon: '🍜', nameEn: 'Chicken Pho', nameVi: 'Phở Gà Nóng', price: 15, xpGain: 10 },
+    { id: 'salmon_bowl', icon: '🍱', nameEn: 'Salmon Rice Bowl', nameVi: 'Cơm Cá Hồi', price: 25, xpGain: 15 },
+    { id: 'matcha_boba', icon: '🧋', nameEn: 'Warm Ginger Tea & Cake', nameVi: 'Trà Gừng & Bánh Ngọt', price: 12, xpGain: 8 },
+    { id: 'steak_plate', icon: '🥩', nameEn: 'Chef Special Platter', nameVi: 'Phần Ăn Đặc Biệt Bếp Trưởng', price: 60, xpGain: 25 },
+  ]
+  let activeCanteenTab1F = 'dine'
+  let activeTreatGuestId1F = ''
+
+  function renderClean3TabCanteen1F(preselectGuestId = '') {
+    const modal = document.getElementById('modal-canteen')
+    const card = modal?.querySelector('.modal-card')
+    if (!modal || !card) return
+    if (preselectGuestId) { activeTreatGuestId1F = preselectGuestId; activeCanteenTab1F = 'treat' }
+    const isVi = uiLang === 'vi'
+    const myCoins = Number(playerProfile?.coins || 0)
+
+    // Hide legacy cluttered sections inside modal-canteen (keep modal-head intact)
+    const head = card.querySelector('.modal-head')
+    Array.from(card.children).forEach((ch) => {
+      if (ch !== head && ch.id !== 'v261f-canteen-root') ch.style.display = 'none'
+    })
+
+    let root = document.getElementById('v261f-canteen-root')
+    if (!root) {
+      root = document.createElement('div')
+      root.id = 'v261f-canteen-root'
+      card.appendChild(root)
+    }
+
+    const affordable = CANTEEN_COIN_DISHES_1F.filter((d) => myCoins >= d.price).slice(0, 3)
+    const locked = CANTEEN_COIN_DISHES_1F.filter((d) => myCoins < d.price)
+
+    // Build online real players list for Treat a Friend tab
+    const peers = []
+    try {
+      if (remotePlayers && typeof remotePlayers.forEach === 'function') {
+        remotePlayers.forEach((av, pid) => {
+          if (pid && pid !== session.playerId && !pid.startsWith('npc-') && !av.isDirector) {
+            peers.push({ id: pid, nick: av.playerNick || 'Visitor' })
+          }
+        })
+      }
+    } catch {}
+    if (!activeTreatGuestId1F && peers.length) activeTreatGuestId1F = peers[0].id
+
+    const renderDishRows = (list, mode) => {
+      if (!list.length) {
+        return `<div style="font-size:12.5px;color:var(--muted);padding:10px;text-align:center;">${isVi ? 'Bạn đang có ' + myCoins + ' 🪙 — hãy tập Gym (+8 🪙) hoặc giao nước Free để kiếm thêm Xu nhé!' : 'You have ' + myCoins + ' 🪙 — try Gym (+8 🪙) or Free Drinks to earn more Coins!'}</div>`
+      }
+      return list.map((d) => `
+        <div class="v261f-dish-row">
+          <div>
+            <strong style="font-size:13.5px;">${d.icon} ${escapeHtml(isVi ? d.nameVi : d.nameEn)}</strong>
+            <div style="font-size:11.5px;color:#0f766e;font-weight:700;">🪙 ${d.price} · +${d.xpGain} XP</div>
+          </div>
+          <button type="button" class="btn btn-teal" data-c1f-act="${mode}" data-c1f-dish="${d.id}" data-c1f-cost="${d.price}" style="padding:6px 12px;font-size:12px;white-space:nowrap;">
+            ${mode === 'treat' ? (isVi ? '🎁 Đãi' : '🎁 Treat') : (isVi ? '🍽️ Gọi món' : '🍽️ Order')} · ${d.price} 🪙
+          </button>
+        </div>
+      `).join('')
+    }
+
+    const lockedFoldHtml = locked.length ? `
+      <details class="v261f-locked-fold">
+        <summary>${isVi ? `Xem thêm ${locked.length} món chưa đủ Xu` : `Show ${locked.length} more item(s) needing more Coins`}</summary>
+        <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;">
+          ${locked.map((d) => `<div style="display:flex;justify-content:space-between;"><span>${d.icon} ${escapeHtml(isVi ? d.nameVi : d.nameEn)}</span><strong>${isVi ? 'Cần' : 'Needs'} ${d.price} 🪙 (${isVi ? 'thiếu' : 'short'} ${d.price - myCoins} 🪙)</strong></div>`).join('')}
+        </div>
+      </details>
+    ` : ''
+
+    // ER Delivery orders (max 3 shown initially; Coins deposit only)
+    const erOrders = (wardBeds || []).filter((b) => b && b.foodOrder).slice(0, 3)
+    const erHtml = erOrders.length ? erOrders.map((b) => {
+      const fo = b.foodOrder
+      const dishesStr = (fo.items || []).map((i) => `${i.icon} ${isVi ? i.nameVi : i.nameEn}`).join(' + ')
+      const xpRew = Number(fo.xpReward || 35)
+      return `
+        <div class="v261f-dish-row">
+          <div style="flex:1;min-width:0;">
+            <strong style="font-size:13px;">🛏️ ${isVi ? 'Giường' : 'Bed'} #${b.bed} · ${escapeHtml(b.nickname)}</strong>
+            <div style="font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(dishesStr)}</div>
+          </div>
+          <button type="button" class="btn btn-amber" data-c1f-er-bed="${b.bed}" data-c1f-er-xp="${xpRew}" data-c1f-er-txt="${escapeHtml(dishesStr)}" style="padding:6px 11px;font-size:12px;white-space:nowrap;">
+            ${isVi ? 'Nhận Khay' : 'Take Tray'} (+${xpRew} XP)
+          </button>
+        </div>
+      `
+    }).join('') : `<div style="font-size:12.5px;color:var(--muted);padding:10px;text-align:center;">${isVi ? 'Hiện chưa có đơn đặt từ Phòng Cấp Cứu.' : 'No pending ER meal orders right now.'}</div>`
+
+    const friendSelectHtml = peers.length ? `
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;">
+        <strong>${isVi ? 'Chọn bạn:' : 'Friend:'}</strong>
+        <select id="v261f-treat-peer" style="flex:1;padding:6px 8px;border-radius:10px;border:1.5px solid var(--line);font:inherit;">
+          ${peers.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === activeTreatGuestId1F ? 'selected' : ''}>👤 ${escapeHtml(p.nick)}</option>`).join('')}
+        </select>
+      </div>
+    ` : `<div style="font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;margin-bottom:8px;">${isVi ? '💡 Chưa có bạn nào online — bấm "👥 Mời Bạn Bè" trên góc phải để rủ bạn vào ăn cùng!' : '💡 No other players online yet — tap "👥 Invite Friends" on top right to dine together!'}</div>`
+
+    root.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-bottom:4px;">
+        <span>${isVi ? 'Chọn 1 mục bên dưới · Chỉ dùng Xu (🪙), không tốn XP' : 'Pick 1 action below · Uses Coins (🪙) only, never spends XP'}</span>
+        <strong style="color:#0f766e;">🪙 ${myCoins}</strong>
+      </div>
+      <div id="v261f-canteen-tabs">
+        <button type="button" class="v261f-ctab ${activeCanteenTab1F === 'dine' ? 'active' : ''}" data-ctab="dine">${isVi ? '🍽️ Ăn tại đây' : '🍽️ Dine Here'}</button>
+        <button type="button" class="v261f-ctab ${activeCanteenTab1F === 'treat' ? 'active' : ''}" data-ctab="treat">${isVi ? '🎁 Đãi bạn' : '🎁 Treat Friend'}</button>
+        <button type="button" class="v261f-ctab ${activeCanteenTab1F === 'er' ? 'active' : ''}" data-ctab="er">${isVi ? '🛏️ Giao suất ER' : '🛏️ ER Meals'}</button>
+      </div>
+      <div class="v261f-canteen-pane ${activeCanteenTab1F === 'dine' ? '' : 'hidden'}" style="display:flex;flex-direction:column;gap:7px;">
+        ${renderDishRows(affordable, 'dine')}
+        ${lockedFoldHtml}
+      </div>
+      <div class="v261f-canteen-pane ${activeCanteenTab1F === 'treat' ? '' : 'hidden'}" style="display:flex;flex-direction:column;gap:7px;">
+        ${friendSelectHtml}
+        ${renderDishRows(affordable, 'treat')}
+        ${lockedFoldHtml}
+      </div>
+      <div class="v261f-canteen-pane ${activeCanteenTab1F === 'er' ? '' : 'hidden'}" style="display:flex;flex-direction:column;gap:7px;">
+        ${erHtml}
+      </div>
+    `
+
+    root.querySelectorAll('[data-ctab]').forEach((b) => {
+      b.onclick = () => { activeCanteenTab1F = b.dataset.ctab; renderClean3TabCanteen1F() }
+    })
+    const peerSel = root.querySelector('#v261f-treat-peer')
+    if (peerSel) peerSel.onchange = () => { activeTreatGuestId1F = peerSel.value }
+
+    // Wire Dine / Treat 1-tap Coin order
+    root.querySelectorAll('[data-c1f-act]').forEach((btn) => {
+      btn.onclick = async () => {
+        const mode = btn.dataset.c1fAct
+        const dishId = btn.dataset.c1fDish
+        const dish = CANTEEN_COIN_DISHES_1F.find((x) => x.id === dishId) || CANTEEN_COIN_DISHES_1F[0]
+        if (Number(playerProfile?.coins || 0) < dish.price) {
+          showToast(isVi ? `🔒 Thiếu ${dish.price - Number(playerProfile?.coins || 0)} 🪙!` : `🔒 Need ${dish.price - Number(playerProfile?.coins || 0)} more Coins!`, 3000)
+          return
+        }
+        const targetPeer = mode === 'treat' ? peers.find((p) => p.id === activeTreatGuestId1F) : null
+        if (mode === 'treat' && !targetPeer) {
+          showToast(isVi ? '💡 Mời bạn bè vào phòng bằng nút 👥 Mời Bạn Bè trước nhé!' : '💡 Invite a friend first using 👥 Invite Friends!', 3000)
+          return
+        }
+        btn.disabled = true
+        try {
+          const r = await fetch('/api/canteen/order-eat', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              playerId: session.playerId, nickname: session.nickname,
+              dishId: dish.id, dishName: isVi ? dish.nameVi : dish.nameEn,
+              costCoins: dish.price, payWithCoins: true,
+              treatTargetId: targetPeer?.id || '', treatTargetNick: targetPeer?.nick || '',
+            }),
+          }).catch(() => null)
+          const d = r ? await r.json().catch(() => ({})) : {}
+          if (r && r.ok && d.profile) applyPlayerProfile(d.profile, Boolean(d.leveledUp))
+          modal.classList.add('hidden')
+          try { playDingDong([587, 784, 987]) } catch {}
+          if (typeof showAvatarShout === 'function') showAvatarShout(me, `${dish.icon} ${isVi ? 'Ngon quá!' : 'Yummy!'}`, '', 3800)
+          showToast(
+            targetPeer
+              ? (isVi ? `🎁 Đã đãi ${targetPeer.nick} món ${dish.nameVi}!` : `🎁 Treated ${targetPeer.nick} to ${dish.nameEn}!`)
+              : (isVi ? `🍽️ Đã gọi ${dish.nameVi} — chúc ngon miệng!` : `🍽️ Ordered ${dish.nameEn} — enjoy your meal!`),
+            3600
+          )
+        } finally { btn.disabled = false }
+      }
+    })
+
+    // Wire ER Tray delivery pickup (instant tray in hand + glowing floor guide dots + 1-line guide)
+    root.querySelectorAll('[data-c1f-er-bed]').forEach((btn) => {
+      btn.onclick = () => {
+        const bed = Number(btn.dataset.c1fErBed)
+        const xpReward = Number(btn.dataset.c1fErXp || 35)
+        const txt = btn.dataset.c1fErTxt || (isVi ? 'Suất ăn' : 'Meal')
+        setCarryingTask({ type: 'food', bed, xpReward, label: isVi ? `🍽️ Giao [${txt.slice(0, 24)}...] → Giường #${bed}` : `🍽️ Deliver [${txt.slice(0, 24)}...] → Bed #${bed}` })
+        modal.classList.add('hidden')
+        showToast(isVi ? `🍽️ Đã nhận khay cho Giường #${bed}! Đi theo chấm vàng tới giao ngay (+${xpReward} XP)!` : `🍽️ Tray in hand for Bed #${bed}! Follow the glowing dots to deliver (+${xpReward} XP)!`, 3800)
+      }
+    })
+  }
+
+  if (typeof openCanteenModal === 'function') {
+    const _prevOpenCan1F = openCanteenModal
+    openCanteenModal = function (preselectGuestId = '') {
+      _prevOpenCan1F(preselectGuestId)
+      renderClean3TabCanteen1F(preselectGuestId)
+    }
+  }
+})()
+
 
 
 
