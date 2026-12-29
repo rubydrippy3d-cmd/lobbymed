@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f5'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f5'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f6'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f6'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f5'
+} from '/i18n.js?v=261f6'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f5'
+} from '/world.js?v=261f6'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -10229,18 +10229,14 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
           ? (isVi ? `Mẻ Súp Vàng nóng hổi đang miễn phí! (🪙 ${myCoins})` : `Fresh Golden Soup is free right now! (🪙 ${myCoins})`)
           : (isVi ? `Căn Tin SunnyCare · Giá bằng Xu (🪙 ${myCoins})` : `SunnyCare Canteen · Coins only (🪙 ${myCoins})`)
         const btns = []
+        // [V26_1F6_GOLDEN_SOUP_LIFECYCLE_BTN] Clearly explain Golden Soup reward before clicking & launch visible 5-stage bowl lifecycle!
         if (soupSec > 0) {
+          ctxSubEl.textContent = isVi ? '🍲 Quà Súp Vàng định kỳ (+15 XP & +15 🪙 khi ăn tại bàn · không hiệu ứng phụ)' : '🍲 Recurring Golden Soup gift (+15 XP & +15 🪙 when eaten at table · no buff)'
           btns.push({
-            cls: 'is-gift', label: isVi ? '🍲 Nhận súp miễn phí' : '🍲 Claim free soup', badge: isVi ? `còn ${soupSec}s` : `${soupSec}s left`,
-            run: async (btnEl) => {
-              btnEl.disabled = true
-              try {
-                const r = await fetch('/api/player/surprise-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, eventId: 'chef_soup' }) }).catch(() => null)
-                const d = r ? await r.json().catch(() => ({})) : {}
-                if (d?.profile) applyPlayerProfile(d.profile, Boolean(d.leveledUp))
-              } catch {}
+            cls: 'is-gift', label: isVi ? '🍲 Nhận súp miễn phí (+15 XP · +15 🪙)' : '🍲 Get free soup (+15 XP · +15 🪙)', badge: isVi ? `còn ${soupSec}s` : `${soupSec}s left`,
+            run: () => {
               chefSoupClaimedKey = chefSoupLastBubbleKey || 'banner'; chefSoupUntilMs = 0
-              playActionCompleteV261F3(isVi ? '🍲 Súp Vàng ngon quá!' : '🍲 Yummy Golden Soup!', isVi ? '🍲 Đã nhận Súp Vàng miễn phí từ Đầu bếp Sunny! (+15 XP · +15 🪙)' : '🍲 Claimed Free Golden Soup from Chef Sunny! (+15 XP · +15 🪙)')
+              if (typeof window.startGoldenSoupLifecycle1F6 === 'function') window.startGoldenSoupLifecycle1F6()
             },
           })
         }
@@ -11099,7 +11095,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     } catch {}
   }, 1600)
 
-  function tickSmoothCamAndGlass1F5(nowMs) {
+  // [V26_1F6_KILL_CAMERA_FIGHT_FLICKER] Disabled 15Hz camera.position.lerp fight with camCtrl (root cause of global flicker!)
+  function tickSmoothCamAndGlass1F5(nowMs) { return;
     // Tight Canteen glass counter barrier (z <= 39.05 so avatar NEVER half-clips glass at z ~ 40.2!)
     if (currentFloor === 1 && me?.group) {
       const x = me.group.position.x, z = me.group.position.z
@@ -11136,6 +11133,529 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   }
   requestAnimationFrame(tickSmoothCamAndGlass1F5)
 })()
+
+// [V26_1F6_MOBILE_DINING_AND_NO_FLICKER]
+;(function initV261F6MobileDiningAndNoFlicker() {
+  // -------------------------------------------------------------------------
+  // 1) MOBILE FPS BOOST + COLLAPSIBLE MINIMAP + STRICT CANTEEN GLASS BARRIER
+  // -------------------------------------------------------------------------
+  try {
+    if (window.innerWidth <= 680 && typeof renderer !== 'undefined' && renderer?.setPixelRatio) {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35))
+    }
+  } catch {}
+
+  const mapTogBtn = document.getElementById('btn-mobile-map-toggle-1f6')
+  function syncMapToggleLabel1F6() {
+    if (!mapTogBtn) return
+    const open = document.body.classList.contains('v261f6-map-open')
+    mapTogBtn.textContent = open ? (uiLang === 'vi' ? '✕ Bản Đồ' : '✕ Map') : (uiLang === 'vi' ? '🗺️ Bản Đồ' : '🗺️ Map')
+  }
+  if (mapTogBtn) {
+    mapTogBtn.onclick = () => { document.body.classList.toggle('v261f6-map-open'); syncMapToggleLabel1F6() }
+    syncMapToggleLabel1F6()
+  }
+
+  // Locate any minimap container dynamically so hiding works regardless of element id
+  setTimeout(() => {
+    try {
+      const mmCanvas = document.querySelector('canvas[id*="mini"], #minimap, #mini-map')
+      const mmBox = mmCanvas?.closest?.('div')
+      if (mmBox && !mmBox.id) mmBox.id = 'minimap-card'
+    } catch {}
+  }, 900)
+
+  // -------------------------------------------------------------------------
+  // 2) DEDUPLICATE "RUBY JUST JOINED" CARDS + SINGLE CARD/HINT ENFORCEMENT + VI SCRUB
+  // -------------------------------------------------------------------------
+  const seenJoinCards1F6 = new Map() // key -> lastShownMs
+  function dedupAndLocalizeJoinCards1F6() {
+    const isVi = uiLang === 'vi'
+    const ctxOpen = !document.getElementById('v261f3-ctx-card')?.classList.contains('hidden')
+    const popOpen = !document.getElementById('player-pop-card')?.classList.contains('hidden')
+    const chatOpen = !document.getElementById('consult-panel')?.classList.contains('hidden')
+    const hintOpen = !document.getElementById('v261f3-hint-pill')?.classList.contains('hidden')
+    const diningOpen = !document.getElementById('v261f4-meal-pill')?.classList.contains('hidden')
+    document.body.classList.toggle('v261f6-ui-busy', Boolean(ctxOpen || popOpen || chatOpen || hintOpen || diningOpen))
+    document.body.classList.toggle('v261f6-dining-active', Boolean(diningOpen))
+
+    // Find ANY join cards currently in DOM (by text "just joined" or "vừa vào SunnyCare")
+    const joinCards = []
+    document.querySelectorAll('body > div, #join-toast-wrap > div, .join-toast').forEach((el) => {
+      if (!el || el.id === 'v261f3-ctx-card' || el.id === 'v261f3-hint-pill' || el.id === 'consult-panel') return
+      const txt = el.textContent || ''
+      if (/(just joined SunnyCare|vừa vào SunnyCare|vừa tham gia SunnyCare)/i.test(txt) && txt.length < 180) {
+        joinCards.push(el)
+      }
+    })
+    if (joinCards.length > 0) {
+      // Remove duplicates immediately (keep at most 1, or 0 if UI is busy!)
+      const busy = ctxOpen || popOpen || chatOpen || hintOpen || diningOpen
+      joinCards.forEach((card, idx) => {
+        if (busy || idx > 0) { card.remove(); return }
+        const who = (card.textContent || '').trim().slice(0, 28)
+        const now = Date.now()
+        const prev = seenJoinCards1F6.get(who) || 0
+        if (!card.dataset.v261f6Tracked) {
+          if (now - prev < 180000) { card.remove(); return }
+          seenJoinCards1F6.set(who, now)
+          card.dataset.v261f6Tracked = '1'
+          setTimeout(() => { try { card.remove() } catch {} }, 4200)
+        }
+        // Localize Say Hi / Add Friend / just joined SunnyCare in VI
+        if (isVi) {
+          card.querySelectorAll('div, span, button').forEach((n) => {
+            if (n.children.length > 0) return
+            const t = (n.textContent || '').trim()
+            if (/just joined SunnyCare!/i.test(t)) n.textContent = t.replace(/just joined SunnyCare!/i, 'vừa vào SunnyCare!')
+            else if (/Say Hi/i.test(t)) n.textContent = '👋 Vẫy Chào'
+            else if (/Add Friend/i.test(t)) n.textContent = '🤝 Kết Bạn'
+          })
+        }
+      })
+    }
+
+    // Extra VI scrub for Shop, Guide, Blood Lab, Gym, Free toast
+    if (isVi) {
+      const extraViMap = [
+        [/\bBlood Lab\b/gi, 'Xét Nghiệm Máu'],
+        [/\bFree\b/gi, 'Miễn Phí'],
+        [/\bSay Hi\b/gi, 'Vẫy Chào'],
+        [/\bAdd Friend\b/gi, 'Kết Bạn'],
+        [/\bGym\b/g, 'Phòng Gym'],
+        [/\bTips?\b/g, 'Mẹo'],
+        [/\bDaily Quests?\b/gi, 'Nhiệm Vụ Hôm Nay'],
+        [/\bMy Profile\b/gi, 'Hồ Sơ'],
+      ]
+      document.querySelectorAll('#modal-market-v19 button, #modal-market-v19 h2, #modal-market-v19 h3, #modal-market-v19 span, #guide-drawer button, #guide-drawer h2, #guide-drawer h3, #guide-drawer span, #modal-guide button, #modal-guide h2, #modal-guide h3, #modal-guide span').forEach((el) => {
+        if (el.children.length > 0) return
+        const o = (el.textContent || '').trim()
+        if (!o || o.length > 80) return
+        let n = o
+        for (const [pat, rep] of extraViMap) n = n.replace(pat, rep)
+        if (n !== o) el.textContent = n
+      })
+    }
+  }
+  setInterval(dedupAndLocalizeJoinCards1F6, 400)
+
+  // -------------------------------------------------------------------------
+  // 3) SMART OBSTACLE-FREE RESET VIEW (NO FLICKER! NEVER LANDS INSIDE WALL OR ER SIGN!)
+  // -------------------------------------------------------------------------
+  let _cachedSolidWalls1F6 = []
+  setTimeout(() => {
+    try {
+      const f1 = world?.floor1Group || scene?.children?.[0]
+      f1?.traverse((o) => {
+        if (!o?.isMesh || o.userData?.isCharacterRoot || o.name?.startsWith('walkable-')) return
+        const g = o.geometry?.parameters
+        if (g && (Number(g.height || 0) >= 1.5 || Number(g.width || 0) >= 3.0)) _cachedSolidWalls1F6.push(o)
+      })
+    } catch {}
+  }, 1500)
+
+  const _resetRay1F6 = new THREE.Raycaster(), _resetOrigin1F6 = new THREE.Vector3(), _resetDir1F6 = new THREE.Vector3()
+  function pickClearCameraAngle1F6(px, pz) {
+    const candidates = [0, Math.PI, Math.PI * 0.5, -Math.PI * 0.5, Math.PI * 0.25, -Math.PI * 0.25]
+    let bestYaw = 0, bestDist = 7.4, bestScore = -1
+    _resetOrigin1F6.set(px, 1.55, pz)
+    const pitch = 0.44
+    for (const yaw of candidates) {
+      const horiz = Math.cos(pitch), dy = Math.sin(pitch)
+      _resetDir1F6.set(Math.sin(yaw) * horiz, dy, Math.cos(yaw) * horiz).normalize()
+      let clearance = 9.0
+      if (currentFloor === 1 && _cachedSolidWalls1F6.length) {
+        _resetRay1F6.set(_resetOrigin1F6, _resetDir1F6)
+        _resetRay1F6.far = 9.0
+        const hits = _resetRay1F6.intersectObjects(_cachedSolidWalls1F6, false)
+        if (hits.length > 0) clearance = Math.max(2.6, hits[0].distance - 0.65)
+      }
+      // Slight preference for yaw=0 when clearance is equally wide
+      const score = clearance + (yaw === 0 ? 0.35 : 0)
+      if (score > bestScore) { bestScore = score; bestYaw = yaw; bestDist = Math.min(7.8, Math.max(4.8, clearance)) }
+    }
+    return { yaw: bestYaw, pitch, distance: bestDist }
+  }
+
+  function smartResetCameraV261F6() {
+    try { if (camCtrl?.state?.povMode && typeof camCtrl.setPovMode === 'function') camCtrl.setPovMode(false) } catch {}
+    try { cityViewActiveV22 = false; if (typeof syncCityViewBtnV22 === 'function') syncCityViewBtnV22() } catch {}
+    try { clickTarget = null } catch {}
+    if (me?.group) { me.group.visible = true; if (me.head) me.head.visible = true; if (me.body) me.body.visible = true }
+    const px = Number(me?.group?.position?.x ?? 0), pz = Number(me?.group?.position?.z ?? 4.5)
+    const pick = pickClearCameraAngle1F6(px, pz)
+    if (camCtrl?.state) {
+      camCtrl.state.povMode = false
+      camCtrl.state.yaw = pick.yaw
+      camCtrl.state.pitch = pick.pitch
+      camCtrl.state.distance = pick.distance
+      if ('targetYaw' in camCtrl.state) camCtrl.state.targetYaw = pick.yaw
+      if ('targetPitch' in camCtrl.state) camCtrl.state.targetPitch = pick.pitch
+      if ('targetDistance' in camCtrl.state) camCtrl.state.targetDistance = pick.distance
+      if ('lookX' in camCtrl.state) camCtrl.state.lookX = px
+      if ('lookZ' in camCtrl.state) camCtrl.state.lookZ = pz
+    }
+    if (typeof camCtrl?.snapCamera === 'function') {
+      try { camCtrl.snapCamera(px, 0, pz, pick.yaw, pick.pitch, pick.distance, camera) } catch {}
+    }
+  }
+  window.resetCameraStandardV261E = smartResetCameraV261F6
+  const resetBtn1F6 = document.getElementById('btn-reset-cam-v261e')
+  if (resetBtn1F6) {
+    resetBtn1F6.onclick = () => {
+      smartResetCameraV261F6()
+      showToast(uiLang === 'vi' ? '🎥 Đã đưa góc nhìn về vị trí thoáng!' : '🎥 Camera reset to clear view!', 1600)
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 4) ANTI-WALL-RAMMING STUCK DETECTOR + SAFE BATHHOUSE/MASSAGE DOORWAY ROUTING + GLASS BARRIER
+  // -------------------------------------------------------------------------
+  let _lastWalkPosX = 0, _lastWalkPosZ = 0, _stuckTicks = 0
+  setInterval(() => {
+    if (!me?.group) return
+    // Strict Canteen glass counter barrier (z <= 38.5 across full counter width)
+    if (currentFloor === 1) {
+      const x = me.group.position.x, z = me.group.position.z
+      if (Math.abs(x) <= 9.6 && z > 38.6 && z < 44.6) {
+        me.group.position.z = 38.45
+        try { if (clickTarget && clickTarget.z > 38.55) clickTarget = null } catch {}
+      }
+    }
+    // Stuck click-to-walk detector: if trying to walk into a wall and barely moving -> stop ramming cleanly!
+    if (typeof clickTarget !== 'undefined' && clickTarget && !exitedGameFlag) {
+      const mx = me.group.position.x, mz = me.group.position.z
+      const moved = Math.hypot(mx - _lastWalkPosX, mz - _lastWalkPosZ)
+      const rem = Math.hypot(clickTarget.x - mx, clickTarget.z - mz)
+      if (rem > 1.0 && moved < 0.09) {
+        _stuckTicks += 1
+        if (_stuckTicks >= 2) {
+          clickTarget = null
+          _stuckTicks = 0
+        }
+      } else {
+        _stuckTicks = 0
+      }
+      _lastWalkPosX = mx; _lastWalkPosZ = mz
+    } else {
+      _stuckTicks = 0
+      _lastWalkPosX = me.group.position.x; _lastWalkPosZ = me.group.position.z
+    }
+  }, 350)
+
+  // Prevent Bathhouse / Massage / Shower / Cedar Bath buttons from walking backwards into WC wall!
+  document.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('button')
+    if (!btn || !me?.group || currentFloor !== 1) return
+    const txt = (btn.textContent || '').toLowerCase()
+    const inBathOrWcArea = me.group.position.x < -15 && me.group.position.z > 10 && me.group.position.z < 42
+    if (inBathOrWcArea && /(massage|mát-xa|tắm vòi|shower|cedar|bồn ngâm)/i.test(txt)) {
+      try { clickTarget = null } catch {}
+      setTimeout(() => {
+        // Place cleanly inside Bathhouse open floor facing stations (never ramming WC dividing wall!)
+        if (me?.group && me.group.position.x > -26.5) {
+          warpPlayerTo(-31.5, 25.0, Math.PI * 0.5)
+          smartResetCameraV261F6()
+        }
+      }, 60)
+    }
+  }, true)
+
+  // -------------------------------------------------------------------------
+  // 5) FULL 5-STAGE COZY DINING & GOLDEN SOUP LIFECYCLE (Order -> Counter Pickup -> Carry -> Sit & Eat -> Return Empty Bowl!)
+  // -------------------------------------------------------------------------
+  const mealPill1F6 = document.getElementById('v261f4-meal-pill')
+  const TABLES_1F6 = [
+    { tx: -3.5, tz: 36.2, sx: -3.5, sz: 34.8 },
+    { tx: 3.5, tz: 36.2, sx: 3.5, sz: 34.8 },
+    { tx: -3.5, tz: 32.0, sx: -3.5, sz: 30.6 },
+    { tx: 3.5, tz: 32.0, sx: 3.5, sz: 30.6 },
+  ]
+  const COUNTER_PICKUP_1F6 = { x: 0.0, z: 38.2, bowlX: 0.0, bowlZ: 40.0 }
+  const KITCHEN_RETURN_1F6 = { x: 2.2, z: 38.2 }
+
+  let dining1F6 = null // { dish, isSoup, stage, worldMesh, handMesh, table, eatTimer }
+
+  function build3DTrayMesh1F6(dish, empty = false) {
+    const grp = new THREE.Group()
+    // Tray base
+    const tray = new THREE.Mesh(
+      new THREE.BoxGeometry(0.62, 0.05, 0.44),
+      new THREE.MeshStandardMaterial({ color: empty ? '#94a3b8' : '#d97706', roughness: 0.6 })
+    )
+    grp.add(tray)
+    // Bowl / Plate
+    const bowlCol = dish.isSoup ? '#f59e0b' : '#ffffff'
+    const bowl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.19, 0.12, 0.13, 14),
+      new THREE.MeshStandardMaterial({ color: bowlCol, roughness: 0.35 })
+    )
+    bowl.position.set(-0.07, 0.09, 0)
+    grp.add(bowl)
+    // Food filling inside bowl (disappears when empty!)
+    if (!empty) {
+      const fill = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.15, 0.04, 14),
+        new THREE.MeshStandardMaterial({ color: dish.isSoup ? '#fbbf24' : '#ea580c', emissive: dish.isSoup ? '#b45309' : '#000000', emissiveIntensity: dish.isSoup ? 0.35 : 0 })
+      )
+      fill.position.set(-0.07, 0.145, 0)
+      grp.add(fill)
+    }
+    // Small drink cup on tray
+    const cup = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.05, 0.14, 10),
+      new THREE.MeshStandardMaterial({ color: empty ? '#cbd5e1' : '#10b981', roughness: 0.4 })
+    )
+    cup.position.set(0.18, 0.09, -0.05)
+    grp.add(cup)
+    return grp
+  }
+
+  function clearDiningObjects1F6() {
+    if (dining1F6?.eatTimer) clearInterval(dining1F6.eatTimer)
+    if (dining1F6?.worldMesh?.parent) dining1F6.worldMesh.parent.remove(dining1F6.worldMesh)
+    if (dining1F6?.handMesh?.parent) dining1F6.handMesh.parent.remove(dining1F6.handMesh)
+    if (me?.rig) {
+      if (me.rig.armL) me.rig.armL.rotation.x = 0
+      if (me.rig.armR) me.rig.armR.rotation.x = 0
+      if (me.group) me.group.position.y = 0
+    }
+    dining1F6 = null
+    mealPill1F6?.classList.add('hidden')
+  }
+
+  function setDiningPill1F6(text, isReadyStyle, onClickFn) {
+    if (!mealPill1F6) return
+    mealPill1F6.textContent = text
+    mealPill1F6.classList.remove('hidden')
+    mealPill1F6.classList.toggle('is-ready', Boolean(isReadyStyle))
+    mealPill1F6.onclick = onClickFn || null
+  }
+
+  function attachTrayToHands1F6(dish, empty = false) {
+    if (dining1F6?.handMesh?.parent) dining1F6.handMesh.parent.remove(dining1F6.handMesh)
+    if (!me?.group) return
+    const hm = build3DTrayMesh1F6(dish, empty)
+    hm.position.set(0, 1.05, 0.58)
+    me.group.add(hm)
+    if (me.rig?.armL) me.rig.armL.rotation.x = -0.75
+    if (me.rig?.armR) me.rig.armR.rotation.x = -0.75
+    dining1F6.handMesh = hm
+  }
+
+  function moveAvatarSmoothThen1F6(tx, tz, faceX, faceZ, onDone) {
+    if (!me?.group) { onDone(); return }
+    const mx = me.group.position.x, mz = me.group.position.z
+    const dist = Math.hypot(tx - mx, tz - mz)
+    if (dist <= 1.6) {
+      me.group.position.set(tx, 0, tz)
+      me.group.rotation.y = Math.atan2(faceX - tx, faceZ - tz)
+      onDone(); return
+    }
+    // Smooth 450ms walk glide inside Canteen open floor (guaranteed zero wall clip!)
+    const startX = mx, startZ = mz, dur = Math.min(900, Math.max(380, dist * 160)), t0 = performance.now()
+    me.group.rotation.y = Math.atan2(tx - mx, tz - mz)
+    function stepGlide(now) {
+      const p = Math.min(1, (now - t0) / dur)
+      const ease = 1 - Math.pow(1 - p, 2)
+      me.group.position.set(startX + (tx - startX) * ease, 0, startZ + (tz - startZ) * ease)
+      if (p < 1) requestAnimationFrame(stepGlide)
+      else {
+        me.group.rotation.y = Math.atan2(faceX - tx, faceZ - tz)
+        onDone()
+      }
+    }
+    requestAnimationFrame(stepGlide)
+  }
+
+  function step2PickupAtCounter1F6() {
+    if (!dining1F6 || dining1F6.stage !== 'ready_at_counter') return
+    const isVi = uiLang === 'vi', dName = isVi ? dining1F6.dish.nameVi : dining1F6.dish.nameEn
+    moveAvatarSmoothThen1F6(COUNTER_PICKUP_1F6.x, COUNTER_PICKUP_1F6.z, 0, 41.5, () => {
+      if (!dining1F6) return
+      if (dining1F6.worldMesh?.parent) dining1F6.worldMesh.parent.remove(dining1F6.worldMesh)
+      dining1F6.worldMesh = null
+      dining1F6.stage = 'carrying_to_table'
+      attachTrayToHands1F6(dining1F6.dish, false)
+      try { playDingDong([587, 784]) } catch {}
+      showToast(isVi ? `🍽️ Đã nhận khay ${dName}! Mang ra bàn ngồi ăn nhé!` : `🍽️ Picked up ${dName}! Carry it to a table to eat!`, 3200)
+      setDiningPill1F6(
+        isVi ? `🪑 Mang ${dName} ra bàn ngồi ăn →` : `🪑 Carry ${dName} to table & sit →`,
+        true,
+        step3SitAndEat1F6
+      )
+    })
+  }
+
+  function step3SitAndEat1F6() {
+    if (!dining1F6 || dining1F6.stage !== 'carrying_to_table') return
+    const isVi = uiLang === 'vi', dName = isVi ? dining1F6.dish.nameVi : dining1F6.dish.nameEn
+    const mx = me?.group?.position?.x ?? 0, mz = me?.group?.position?.z ?? 38
+    let tbl = TABLES_1F6[0], best = 999
+    for (const t of TABLES_1F6) { const d = Math.hypot(t.sx - mx, t.sz - mz); if (d < best) { best = d; tbl = t } }
+    dining1F6.table = tbl
+    moveAvatarSmoothThen1F6(tbl.sx, tbl.sz, tbl.tx, tbl.tz, () => {
+      if (!dining1F6) return
+      if (dining1F6.handMesh?.parent) dining1F6.handMesh.parent.remove(dining1F6.handMesh)
+      dining1F6.handMesh = null
+      if (me?.rig?.armL) me.rig.armL.rotation.x = 0
+      // Sit avatar down on stool facing tabletop!
+      if (me?.group) me.group.position.y = -0.22
+      const f1 = world?.floor1Group || scene?.children?.[0]
+      const tableBowl = build3DTrayMesh1F6(dining1F6.dish, false)
+      tableBowl.position.set(tbl.tx, 0.90, tbl.tz)
+      if (f1) f1.add(tableBowl)
+      dining1F6.worldMesh = tableBowl
+      dining1F6.stage = 'eating'
+
+      // 4-second cozy seated eating animation!
+      let secLeft = 4, biteStep = 0
+      setDiningPill1F6(isVi ? `${dining1F6.dish.icon} Đang ngồi thưởng thức ${dName}... (${secLeft}s)` : `${dining1F6.dish.icon} Enjoying ${dName} at table... (${secLeft}s)`, false, null)
+      if (typeof showAvatarShout === 'function' && me) showAvatarShout(me, isVi ? `😋 Ngon quá!` : `😋 So warm & tasty!`, '', 3600)
+      dining1F6.eatTimer = setInterval(async () => {
+        biteStep += 1
+        if (me?.rig?.armR) me.rig.armR.rotation.x = biteStep % 2 === 0 ? -1.25 : -0.55
+        if (biteStep % 2 === 0) {
+          secLeft = Math.max(0, secLeft - 1)
+          if (secLeft > 0) setDiningPill1F6(isVi ? `${dining1F6.dish.icon} Đang ngồi thưởng thức ${dName}... (${secLeft}s)` : `${dining1F6.dish.icon} Enjoying ${dName} at table... (${secLeft}s)`, false, null)
+        }
+        if (biteStep >= 8) {
+          clearInterval(dining1F6.eatTimer); dining1F6.eatTimer = null
+          if (me?.rig?.armR) me.rig.armR.rotation.x = 0
+          // Award Free Golden Soup reward on finishing meal (so eating truly feels meaningful!)
+          if (dining1F6.isSoup) {
+            try {
+              const r = await fetch('/api/player/surprise-event', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, eventId: 'chef_soup' }),
+              }).catch(() => null)
+              const d = r ? await r.json().catch(() => ({})) : {}
+              if (d?.profile) applyPlayerProfile(d.profile, Boolean(d.leveledUp))
+            } catch {}
+            showToast(isVi ? '🍲 Ăn xong Súp Vàng! Quà định kỳ +15 XP & +15 🪙 — nhớ bưng tô trả bếp nhé!' : '🍲 Finished Golden Soup! Recurring gift +15 XP & +15 🪙 — return your empty bowl!', 4000)
+          } else {
+            showToast(isVi ? `✨ Đã ăn xong ${dName}! Hãy bưng tô rỗng trả lại quầy bếp nhé!` : `✨ Finished ${dName}! Return your empty bowl to the kitchen counter!`, 3600)
+          }
+          // Swap full bowl on table for visibly EMPTY bowl!
+          if (dining1F6.worldMesh?.parent) dining1F6.worldMesh.parent.remove(dining1F6.worldMesh)
+          const emptyBowl = build3DTrayMesh1F6(dining1F6.dish, true)
+          emptyBowl.position.set(tbl.tx, 0.90, tbl.tz)
+          if (f1) f1.add(emptyBowl)
+          dining1F6.worldMesh = emptyBowl
+          dining1F6.stage = 'returning_bowl'
+          try { playDingDong([659, 880]) } catch {}
+          setDiningPill1F6(
+            isVi ? '🥣 Bưng tô rỗng trả lại quầy bếp →' : '🥣 Return empty bowl to kitchen →',
+            true,
+            step5ReturnBowlToKitchen1F6
+          )
+        }
+      }, 500)
+    })
+  }
+
+  function step5ReturnBowlToKitchen1F6() {
+    if (!dining1F6 || dining1F6.stage !== 'returning_bowl') return
+    const isVi = uiLang === 'vi'
+    // Stand up & pick up empty bowl in hands
+    if (me?.group) me.group.position.y = 0
+    if (dining1F6.worldMesh?.parent) dining1F6.worldMesh.parent.remove(dining1F6.worldMesh)
+    dining1F6.worldMesh = null
+    attachTrayToHands1F6(dining1F6.dish, true)
+    setDiningPill1F6(isVi ? '🚶 Đang bưng tô trả bếp...' : '🚶 Returning empty bowl...', false, null)
+    moveAvatarSmoothThen1F6(KITCHEN_RETURN_1F6.x, KITCHEN_RETURN_1F6.z, 0, 42.0, () => {
+      // Empty bowl disappears cleanly at kitchen counter! ZERO leftover dishes!
+      clearDiningObjects1F6()
+      try { playDingDong([587, 784, 1046]) } catch {}
+      if (world?.chefNpc && typeof showAvatarShout === 'function') {
+        showAvatarShout(world.chefNpc, isVi ? '🙏 Cảm ơn bạn đã trả tô sạch sẽ!' : '🙏 Thanks for returning your bowl!', '', 3800)
+      }
+      showToast(isVi ? '✨ Đã trả tô rỗng tại quầy bếp! Hẹn gặp lại ở Căn Tin nhé!' : '✨ Empty bowl returned to the kitchen! See you again at the Canteen!', 3400)
+    })
+  }
+
+  function beginCozyDiningLifecycle1F6(dish, isSoup = false) {
+    const isVi = uiLang === 'vi', dName = isVi ? dish.nameVi : dish.nameEn
+    clearDiningObjects1F6()
+    dining1F6 = { dish: { ...dish, isSoup }, isSoup, stage: 'preparing', worldMesh: null, handMesh: null, table: null, eatTimer: null }
+    if (world?.chefNpc) {
+      if (typeof showAvatarShout === 'function') showAvatarShout(world.chefNpc, isVi ? `👨‍🍳 Đang múc ${dName} (3s)...` : `👨‍🍳 Plating ${dName} (3s)...`, '', 3000)
+      if (world.chefNpc.rig?.armR) { world.chefNpc.rig.armR.rotation.x = -0.9; setTimeout(() => { if (world.chefNpc.rig?.armR) world.chefNpc.rig.armR.rotation.x = 0 }, 2400) }
+    }
+    setDiningPill1F6(isVi ? `👨‍🍳 Đầu bếp Sunny đang chuẩn bị ${dName}...` : `👨‍🍳 Chef Sunny is preparing ${dName}...`, false, null)
+    setTimeout(() => {
+      if (!dining1F6) return
+      const f1 = world?.floor1Group || scene?.children?.[0]
+      const counterTray = build3DTrayMesh1F6(dining1F6.dish, false)
+      counterTray.position.set(COUNTER_PICKUP_1F6.bowlX, 1.12, COUNTER_PICKUP_1F6.bowlZ)
+      if (f1) f1.add(counterTray)
+      dining1F6.worldMesh = counterTray
+      dining1F6.stage = 'ready_at_counter'
+      try { playDingDong([587, 784, 987]) } catch {}
+      if (world?.chefNpc && typeof showAvatarShout === 'function') {
+        showAvatarShout(world.chefNpc, isVi ? `🔔 ${dName} xong rồi! Ra quầy lấy khay nhé!` : `🔔 ${dName} is ready at the counter!`, '', 4000)
+      }
+      setDiningPill1F6(
+        isVi ? `${dish.icon} Lấy khay ${dName} tại quầy →` : `${dish.icon} Pick up ${dName} at counter →`,
+        true,
+        step2PickupAtCounter1F6
+      )
+    }, 2500)
+  }
+
+  // Override 1F4 order function so ordered dishes run the FULL 5-stage cozy lifecycle!
+  window.startRealCanteenOrder1F4 = async function (dish, peer = null) {
+    const isVi = uiLang === 'vi', dName = isVi ? dish.nameVi : dish.nameEn
+    const r = await fetch('/api/canteen/order-eat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, dishId: dish.id, dishName: dName, costCoins: dish.price, xpGain: dish.xpGain || 8, treatTargetId: peer?.id || '' }),
+    }).catch(() => null)
+    const res = r ? await r.json().catch(() => ({})) : {}
+    if (!r || !r.ok) {
+      showToast(isVi ? `🔒 Chưa đủ Xu (hiện có ${Number(res.coins ?? playerProfile?.coins ?? 0)} 🪙, cần ${dish.price} 🪙)!` : `🔒 Not enough Coins (have ${Number(res.coins ?? playerProfile?.coins ?? 0)} 🪙, need ${dish.price} 🪙)!`, 3400)
+      return false
+    }
+    if (res.profile) {
+      applyPlayerProfile(res.profile, Boolean(res.leveledUp))
+      const cEl = document.getElementById('hud-coins')
+      if (cEl) cEl.textContent = `🪙 ${Number(res.profile.coins || 0)}`
+    }
+    if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+    try { playDingDong([523, 659]) } catch {}
+    showToast(isVi ? `🪙 -${dish.price} Xu (còn ${Number(res.newCoins ?? 0)} 🪙) · Đầu bếp Sunny đang làm ${dName}!` : `🪙 -${dish.price} Coins (${Number(res.newCoins ?? 0)} left) · Chef Sunny is cooking ${dName}!`, 2800)
+    beginCozyDiningLifecycle1F6(dish, false)
+    return true
+  }
+
+  // Expose Free Golden Soup full 5-stage cozy lifecycle!
+  window.startGoldenSoupLifecycle1F6 = function () {
+    if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+    beginCozyDiningLifecycle1F6({ id: 'golden_soup', icon: '🍲', nameEn: 'Golden Soup', nameVi: 'Súp Vàng', price: 0, xpGain: 15 }, true)
+  }
+
+  // Allow clicking the 3D bowl directly on counter or table to advance the current stage!
+  const _trayRay1F6 = new THREE.Raycaster(), _trayPtr1F6 = new THREE.Vector2(), _wrap1F6 = document.getElementById('canvas-wrap')
+  let _tDownX = 0, _tDownY = 0
+  if (_wrap1F6) {
+    _wrap1F6.addEventListener('pointerdown', (e) => { _tDownX = e.clientX; _tDownY = e.clientY }, true)
+    _wrap1F6.addEventListener('pointerup', (e) => {
+      if (!dining1F6?.worldMesh || Math.hypot(e.clientX - _tDownX, e.clientY - _tDownY) > 8 || !camera) return
+      const rect = _wrap1F6.getBoundingClientRect()
+      _trayPtr1F6.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
+      _trayPtr1F6.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
+      _trayRay1F6.setFromCamera(_trayPtr1F6, camera)
+      if (_trayRay1F6.intersectObject(dining1F6.worldMesh, true).length) {
+        e.stopImmediatePropagation()
+        if (dining1F6.stage === 'ready_at_counter') step2PickupAtCounter1F6()
+        else if (dining1F6.stage === 'returning_bowl') step5ReturnBowlToKitchen1F6()
+      }
+    }, true)
+  }
+
+  const _prevLang1F6 = applyUiLanguage
+  applyUiLanguage = function (newLang) { _prevLang1F6(newLang); syncMapToggleLabel1F6(); setTimeout(dedupAndLocalizeJoinCards1F6, 40) }
+})()
+
 
 
 

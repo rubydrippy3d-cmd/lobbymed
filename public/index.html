@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261f5" />
+  <link rel="stylesheet" href="/styles.css?v=261f6" />
   <script type="importmap">
   {
     "imports": {
@@ -378,6 +378,66 @@
     body.v261f5-card-open #v261f3-hint-pill,
     body.v261f5-card-open #solo-spot-pill { display: none !important; }
     body.v261f5-ctx-open #player-pop-card { display: none !important; }
+  </style>
+  <style id="v261f6-mobile-dining-css">
+    /* [V26_1F6_CSS] Clean 390px Mobile HUD (Zero Overlap!), Collapsible Minimap & Cozy Dining Pill */
+    #btn-mobile-map-toggle-1f6 {
+      display: none; position: fixed; top: 86px; right: 8px; z-index: 46;
+      align-items: center; gap: 4px; padding: 6px 10px; border-radius: 999px;
+      background: rgba(255,255,255,0.94); color: #0f766e; border: 1.5px solid #99f6e4;
+      font-size: 11.5px; font-weight: 800; box-shadow: 0 4px 14px rgba(15,23,42,0.14); cursor: pointer;
+    }
+    /* Suppress join/welcome popup banners whenever ANY action card, hint, dining step, or chat is active */
+    body.v261f6-ui-busy .join-toast,
+    body.v261f6-ui-busy #join-toast-wrap,
+    body.v261f6-ui-busy #solo-spot-pill { display: none !important; }
+    body.v261f6-dining-active #v261f3-hint-pill { display: none !important; }
+
+    /* Dining lifecycle action pill — sits cleanly above bottom controls on desktop & mobile */
+    #v261f4-meal-pill {
+      bottom: 132px !important; z-index: 72 !important;
+      padding: 8px 14px !important; font-size: 12.5px !important;
+      white-space: nowrap !important; max-width: calc(100vw - 20px) !important;
+      overflow: hidden !important; text-overflow: ellipsis !important;
+    }
+
+    @media (max-width: 680px) {
+      /* 1) Single-row top HUD: zero wrapping, zero clipped pills */
+      .hud-top { padding: 4px 6px !important; gap: 4px !important; height: 42px !important; align-items: center !important; }
+      .hud-top .pill-card { padding: 2px 5px !important; gap: 3px !important; height: 34px !important; }
+      #btn-invite-hud-v261e { padding: 4px 8px !important; font-size: 10.5px !important; min-height: 28px !important; }
+
+      /* 2) Move Zone Pill to compact 1-line top-left chip -> frees 100% of bottom-left Joystick! */
+      #zone-guide-pill {
+        top: 48px !important; bottom: auto !important; left: 8px !important; right: auto !important;
+        max-width: 170px !important; padding: 4px 9px !important; font-size: 11px !important;
+        white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+      }
+      #zone-guide-pill .zone-hint, #zone-guide-pill small, #zone-guide-pill div:nth-child(2) { display: none !important; }
+
+      /* 3) Move Reset View to top-right -> frees 100% of bottom-right Interact / Chat / Jump buttons! */
+      #btn-reset-cam-v261e {
+        top: 48px !important; bottom: auto !important; right: 8px !important;
+        padding: 4px 9px !important; font-size: 11px !important; z-index: 46 !important;
+      }
+
+      /* 4) Collapse bulky Minimap by default on 390px mobile into 1-tap toggle button */
+      #btn-mobile-map-toggle-1f6 { display: inline-flex !important; }
+      body:not(.v261f6-map-open) #minimap-wrap,
+      body:not(.v261f6-map-open) #minimap-card,
+      body:not(.v261f6-map-open) .minimap-card,
+      body:not(.v261f6-map-open) #hud-minimap { display: none !important; }
+      body.v261f6-map-open #minimap-wrap,
+      body.v261f6-map-open #minimap-card,
+      body.v261f6-map-open .minimap-card,
+      body.v261f6-map-open #hud-minimap {
+        top: 120px !important; bottom: auto !important; right: 8px !important; z-index: 47 !important;
+      }
+
+      /* 5) Single hint pill cleanly below top chips (never covers top HUD or cards) */
+      #v261f3-hint-pill { top: 86px !important; left: 8px !important; transform: none !important; max-width: calc(100vw - 96px) !important; font-size: 11px !important; }
+      #v261f4-meal-pill { bottom: 146px !important; font-size: 12px !important; }
+    }
   </style>
 </head>
 <body>
@@ -1290,7 +1350,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261f5"></script>
+  <script type="module" src="/game.js?v=261f6"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>
@@ -1585,5 +1645,7 @@
   </div>
   <!-- [V26_1F4_MEAL_PILL_DOM] Canteen Cooking / Ready-to-Eat Pill -->
   <div id="v261f4-meal-pill" class="hidden" role="button" tabindex="0"></div>
+  <!-- [V26_1F6_MOBILE_MAP_BTN] Collapsible Minimap Toggle for Mobile 390px -->
+  <button id="btn-mobile-map-toggle-1f6" type="button" aria-label="Toggle Map">🗺️ Map</button>
 </body>
 </html>
