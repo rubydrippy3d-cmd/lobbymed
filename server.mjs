@@ -3184,6 +3184,76 @@ const server = createServer(async (req, res) => {
       })
     }
 
+    // [V26_1F4_ACTION_LOOP_ROUTES] Real Canteen Coin Deduction, Two-Sided Waves & Free Soup Surprise
+    if (!globalThis.__pendingWavesV261F4) globalThis.__pendingWavesV261F4 = new Map()
+    if (!globalThis.__waveCooldownV261F4) globalThis.__waveCooldownV261F4 = new Map()
+    if (!globalThis.__soupCooldownV261F4) globalThis.__soupCooldownV261F4 = new Map()
+
+    if (path === '/api/canteen/order-eat' && req.method === 'POST') {
+      const body = await readBody(req)
+      const pid = String(body.playerId || '').trim().slice(0, 80)
+      const nick = String(body.nickname || 'Visitor').trim().slice(0, 24)
+      const cost = Math.max(1, Math.min(500, Math.round(Number(body.costCoins || 0))))
+      const xpGain = Math.max(0, Math.min(25, Math.round(Number(body.xpGain || 8))))
+      if (!pid) return sendJson(res, 400, { error: 'missing_player_id' })
+      const store = readStore()
+      const prof = ensurePlayerProfile(store, pid, nick)
+      const curCoins = Number(prof.coins || 0)
+      if (curCoins < cost) {
+        return sendJson(res, 400, { error: 'insufficient_coins', coins: curCoins, required: cost, missing: cost - curCoins })
+      }
+      prof.coins = curCoins - cost
+      const xpRes = xpGain > 0 ? awardPlayerXp(store, pid, nick, xpGain, 0) : { profile: prof, leveledUp: false }
+      writeStore(store)
+      return sendJson(res, 200, { ok: true, coinsDeducted: cost, newCoins: prof.coins, xpAdded: xpGain, profile: xpRes.profile || prof, leveledUp: Boolean(xpRes.leveledUp) })
+    }
+
+    if (path === '/api/player/surprise-event' && req.method === 'POST') {
+      const body = await readBody(req)
+      const pid = String(body.playerId || '').trim().slice(0, 80)
+      const nick = String(body.nickname || 'Visitor').trim().slice(0, 24)
+      const evId = String(body.eventId || 'chef_soup').trim()
+      if (!pid) return sendJson(res, 400, { error: 'missing_player_id' })
+      const k = `${pid}:${evId}`, now = Date.now(), until = Number(globalThis.__soupCooldownV261F4.get(k) || 0)
+      if (now < until) {
+        const store = readStore(), prof = ensurePlayerProfile(store, pid, nick)
+        return sendJson(res, 200, { ok: false, alreadyClaimed: true, cooldownSec: Math.ceil((until - now) / 1000), profile: prof })
+      }
+      globalThis.__soupCooldownV261F4.set(k, now + 90000)
+      const store = readStore()
+      const resXp = awardPlayerXp(store, pid, nick, 15, 15)
+      writeStore(store)
+      return sendJson(res, 200, { ok: true, xpAdded: 15, coinsAdded: 15, profile: resXp.profile, leveledUp: Boolean(resXp.leveledUp) })
+    }
+
+    if (path === '/api/lobby/wave' && req.method === 'POST') {
+      const body = await readBody(req)
+      const pid = String(body.playerId || '').trim().slice(0, 80)
+      const nick = String(body.nickname || 'Visitor').trim().slice(0, 24)
+      const targetId = String(body.targetId || '').trim().slice(0, 80)
+      if (!pid || !targetId) return sendJson(res, 400, { error: 'missing_ids' })
+      const now = Date.now(), ck = `${pid}->${targetId}`, until = Number(globalThis.__waveCooldownV261F4.get(ck) || 0)
+      const store = readStore()
+      let xpAdded = 0, leveledUp = false, prof = ensurePlayerProfile(store, pid, nick)
+      if (now >= until) {
+        globalThis.__waveCooldownV261F4.set(ck, now + 45000)
+        const rXp = awardPlayerXp(store, pid, nick, 5, 0)
+        xpAdded = 5; leveledUp = Boolean(rXp.leveledUp); prof = rXp.profile || prof
+        writeStore(store)
+      }
+      const q = globalThis.__pendingWavesV261F4.get(targetId) || []
+      q.push({ fromId: pid, fromNick: nick, at: now })
+      globalThis.__pendingWavesV261F4.set(targetId, q.slice(-8))
+      return sendJson(res, 200, { ok: true, xpAdded, cooldownSec: now < until ? Math.ceil((until - now) / 1000) : 0, profile: prof, leveledUp })
+    }
+
+    if (path === '/api/lobby/waves' && req.method === 'GET') {
+      const pid = String(urlObj.searchParams.get('playerId') || '').trim()
+      const list = pid ? (globalThis.__pendingWavesV261F4.get(pid) || []) : []
+      if (pid) globalThis.__pendingWavesV261F4.delete(pid)
+      return sendJson(res, 200, { ok: true, waves: list })
+    }
+
     // [V26_1E_LOCATE_ROUTE] Always locate inviter live OR via lastKnownPlayerPosV261E (exact floor & coords)
     if (path === '/api/lobby/locate' && req.method === 'GET') {
       pruneEphemeral()

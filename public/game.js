@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f3'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f3'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f4'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f4'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f3'
+} from '/i18n.js?v=261f4'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f3'
+} from '/world.js?v=261f4'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -8992,6 +8992,11 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         av.nameTag.sprite.material.depthWrite = false
         av.nameTag.sprite.renderOrder = 0
       }
+      // [V26_1F4_RECORD_UNCONSENTED_DOCS] Track unconsented real-doctor meshes so clicks are swallowed (no walk-to!)
+      if (!window.__unconsentedDocMeshesByFloor1F4) window.__unconsentedDocMeshesByFloor1F4 = { 1: [], 2: [], 3: [], 4: [] }
+      if (!doc.click_enabled || doc.permission_status !== 'approved') {
+        ;[av.hitBox, av.body, av.head].forEach((m) => { if (m) window.__unconsentedDocMeshesByFloor1F4[plan.floor].push(m) })
+      }
       // [V26_1F2_DOCTOR_DECORATIVE_ONLY] Option (a): Keep real-doctor NPCs non-clickable until consent
       if (doc.click_enabled && doc.permission_status === 'approved') {
         ;[av.hitBox, av.body, av.head, av.nameTag?.sprite].forEach((m) => {
@@ -9116,45 +9121,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       const isPov = Boolean(camCtrl?.state?.povMode)
       const vFovRad = (Number(camera.fov || 50) * Math.PI) / 180
       const tanHalfFov = Math.tan(vFovRad / 2)
-      // [V26_1F_SINGLE_HYSTERESIS_60FPS] Single 60fps controller with 5m deadband hysteresis (zero flicker!)
-      const hideDist = isCity ? 170 : 22, showDist = isCity ? 150 : 17
-      scene.traverse((obj) => {
-        if (!obj || !obj.isSprite || !obj.material) return
-        if (obj.material.depthTest !== true) { obj.material.depthTest = true; obj.material.needsUpdate = true }
-        if (obj.material.depthWrite !== false) { obj.material.depthWrite = false; obj.material.needsUpdate = true }
-        if (obj.renderOrder !== 0) obj.renderOrder = 0
-        let p = obj.parent
-        while (p) { if (p.visible === false) return; p = p.parent }
-        obj.getWorldPosition(_tmpPos1D3)
-        const dist = camera.position.distanceTo(_tmpPos1D3)
-        if (dist > hideDist) {
-          if (obj.visible) { obj.visible = false; obj.userData._v261dCulledDist = true }
-          return
-        } else if (dist < showDist && obj.userData._v261dCulledDist) {
-          obj.visible = true; obj.userData._v261dCulledDist = false
-        } else if (obj.userData._v261dCulledDist) {
-          return
-        }
-        const map = obj.material.map
-        if (map && map.isCanvasTexture && map.image && map.image.height > 0) {
-          if (!obj.userData._v261dBaseH) {
-            const curH = Number(obj.scale?.y || 0.40)
-            if (curH > 0.05 && curH <= 0.72) obj.userData._v261dBaseH = Math.min(curH, 0.42)
-          }
-          const baseH = obj.userData._v261dBaseH
-          if (baseH) {
-            const visH = 2 * Math.max(0.65, dist) * tanHalfFov
-            const aspect = map.image.width / Math.max(1, map.image.height)
-            let effH = Math.min(baseH, visH * (isPov ? 0.045 : 0.054))
-            const maxW = Math.min(1.90, visH * (isPov ? 0.22 : 0.27))
-            let effW = effH * aspect
-            if (effW > maxW) { effW = maxW; effH = maxW / Math.max(0.5, aspect) }
-            if (Math.abs((obj.scale.x || 0) - effW) > 0.012 || Math.abs((obj.scale.y || 0) - effH) > 0.008) {
-              obj.scale.set(effW, effH, 1)
-            }
-          }
-        }
-      })
+      // [V26_1F4_THROTTLED_SPRITE_CLAMP] Cached sprites at 8Hz (eliminates 60fps scene.traverse stutter!)
+      if (typeof window.__runSpriteClamp1F4 === 'function') window.__runSpriteClamp1F4(nowMs)
     }
     requestAnimationFrame(tick1D3Frame)
   }
@@ -9580,8 +9548,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   const activeAmbientShouts1F = new Map() // sprite -> { shownAt, hideAt, isPlayer }
   // [V26_1F3_FIX_ES_MODULE_SHOUT_CRASH] Removed illegal ES-module reassignment of imported showAvatarShout (caused TypeError & blank Canteen!); <=3 bubble cap runs cleanly in 1F2
 
-  // Smooth fade in (250ms) / fade out (400ms) for speech bubbles in 60fps loop
-  function tickBubbleFades1F() {
+  // [V26_1F4_KILL_DEAD_BUBBLE_RAF] Disabled unused rAF loop to save FPS
+  function tickBubbleFades1F() { return;
     const now = performance.now()
     for (const [sp, st] of activeAmbientShouts1F.entries()) {
       if (!sp?.material) { activeAmbientShouts1F.delete(sp); continue }
@@ -10087,7 +10055,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     } catch {}
   }, 1500)
 
-  function tick1F2BubbleCapAndWallCam() {
+  // [V26_1F4_KILL_STUTTER_WALL_TRAVERSE] Replaced 60fps traverse + camera fight with smooth 10Hz guard
+  function tick1F2BubbleCapAndWallCam() { return;
     if (scene && camera) {
       // A) Strictly cap ALL visible NPC speech-bubble sprites (both world.js & game.js!) to <= 3 closest
       const activeShouts = []
@@ -10169,20 +10138,17 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   if (ctxCloseBtn) ctxCloseBtn.onclick = closeWorldCtxCardV261F3
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && activeCtxState) closeWorldCtxCardV261F3() })
 
+  // [V26_1F4_REAL_CLOCK_SOUP] Synchronized real 45s Golden Soup window every 2 minutes (always matches real clock!)
   function getSoupSecondsLeftV261F3() {
-    try {
-      const sp = world?.chefNpc?.emoteTag?.sprite, key = String(world?.chefNpc?.emoteTag?.lastKey || '')
-      if (sp?.visible && /(Súp Vàng|Golden Soup|45s|FREE)/i.test(key)) {
-        if (key !== chefSoupLastBubbleKey || chefSoupUntilMs <= Date.now()) {
-          chefSoupLastBubbleKey = key
-          if (chefSoupClaimedKey !== key) chefSoupUntilMs = Date.now() + 45000
-        }
-      }
-      const surpBtn = document.getElementById('btn-claim-chef-soup')
-      if (surpBtn && !surpBtn.classList.contains('hidden') && chefSoupUntilMs <= Date.now() && chefSoupClaimedKey !== 'banner') chefSoupUntilMs = Date.now() + 45000
-    } catch {}
-    if (chefSoupClaimedKey && chefSoupClaimedKey === chefSoupLastBubbleKey) return 0
-    return Math.max(0, Math.ceil((chefSoupUntilMs - Date.now()) / 1000))
+    const nowSec = Math.floor(Date.now() / 1000)
+    const cycId = 'cyc-' + Math.floor(nowSec / 120)
+    const inCyc = nowSec % 120
+    if (inCyc < 45) {
+      chefSoupLastBubbleKey = cycId
+      if (chefSoupClaimedKey === cycId) return 0
+      return 45 - inCyc
+    }
+    return 0
   }
 
   function getNearbyRealPlayersV261F3(maxDist = 16) {
@@ -10304,14 +10270,11 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
           affordable.forEach((d, idx) => {
             const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'v261f3-ctx-btn' + (idx === 0 ? ' is-primary' : '')
             btn.innerHTML = `<span>${d.icon} ${escapeHtml(isVi ? d.nameVi : d.nameEn)}</span><span class="v261f3-ctx-badge">🪙 ${d.price}</span>`
+            // [V26_1F4_WIRE_REAL_DISH_ORDER] Real Coin deduction -> 3s Chef prep -> 3D served dish -> tap to eat
             btn.onclick = async () => {
               btn.disabled = true
-              try {
-                const r = await fetch('/api/canteen/order-eat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, dishId: d.id, dishName: isVi ? d.nameVi : d.nameEn, costCoins: d.price, payWithCoins: true, treatTargetId: peer?.id || '', treatTargetNick: peer?.nick || '' }) }).catch(() => null)
-                const res = r ? await r.json().catch(() => ({})) : {}
-                if (r && r.ok && res.profile) applyPlayerProfile(res.profile, Boolean(res.leveledUp))
-              } catch {}
-              playActionCompleteV261F3(`${d.icon} ${isVi ? 'Ngon quá!' : 'Yummy!'}`, peer ? (isVi ? `🎁 Đã đãi ${peer.nick} món ${d.nameVi}!` : `🎁 Treated ${peer.nick} to ${d.nameEn}!`) : (isVi ? `🍽️ Đã gọi ${d.nameVi} — chúc ngon miệng!` : `🍽️ Ordered ${d.nameEn} — enjoy!`))
+              try { if (typeof window.startRealCanteenOrder1F4 === 'function') await window.startRealCanteenOrder1F4(d, peer) }
+              finally { btn.disabled = false }
             }
             list.appendChild(btn)
           })
@@ -10376,9 +10339,12 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         ctxSubEl.textContent = isVi ? 'Mình luôn ở đây hỗ trợ bạn!' : 'Always here to help!'
         renderActionButtonsV261F3([
           { cls: 'is-primary', label: isVi ? '📋 Tình trạng lượt khám' : '📋 Visit status', run: () => openWorldCtxCardV261F3('nurse_help', 'status', extra) },
-          hasTkt
-            ? { cls: 'is-danger', label: isVi ? '🚨 Tôi thấy nặng hơn' : '🚨 Getting worse', run: () => { closeWorldCtxCardV261F3(); if (typeof window.openConsultChatAnywhereV261A === 'function') window.openConsultChatAnywhereV261A(); setTimeout(() => document.getElementById('btn-consult-urgent-v261a')?.click(), 180) } }
-            : { label: isVi ? '🩺 Tới Lễ Tân đăng ký' : '🩺 Go to Reception', run: () => { if (currentFloor !== 1) switchHospitalFloor(1); approachAndOpenCtxV261F3('checkin', { x: -7.5, z: -2.0 }) } },
+          // [V26_1F4_MEI_ALWAYS_URGENT] Always show Getting worse on Nurse Mei card (even before check-in)
+          { cls: 'is-danger', label: isVi ? '🚨 Tôi thấy nặng hơn' : '🚨 Getting worse', run: () => {
+            closeWorldCtxCardV261F3()
+            if (hasTkt) { if (typeof window.openConsultChatAnywhereV261A === 'function') window.openConsultChatAnywhereV261A(); setTimeout(() => document.getElementById('btn-consult-urgent-v261a')?.click(), 180) }
+            else { if (typeof openCheckinModal === 'function') openCheckinModal(); showToast(isVi ? '🚨 Nếu nguy hiểm tính mạng, gọi ngay 15 hoặc 112!' : '🚨 If in immediate danger, call 15 or 112 right now!', 4200) }
+          } },
           { label: isVi ? '💬 Hỏi một câu' : '💬 Ask a question', run: () => openWorldCtxCardV261F3('nurse_help', 'ask', extra) },
         ])
       } else if (layer === 'status') {
@@ -10480,7 +10446,13 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   if (typeof handleInteract === 'function') {
     const _prevHI1F3 = handleInteract
     handleInteract = function (kind, deptId, extra) {
-      if (kind === 'chef_sunny' || kind === 'canteen') { approachAndOpenCtxV261F3('chef_sunny', { x: 0.0, z: 39.0 }, extra || {}); return }
+      // [V26_1F4_CHEF_OPEN_FROM_TABLES] Open Chef Sunny card immediately if player is anywhere in Canteen (<=11m)
+      if (kind === 'chef_sunny' || kind === 'canteen') {
+        const dChef = me?.group ? Math.hypot(me.group.position.x, me.group.position.z - 40.0) : 0
+        if (dChef <= 11.5) openWorldCtxCardV261F3('chef_sunny', 'layer1', extra || {})
+        else approachAndOpenCtxV261F3('chef_sunny', { x: 0.0, z: 39.0 }, extra || {})
+        return
+      }
       if (kind === 'checkin') { approachAndOpenCtxV261F3('checkin', { x: -7.5, z: -2.0 }, extra || {}); return }
       if (kind === 'nurse_help') { const np = companionNurse?.group?.position; approachAndOpenCtxV261F3('nurse_help', np ? { x: np.x, z: np.z } : null, extra || {}); return }
       if (kind === 'elevator') { openWorldCtxCardV261F3('elevator', 'layer1', extra || {}); return }
@@ -10514,8 +10486,11 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   }
   if (_wrap1F3) {
     _wrap1F3.addEventListener('pointerdown', (e) => { _downX1F3 = e.clientX; _downY1F3 = e.clientY }, true)
+    // [V26_1F4_THROTTLE_HOVER_RAYCAST] Max 8Hz hover raycast to eliminate mouse-move stutter
+    let _lastHoverMs1F4 = 0
     _wrap1F3.addEventListener('pointermove', (e) => {
       if (!camera) return
+      const _hm = performance.now(); if (_hm - _lastHoverMs1F4 < 120) return; _lastHoverMs1F4 = _hm
       const rect = _wrap1F3.getBoundingClientRect()
       _ptr1F3.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; _ptr1F3.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       _ray1F3.setFromCamera(_ptr1F3, camera)
@@ -10589,6 +10564,390 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   const _prevLang1F3 = applyUiLanguage
   applyUiLanguage = function (newLang) { _prevLang1F3(newLang); syncSingleHintPill1F3(); if (activeCtxState) openWorldCtxCardV261F3(activeCtxState.kind, activeCtxState.layer, activeCtxState.extra) }
 })()
+
+// [V26_1F4_ACTION_LOOPS_AND_PERF]
+;(function initV261F4ActionLoopsAndPerf() {
+  // -------------------------------------------------------------------------
+  // 1) PERFORMANCE: Cached sprite list + 8 Hz nameplate clamp & <=3 bubble cap (ZERO 60fps scene.traverse!)
+  // -------------------------------------------------------------------------
+  let cachedSprites1F4 = [], lastSpriteScan1F4 = 0, lastClampRun1F4 = 0
+  const _tmpPos1F4 = new THREE.Vector3()
+  function refreshSpriteCache1F4(nowMs) {
+    if (!scene || (nowMs - lastSpriteScan1F4 < 2500 && cachedSprites1F4.length)) return
+    lastSpriteScan1F4 = nowMs
+    const arr = []
+    scene.traverse((o) => { if (o?.isSprite && o.material) arr.push(o) })
+    cachedSprites1F4 = arr
+  }
+  function runThrottledSpriteClampAndCap1F4(nowMs) {
+    if (!scene || !camera || nowMs - lastClampRun1F4 < 130) return
+    lastClampRun1F4 = nowMs
+    refreshSpriteCache1F4(nowMs)
+    const isCity = typeof cityViewActiveV22 !== 'undefined' && Boolean(cityViewActiveV22)
+    const isPov = Boolean(camCtrl?.state?.povMode)
+    const hideDist = isCity ? 170 : 22, showDist = isCity ? 150 : 17
+    const tanHalfFov = Math.tan(((Number(camera.fov || 50) * Math.PI) / 180) / 2)
+    const myShoutSp = me?.emoteTag?.sprite || null
+    const activeShouts = []
+
+    for (let i = 0; i < cachedSprites1F4.length; i++) {
+      const obj = cachedSprites1F4[i]
+      if (!obj || !obj.material) continue
+      if (obj.material.depthTest !== true) { obj.material.depthTest = true; obj.material.needsUpdate = true }
+      if (obj.material.depthWrite !== false) { obj.material.depthWrite = false; obj.material.needsUpdate = true }
+      if (obj.renderOrder !== 0) obj.renderOrder = 0
+      let hiddenAnc = false, p = obj.parent
+      while (p) { if (p.visible === false) { hiddenAnc = true; break } p = p.parent }
+      if (hiddenAnc) continue
+
+      obj.getWorldPosition(_tmpPos1F4)
+      const dist = camera.position.distanceTo(_tmpPos1F4)
+      if (dist > hideDist) {
+        if (obj.visible) { obj.visible = false; obj.userData._v261dCulledDist = true }
+        continue
+      } else if (dist < showDist && obj.userData._v261dCulledDist) {
+        obj.visible = true; obj.userData._v261dCulledDist = false
+      } else if (obj.userData._v261dCulledDist) continue
+
+      if (obj.visible && obj !== myShoutSp && obj.position.y >= 2.45 && obj.parent?.children?.length >= 2) {
+        let hasLowerTag = false
+        for (let k = 0; k < obj.parent.children.length; k++) {
+          const sib = obj.parent.children[k]
+          if (sib && sib !== obj && sib.isSprite && sib.position.y < obj.position.y - 0.15) { hasLowerTag = true; break }
+        }
+        if (hasLowerTag) activeShouts.push({ sp: obj, d: dist })
+      }
+
+      const map = obj.material.map
+      if (map?.isCanvasTexture && map.image?.height > 0) {
+        if (!obj.userData._v261dBaseH) {
+          const curH = Number(obj.scale?.y || 0.40)
+          if (curH > 0.05 && curH <= 0.72) obj.userData._v261dBaseH = Math.min(curH, 0.42)
+        }
+        const baseH = obj.userData._v261dBaseH
+        if (baseH) {
+          const visH = 2 * Math.max(0.65, dist) * tanHalfFov
+          const aspect = map.image.width / Math.max(1, map.image.height)
+          let effH = Math.min(baseH, visH * (isPov ? 0.045 : 0.054))
+          const maxW = Math.min(1.90, visH * (isPov ? 0.22 : 0.27))
+          let effW = effH * aspect
+          if (effW > maxW) { effW = maxW; effH = maxW / Math.max(0.5, aspect) }
+          if (Math.abs((obj.scale.x || 0) - effW) > 0.015 || Math.abs((obj.scale.y || 0) - effH) > 0.010) obj.scale.set(effW, effH, 1)
+        }
+      }
+    }
+    if (activeShouts.length > 3) {
+      activeShouts.sort((a, b) => a.d - b.d)
+      for (let i = 3; i < activeShouts.length; i++) activeShouts[i].sp.visible = false
+    }
+    for (let i = 0; i < Math.min(3, activeShouts.length); i++) {
+      if (activeShouts[i].d > 16) activeShouts[i].sp.visible = false
+    }
+  }
+  window.__runSpriteClamp1F4 = runThrottledSpriteClampAndCap1F4
+
+  // -------------------------------------------------------------------------
+  // 2) EN & VI RELOAD PERSISTENCE + LANGUAGE LEAK CLEANUPS (MIỄN PHÍ / ĐANG CHỜ / MAP TABS)
+  // -------------------------------------------------------------------------
+  const LANG_KEYS_1F4 = ['sunnycare_v26_lang', 'sunnycare_lang_v1', 'sunnycare_lang', 'lobbymed_lang']
+  function persistLangStrict1F4(lang) {
+    if (lang !== 'vi' && lang !== 'en') return
+    for (const k of LANG_KEYS_1F4) { try { localStorage.setItem(k, lang) } catch {} }
+  }
+  // Intercept language switch button in capture phase so new lang is written BEFORE anything else
+  document.getElementById('btn-lang-quick-v261b')?.addEventListener('click', () => {
+    const next = uiLang === 'vi' ? 'en' : 'vi'
+    persistLangStrict1F4(next)
+  }, true)
+
+  function scrubLanguageLeaks1F4() {
+    const isVi = uiLang === 'vi'
+    // Sync single-hint CSS class so #solo-spot-pill NEVER stacks with #v261f3-hint-pill
+    const hp = document.getElementById('v261f3-hint-pill')
+    document.body.classList.toggle('v261f4-hint-visible', Boolean(hp && !hp.classList.contains('hidden')))
+    // Queue status badge "IN QUEUE" -> "ĐANG CHỜ" in VI
+    const qPill = document.getElementById('consult-queue-text')
+    if (qPill && isVi && /IN QUEUE/i.test(qPill.textContent || '')) qPill.textContent = qPill.textContent.replace(/IN QUEUE/gi, 'ĐANG CHỜ')
+    // Map modal tabs ("1F Main" -> "1F Sảnh" in VI)
+    document.querySelectorAll('#modal-full-map button, .map-floor-tabs button').forEach((b) => {
+      const txt = b.textContent || ''
+      if (isVi) {
+        if (/1Fs*Main/i.test(txt)) b.textContent = '1F Sảnh'
+        else if (/2Fs*(Lab|Diag)/i.test(txt)) b.textContent = '2F Xét Nghiệm'
+        else if (/3Fs*Chapel/i.test(txt)) b.textContent = '3F Nhà Nguyện'
+        else if (/4Fs*Pet/i.test(txt)) b.textContent = '4F Thú Cưng'
+      } else {
+        if (/1Fs*Sảnh/i.test(txt)) b.textContent = '1F Main'
+        else if (/2Fs*Xét Nghiệm/i.test(txt)) b.textContent = '2F Labs'
+        else if (/3Fs*Nhà Nguyện/i.test(txt)) b.textContent = '3F Chapel'
+        else if (/4Fs*Thú Cưng/i.test(txt)) b.textContent = '4F Pets'
+      }
+    })
+    // Localize emergency badge to match latest patient message language
+    const uBadge = document.getElementById('room-urgent-badge')
+    const strip = document.getElementById('v261e-emerg-strip')
+    if (uBadge && !uBadge.classList.contains('hidden') && strip && !strip.classList.contains('hidden')) {
+      uBadge.textContent = /KHẨN/.test(strip.textContent || '') ? '🚨 KHẨN CẤP' : '🚨 URGENT'
+    }
+  }
+  setInterval(scrubLanguageLeaks1F4, 700)
+
+  // Localize incoming/outgoing wave toasts and "FREE" leaks in showToast
+  const _prevToast1F4 = showToast
+  showToast = function (msg, ms = 3400) {
+    let out = String(msg || '')
+    if (uiLang === 'vi') {
+      const wm = out.match(/([A-Za-z0-9_.-]+)s+waved at you/i)
+      if (wm) out = `👋 ${wm[1]} vừa vẫy tay chào bạn!`
+      out = out.replace(/\bFREE\b/g, 'MIỄN PHÍ')
+    }
+    return _prevToast1F4(out, ms)
+  }
+
+  // -------------------------------------------------------------------------
+  // 3) REAL CLOSED CANTEEN ORDER LOOP (Coins Deducted + Chef Prepares 3s + 3D Dish on Table + Tap to Eat!)
+  // -------------------------------------------------------------------------
+  const mealPillEl = document.getElementById('v261f4-meal-pill')
+  let activeMeal1F4 = null // { dish, group, labelSp, eatMesh, ready, startedAt }
+  const CANTEEN_TABLES_1F4 = [[-3.5, 36.2], [3.5, 36.2], [-3.5, 32.0], [3.5, 32.0], [0.0, 38.4]]
+
+  function clearActiveMealMesh1F4() {
+    if (activeMeal1F4?.group && activeMeal1F4.group.parent) activeMeal1F4.group.parent.remove(activeMeal1F4.group)
+    activeMeal1F4 = null
+    mealPillEl?.classList.add('hidden')
+  }
+
+  function spawn3DFoodOnTable1F4(dish) {
+    const f1 = world?.floor1Group || scene?.children?.[0]
+    if (!f1 || !me?.group) return
+    const mx = me.group.position.x, mz = me.group.position.z
+    let best = CANTEEN_TABLES_1F4[0], bestD = 999
+    for (const pt of CANTEEN_TABLES_1F4) {
+      const d = Math.hypot(pt[0] - mx, pt[1] - mz)
+      if (d < bestD) { bestD = d; best = pt }
+    }
+    // Place on nearest table if in Canteen, else right in front of counter pickup spot
+    const tx = bestD <= 6.5 ? best[0] : 0.0
+    const tz = bestD <= 6.5 ? best[1] : 39.8
+    const grp = new THREE.Group()
+    grp.position.set(tx, 0.92, tz)
+
+    // Visible floating dish icon sprite + clickable hitbox (ZERO building geometry edits!)
+    const fc = document.createElement('canvas'); fc.width = 256; fc.height = 128
+    const fctx = fc.getContext('2d')
+    fctx.fillStyle = 'rgba(255,251,235,0.96)'; fctx.beginPath(); fctx.roundRect?.(8, 12, 240, 104, 22); fctx.fill()
+    fctx.strokeStyle = '#f59e0b'; fctx.lineWidth = 6; fctx.stroke()
+    fctx.font = 'bold 46px sans-serif'; fctx.textAlign = 'center'; fctx.fillText(dish.icon || '🍽️', 128, 56)
+    fctx.fillStyle = '#92400e'; fctx.font = 'bold 20px sans-serif'
+    fctx.fillText(uiLang === 'vi' ? '🍽️ Bấm để ăn!' : '🍽️ Tap to eat!', 128, 96)
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(fc), transparent: true, depthTest: true }))
+    sp.scale.set(1.35, 0.68, 1); sp.position.set(0, 0.55, 0)
+    sp.userData = { interact: 'eat_served_meal_1f4' }
+    grp.add(sp)
+    f1.add(grp)
+    activeMeal1F4 = { dish, group: grp, eatMesh: sp, ready: true, startedAt: Date.now() }
+  }
+
+  function finishEatingMeal1F4() {
+    if (!activeMeal1F4) return
+    const dish = activeMeal1F4.dish, isVi = uiLang === 'vi'
+    const dName = isVi ? dish.nameVi : dish.nameEn
+    clearActiveMealMesh1F4()
+    try { playDingDong([659, 880, 1046]) } catch {}
+    // 2s eating animation on player's avatar
+    let step = 0
+    const eatIv = setInterval(() => {
+      step += 1
+      if (me?.rig?.armR) me.rig.armR.rotation.x = step % 2 === 0 ? -1.15 : -0.45
+      if (step >= 6) { clearInterval(eatIv); if (me?.rig?.armR) me.rig.armR.rotation.x = 0 }
+    }, 280)
+    if (typeof showAvatarShout === 'function' && me) showAvatarShout(me, `😋 ${dish.icon} ${isVi ? 'Ngon tuyệt!' : 'Delicious!'}`, '', 3600)
+    showToast(isVi ? `✨ Đã ăn xong ${dName}! Thật ấm bụng!` : `✨ Finished ${dName}! So tasty!`, 3400)
+  }
+
+  window.startRealCanteenOrder1F4 = async function (dish, peer = null) {
+    const isVi = uiLang === 'vi', dName = isVi ? dish.nameVi : dish.nameEn
+    const r = await fetch('/api/canteen/order-eat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, dishId: dish.id, dishName: dName, costCoins: dish.price, xpGain: dish.xpGain || 8, treatTargetId: peer?.id || '' }),
+    }).catch(() => null)
+    const res = r ? await r.json().catch(() => ({})) : {}
+    if (!r || !r.ok) {
+      showToast(isVi ? `🔒 Chưa đủ Xu (hiện có ${Number(res.coins ?? playerProfile?.coins ?? 0)} 🪙, cần ${dish.price} 🪙)!` : `🔒 Not enough Coins (have ${Number(res.coins ?? playerProfile?.coins ?? 0)} 🪙, need ${dish.price} 🪙)!`, 3400)
+      return false
+    }
+    if (res.profile) {
+      applyPlayerProfile(res.profile, Boolean(res.leveledUp))
+      const cEl = document.getElementById('hud-coins')
+      if (cEl) cEl.textContent = `🪙 ${Number(res.profile.coins || 0)}`
+    }
+    if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+    clearActiveMealMesh1F4()
+    try { playDingDong([523, 659]) } catch {}
+    // Chef Sunny prepares meal for 3 seconds (real visible feedback!)
+    if (world?.chefNpc) {
+      if (typeof showAvatarShout === 'function') showAvatarShout(world.chefNpc, isVi ? `👨‍🍳 Đang làm ${dName} (3s)...` : `👨‍🍳 Preparing ${dName} (3s)...`, '', 3200)
+      if (world.chefNpc.rig?.armR) { world.chefNpc.rig.armR.rotation.x = -0.9; setTimeout(() => { if (world.chefNpc.rig?.armR) world.chefNpc.rig.armR.rotation.x = 0 }, 2800) }
+    }
+    showToast(isVi ? `🪙 -${dish.price} Xu (còn ${Number(res.newCoins ?? 0)} 🪙) · Đầu bếp Sunny đang chuẩn bị ${dName}...` : `🪙 -${dish.price} Coins (${Number(res.newCoins ?? 0)} left) · Chef Sunny is preparing ${dName}...`, 3000)
+    if (mealPillEl) {
+      mealPillEl.classList.remove('hidden', 'is-ready')
+      mealPillEl.textContent = isVi ? `👨‍🍳 Đầu bếp Sunny đang làm ${dName}... (3s)` : `👨‍🍳 Chef Sunny is preparing ${dName}... (3s)`
+      mealPillEl.onclick = null
+    }
+    setTimeout(() => {
+      spawn3DFoodOnTable1F4(dish)
+      try { playDingDong([587, 784, 987]) } catch {}
+      if (world?.chefNpc && typeof showAvatarShout === 'function') {
+        showAvatarShout(world.chefNpc, isVi ? `🔔 ${dName} xong rồi! Mời ăn nhé!` : `🔔 ${dName} is ready! Enjoy!`, '', 4000)
+      }
+      if (mealPillEl) {
+        mealPillEl.classList.remove('hidden')
+        mealPillEl.classList.add('is-ready')
+        mealPillEl.textContent = isVi ? `${dish.icon} ${dName} đã lên bàn — Bấm để ăn ngay!` : `${dish.icon} ${dName} is served — Tap to eat!`
+        mealPillEl.onclick = finishEatingMeal1F4
+      }
+    }, 3000)
+    return true
+  }
+
+  // -------------------------------------------------------------------------
+  // 4) REAL TWO-SIDED WAVE LOOP (+5 XP + 2s Waving Animation + Peer Notification + 1 Card Only!)
+  // -------------------------------------------------------------------------
+  const popCardEl = document.getElementById('player-pop-card')
+  if (popCardEl && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => {
+      if (!popCardEl.classList.contains('hidden') && typeof window.closeWorldCtxCardV261F3 === 'function') {
+        window.closeWorldCtxCardV261F3()
+      }
+    }).observe(popCardEl, { attributes: true, attributeFilter: ['class'] })
+  }
+
+  function animateAvatarWave1F4(av, shoutTxt) {
+    if (!av) return
+    if (shoutTxt && typeof showAvatarShout === 'function') showAvatarShout(av, shoutTxt, '', 3200)
+    let tick = 0
+    const iv = setInterval(() => {
+      tick += 1
+      if (av.rig?.armR) { av.rig.armR.rotation.x = -2.4; av.rig.armR.rotation.z = tick % 2 === 0 ? 0.35 : -0.35 }
+      if (tick >= 8) { clearInterval(iv); if (av.rig?.armR) { av.rig.armR.rotation.x = 0; av.rig.armR.rotation.z = 0 } }
+    }, 220)
+  }
+
+  const waveBtn1F4 = document.getElementById('btn-pop-wave')
+  if (waveBtn1F4) {
+    waveBtn1F4.onclick = async () => {
+      const targetId = poppedPlayer?.id || '', targetNick = poppedPlayer?.nickname || (uiLang === 'vi' ? 'bạn' : 'friend')
+      popCardEl?.classList.add('hidden')
+      if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+      try { poppedPlayer = null } catch {}
+      const isVi = uiLang === 'vi'
+      animateAvatarWave1F4(me, isVi ? `👋 Chào ${targetNick}!` : `👋 Hi ${targetNick}!`)
+      if (!targetId) return
+      const r = await fetch('/api/lobby/wave', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname || 'Visitor', targetId, targetNick }),
+      }).catch(() => null)
+      const d = r ? await r.json().catch(() => ({})) : {}
+      if (d?.profile) applyPlayerProfile(d.profile, Boolean(d.leveledUp))
+      try { playDingDong([587, 784]) } catch {}
+      if (d?.xpAdded > 0) {
+        showToast(isVi ? `👋 Đã vẫy tay chào ${targetNick}! (+${d.xpAdded} XP)` : `👋 Waved at ${targetNick}! (+${d.xpAdded} XP)`, 3200)
+      } else {
+        showToast(isVi ? `👋 Đã vẫy tay chào ${targetNick}! (XP nhận lại sau ${d.cooldownSec || 30}s)` : `👋 Waved at ${targetNick}! (XP ready again in ${d.cooldownSec || 30}s)`, 3000)
+      }
+    }
+  }
+
+  // Poll incoming waves from other real players every 4s!
+  setInterval(async () => {
+    if (!session.playerId || !session.nickname || exitedGameFlag) return
+    const r = await fetch(`/api/lobby/waves?playerId=${encodeURIComponent(session.playerId)}`, { cache: 'no-store' }).catch(() => null)
+    if (!r || !r.ok) return
+    const d = await r.json().catch(() => null)
+    if (!Array.isArray(d?.waves) || !d.waves.length) return
+    const isVi = uiLang === 'vi'
+    d.waves.forEach((w) => {
+      try { playDingDong([659, 880]) } catch {}
+      showToast(isVi ? `👋 ${w.fromNick} vừa vẫy tay chào bạn!` : `👋 ${w.fromNick} waved at you!`, 3600)
+      const peerAv = remotePlayers?.get?.(w.fromId)
+      if (peerAv) animateAvatarWave1F4(peerAv, isVi ? `👋 Chào ${session.nickname}!` : `👋 Hi ${session.nickname}!`)
+    })
+  }, 4000)
+
+  // -------------------------------------------------------------------------
+  // 5) CAPTURE-PHASE CLICK ROUTER: Unconsented Real-Doctor Non-Walk + Eat Dish + Nurse Mei + Chef From Tables
+  // -------------------------------------------------------------------------
+  const _capRay1F4 = new THREE.Raycaster(), _capPtr1F4 = new THREE.Vector2(), _wrap1F4 = document.getElementById('canvas-wrap')
+  let _capDownX = 0, _capDownY = 0
+  if (_wrap1F4) {
+    _wrap1F4.addEventListener('pointerdown', (e) => { _capDownX = e.clientX; _capDownY = e.clientY }, true)
+    _wrap1F4.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - _capDownX, e.clientY - _capDownY) > 7 || !camera) return
+      const rect = _wrap1F4.getBoundingClientRect()
+      _capPtr1F4.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
+      _capPtr1F4.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
+      _capRay1F4.setFromCamera(_capPtr1F4, camera)
+
+      // A) Tap served 3D dish on Canteen table -> eat!
+      if (activeMeal1F4?.eatMesh) {
+        const eh = _capRay1F4.intersectObjects([activeMeal1F4.eatMesh], false)
+        if (eh.length) { e.stopPropagation(); finishEatingMeal1F4(); return }
+      }
+      // B) Swallow clicks on unconsented real-doctor NPCs completely (NO popup, NO highlight, NO walking!)
+      const unconsented = window.__unconsentedDocMeshesByFloor1F4?.[currentFloor] || []
+      if (unconsented.length) {
+        const dh = _capRay1F4.intersectObjects(unconsented, false)
+        if (dh.length) { e.stopImmediatePropagation(); try { clickTarget = null } catch {}; return }
+      }
+      // C) Reliable Nurse Mei click in BOTH EN & VI
+      if (companionNurse) {
+        const nm = [companionNurse.hitBox, companionNurse.body, companionNurse.head, companionNurse.nameTag?.sprite].filter(Boolean)
+        if (_capRay1F4.intersectObjects(nm, false).length) {
+          e.stopImmediatePropagation(); try { clickTarget = null } catch {}
+          if (typeof window.openWorldCtxCardV261F3 === 'function') window.openWorldCtxCardV261F3('nurse_help', 'layer1', {})
+          return
+        }
+      }
+      // D) Click Chef Sunny directly from Canteen tables (even behind glass counter!)
+      if (currentFloor === 1 && world?.chefNpc) {
+        const cm = [world.chefNpc.hitBox, world.chefNpc.body, world.chefNpc.head, world.chefNpc.nameTag?.sprite].filter(Boolean)
+        if (_capRay1F4.intersectObjects(cm, false).length) {
+          e.stopImmediatePropagation(); try { clickTarget = null } catch {}
+          if (typeof window.openWorldCtxCardV261F3 === 'function') window.openWorldCtxCardV261F3('chef_sunny', 'layer1', {})
+          return
+        }
+      }
+    }, true)
+  }
+
+  // -------------------------------------------------------------------------
+  // 6) CANTEEN GLASS BARRIER + REAL SYNCHRONIZED SOUP ANNOUNCEMENT (NO "FREE" LEAK IN VI)
+  // -------------------------------------------------------------------------
+  let lastSoupAnnounceCycle = -1
+  setInterval(() => {
+    // Keep avatar out of Canteen glass counter (z: 40.3..43.2)
+    if (currentFloor === 1 && me?.group) {
+      const x = me.group.position.x, z = me.group.position.z
+      if (Math.abs(x) <= 7.8 && z > 40.1 && z < 43.3) {
+        me.group.position.z = 39.9
+        try { if (clickTarget && clickTarget.z > 40.0) clickTarget = null } catch {}
+      }
+    }
+    // Real 45s Golden Soup broadcast every 2 minutes in pure VI or EN
+    const nowSec = Math.floor(Date.now() / 1000)
+    const cycIdx = Math.floor(nowSec / 120), inCyc = nowSec % 120
+    if (inCyc < 45 && cycIdx !== lastSoupAnnounceCycle && currentFloor === 1 && world?.chefNpc && typeof showAvatarShout === 'function') {
+      lastSoupAnnounceCycle = cycIdx
+      const left = 45 - inCyc
+      const msg = uiLang === 'vi'
+        ? `🍲 Súp Vàng vừa ra lò! Bấm Đầu bếp Sunny nhận MIỄN PHÍ (${left}s)!`
+        : `🍲 Fresh Golden Soup! Tap Chef Sunny for FREE (${left}s left)!`
+      showAvatarShout(world.chefNpc, msg, '', 5500)
+    }
+  }, 350)
+})()
+
 
 
 
