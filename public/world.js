@@ -1,7 +1,7 @@
 // [V26_1E_UNLOCK_ALL_GATES_WORLD]
 // [V26_1D_WORLD_SPRITE_OCCLUSION]
 import * as THREE from 'three'
-import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=261f'
+import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=261f2'
 
 // --- CRISP CANVAS-TEXTURE SPRITES ---
 function disposeAndSetMap(sprite, canvas) {

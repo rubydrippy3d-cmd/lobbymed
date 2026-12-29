@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261f" />
+  <link rel="stylesheet" href="/styles.css?v=261f2" />
   <script type="importmap">
   {
     "imports": {
@@ -296,6 +296,22 @@
       #btn-reset-cam-v261e { bottom: 64px !important; right: 8px !important; padding: 6px 9px !important; font-size: 11px !important; }
       /* Focused compact mobile chat panel */
       #consult-panel { width: calc(100vw - 12px) !important; right: 6px !important; left: 6px !important; bottom: 8px !important; max-height: 82vh !important; }
+    }
+  </style>
+  <style id="v261f2-fixes-css">
+    /* [V26_1F2_CSS] Hard CSS guarantee: Canteen renders ONLY 3-tab root; Emergency hides Explore/Quest/Routine chips */
+    #modal-canteen .modal-card > *:not(.modal-head):not(#v261f-canteen-root) {
+      display: none !important;
+    }
+    #v261f-canteen-root { display: block !important; }
+    #consult-panel.is-emergency #btn-consult-pager-roam,
+    #consult-panel.is-emergency #btn-min-consult,
+    #consult-panel.is-emergency #btn-start-urine-quest,
+    #consult-panel.is-emergency #btn-open-lab,
+    #consult-panel.is-emergency #quick-ans-box,
+    #consult-panel.is-emergency #btn-consult-quiz,
+    body.v261f2-emerg-active #urine-quest-pill {
+      display: none !important;
     }
   </style>
 </head>
@@ -1209,7 +1225,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261f"></script>
+  <script type="module" src="/game.js?v=261f2"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>

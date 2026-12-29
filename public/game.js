@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f2'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f2'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f'
+} from '/i18n.js?v=261f2'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f'
+} from '/world.js?v=261f2'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -8992,14 +8992,17 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         av.nameTag.sprite.material.depthWrite = false
         av.nameTag.sprite.renderOrder = 0
       }
-      ;[av.hitBox, av.body, av.head, av.nameTag?.sprite].forEach((m) => {
-        if (!m) return
-        m.userData = { ...(m.userData || {}), interact: 'real_doctor_npc', doctorId: doc.id, realDoctorId: doc.id }
-        if (m !== av.nameTag?.sprite) {
-          if (world?.clickablesByFloor?.[plan.floor]) world.clickablesByFloor[plan.floor].push(m)
-          realDoctorMeshesByFloor[plan.floor].push(m)
-        }
-      })
+      // [V26_1F2_DOCTOR_DECORATIVE_ONLY] Option (a): Keep real-doctor NPCs non-clickable until consent
+      if (doc.click_enabled && doc.permission_status === 'approved') {
+        ;[av.hitBox, av.body, av.head, av.nameTag?.sprite].forEach((m) => {
+          if (!m) return
+          m.userData = { ...(m.userData || {}), interact: 'real_doctor_npc', doctorId: doc.id, realDoctorId: doc.id }
+          if (m !== av.nameTag?.sprite) {
+            if (world?.clickablesByFloor?.[plan.floor]) world.clickablesByFloor[plan.floor].push(m)
+            realDoctorMeshesByFloor[plan.floor].push(m)
+          }
+        })
+      }
       grpTarget.add(av.group)
       realDoctorActors.push({
         doc, plan, av,
@@ -9253,8 +9256,12 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     if (!isPoison && !isSelfHarm && !isAcute) return null
     return { isPoison, isSelfHarm, isAcute }
   }
-  function buildClientEmergBubbleTextV261E(info) {
-    const isVi = uiLang === 'vi'
+  // [V26_1F2_CLIENT_EMERG_MSG_LANG] Match emergency bubble language to patient message text
+  function buildClientEmergBubbleTextV261E(info, rawTxt = '') {
+    const raw = String(rawTxt || '')
+    const hasVi = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i.test(raw) || /(uong thuoc tay|ngo doc|qua lieu|dau nguc|tuc nguc|kho tho|tu tu|tu hai|muon chet)/i.test(normalizeEmergV261E(raw))
+    const hasEn = /(bleach|poison|overdose|chest pain|cant breathe|can't breathe|cannot breathe|shortness of breath|suicide|self.?harm|kill myself|want to die)/i.test(normalizeEmergV261E(raw))
+    const isVi = hasVi ? true : hasEn ? false : (uiLang === 'vi')
     if (info.isPoison && info.isSelfHarm) return isVi ? '🚨 KHẨN CẤP Y TẾ: Gọi ngay 15 hoặc 112 (và 3114 tại Pháp nếu có ý định tự hại). KHÔNG tự gây nôn trừ khi Trung tâm Chống độc hướng dẫn. Hãy nhờ người ở gần ở cạnh bạn ngay lúc này.' : '🚨 MEDICAL EMERGENCY: Call 15 or 112 now (and 3114 in France for self-harm). Do NOT induce vomiting unless Poison Control instructs you. Ask someone nearby to stay with you right now.'
     if (info.isPoison) return isVi ? '🚨 KHẨN CẤP NGỘ ĐỘC: Gọi ngay 15 (SAMU) hoặc 112. KHÔNG tự gây nôn trừ khi Trung tâm Chống độc hướng dẫn. Hãy nhờ người ở gần ở cạnh bạn ngay lúc này.' : '🚨 POISONING / OVERDOSE EMERGENCY: Call 15 (SAMU) or 112 right now. Do NOT induce vomiting unless instructed by a Poison Control Center. Ask someone nearby to stay with you immediately.'
     if (info.isSelfHarm) return isVi ? '🚨 KHẨN CẤP — BẠN KHÔNG ĐƠN ĐỘC: Gọi ngay 3114 (tổng đài phòng chống tự tử tại Pháp, 24/7) hoặc 15 / 112. Hãy nhờ người ở gần ở cạnh bạn ngay lúc này.' : '🚨 EMERGENCY — YOU ARE NOT ALONE: Call 3114 (France 24/7 crisis line) or 15 / 112 right now. Please ask someone nearby to stay with you immediately.'
@@ -9295,7 +9302,10 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     if (box) {
       const bubble = document.createElement('div'); bubble.className = 'bubble doctor'
       bubble.style.cssText = 'background:#fef2f2;border:1.5px solid #dc2626;color:#991b1b;font-weight:700;'
-      bubble.textContent = buildClientEmergBubbleTextV261E(info); box.appendChild(bubble); box.scrollTop = box.scrollHeight
+      // [V26_1F2_PASS_TXT_CLIENT_EMERG]
+      document.getElementById('consult-panel')?.classList.add('is-emergency')
+      document.body.classList.add('v261f2-emerg-active')
+      bubble.textContent = buildClientEmergBubbleTextV261E(info, txt); box.appendChild(bubble); box.scrollTop = box.scrollHeight
     }
   }
   document.getElementById('btn-send-chat')?.addEventListener('click', onInstantChatSendCheckV261E, true)
@@ -9370,7 +9380,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   detectCurrentZoneV23 = function () {
     const x = me?.group?.position?.x ?? 0, z = me?.group?.position?.z ?? 0, isVi = uiLang === 'vi'
     if (currentFloor === 1 && x < -15 && x > -42 && z < -20) {
-      return { icon: '🔪', name: isVi ? 'Phòng Phẫu Thuật' : 'Surgery Center', hint: isVi ? 'Chạm vào bác sĩ xem hồ sơ' : 'Tap any surgeon for brief' }
+      // [V26_1F2_SURGERY_ZONE_COPY_CLEAN] Remove doctor-brief click copy per Option (a)
+      return { icon: '🔪', name: isVi ? 'Phòng Phẫu Thuật' : 'Surgery Center', hint: isVi ? 'Khu phẫu thuật SunnyCare (3 phòng mổ)' : 'SunnyCare Surgery Center (3 ORs)' }
     }
     const base = _prevDetectZone1E()
     if (base && typeof base.hint === 'string') base.hint = base.hint.split('·')[0].trim()
@@ -9515,9 +9526,9 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     return _prevShowToast1E(out, ms)
   }
 
+  // [V26_1F2_NO_BOOT_LANG_OVERWRITE] Do not overwrite saved language during boot timer
   function sync1EUiLang() {
     const isVi = uiLang === 'vi'
-    try { localStorage.setItem(LANG_KEY_1E, uiLang); localStorage.setItem('sunnycare_lang_v1', uiLang) } catch {}
     if (invHudBtn) { invHudBtn.textContent = isVi ? '👥 Mời Bạn Bè' : '👥 Invite Friends'; invHudBtn.title = isVi ? 'Copy link mời bạn bè xuất hiện ngay cạnh bạn' : 'Copy link so friends spawn right beside you' }
     if (resetCamBtn) resetCamBtn.textContent = isVi ? '🎥 Góc Chuẩn' : '🎥 Reset View'
     if (popCanteenBtn) popCanteenBtn.textContent = isVi ? '🍽️ Mời Ra Căn Tin' : '🍽️ Invite to Canteen'
@@ -9825,6 +9836,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     })
   }
 
+  // [V26_1F2_EXPOSE_CANTEEN_RENDERER]
+  window.renderClean3TabCanteen1F = renderClean3TabCanteen1F
   if (typeof openCanteenModal === 'function') {
     const _prevOpenCan1F = openCanteenModal
     openCanteenModal = function (preselectGuestId = '') {
@@ -9833,6 +9846,334 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     }
   }
 })()
+
+// [V26_1F2_HARDENING_CONTROLLER]
+;(function initV261F2Fixes() {
+  // -------------------------------------------------------------------------
+  // 1) BULLETPROOF 3-TAB CANTEEN RENDER (MutationObserver + Direct Hook, EN & VI)
+  // -------------------------------------------------------------------------
+  const canteenModalEl = document.getElementById('modal-canteen')
+  function forceRenderCanteen3TabV261F2() {
+    if (!canteenModalEl || canteenModalEl.classList.contains('hidden')) return
+    const card = canteenModalEl.querySelector('.modal-card')
+    if (!card) return
+    const isVi = uiLang === 'vi'
+    const h2 = card.querySelector('.modal-head h2')
+    if (h2) h2.textContent = isVi ? '🍽️ Căn Tin SunnyCare' : '🍽️ SunnyCare Canteen'
+    const closeBtn = card.querySelector('#btn-close-canteen')
+    if (closeBtn) closeBtn.textContent = isVi ? 'Đóng' : 'Close'
+    // Call 1F renderer if present, or fallback minimal 3-tab render
+    if (typeof window.renderClean3TabCanteen1F === 'function') {
+      window.renderClean3TabCanteen1F()
+    }
+  }
+  if (canteenModalEl && typeof MutationObserver !== 'undefined') {
+    const mo = new MutationObserver(() => {
+      if (!canteenModalEl.classList.contains('hidden')) {
+        forceRenderCanteen3TabV261F2()
+        setTimeout(forceRenderCanteen3TabV261F2, 60)
+        setTimeout(forceRenderCanteen3TabV261F2, 260)
+      }
+    })
+    mo.observe(canteenModalEl, { attributes: true, attributeFilter: ['class'] })
+  }
+
+  // -------------------------------------------------------------------------
+  // 2) REAL CAMERA UNSTUCK + SMART TV-WALL AVOIDANCE + RAYCAST WALL PULL-IN
+  // -------------------------------------------------------------------------
+  function realResetCameraV261F2() {
+    try { if (camCtrl?.state?.povMode && typeof camCtrl.setPovMode === 'function') camCtrl.setPovMode(false) } catch {}
+    try { cityViewActiveV22 = false; if (typeof syncCityViewBtnV22 === 'function') syncCityViewBtnV22() } catch {}
+    try { clickTarget = null } catch {}
+    if (me?.group) {
+      me.group.visible = true
+      if (me.head) me.head.visible = true
+      if (me.body) me.body.visible = true
+      // If avatar somehow got wedged inside z=-7 TV partition wall, nudge safely clear
+      const px0 = Number(me.group.position.x || 0), pz0 = Number(me.group.position.z || 4.5)
+      if (currentFloor === 1 && Math.abs(pz0 - (-7.0)) < 1.1 && Math.abs(px0) > 3.0) {
+        me.group.position.z = pz0 >= -7.0 ? -5.2 : -8.8
+      }
+    }
+    const px = Number(me?.group?.position?.x ?? 0), pz = Number(me?.group?.position?.z ?? 4.5)
+    // Choose yaw & distance so camera NEVER sits on the opposite side of the z=-7 TV wall!
+    let targetYaw = 0, targetPitch = 0.46, targetDist = 7.4
+    if (currentFloor === 1 && pz < -7.0 && pz > -15.5) {
+      // Just north of z=-7 TV wall: look south-ward OR keep camera inside hallway north of wall
+      targetYaw = Math.PI
+      targetDist = 6.2
+    } else if (currentFloor === 1 && pz <= -15.5 && pz > -28.0) {
+      targetDist = 6.4
+    }
+    // Reset ALL possible internal camCtrl state fields
+    if (camCtrl?.state) {
+      camCtrl.state.povMode = false
+      camCtrl.state.yaw = targetYaw
+      camCtrl.state.pitch = targetPitch
+      camCtrl.state.distance = targetDist
+      if ('targetYaw' in camCtrl.state) camCtrl.state.targetYaw = targetYaw
+      if ('targetPitch' in camCtrl.state) camCtrl.state.targetPitch = targetPitch
+      if ('targetDistance' in camCtrl.state) camCtrl.state.targetDistance = targetDist
+      if ('lookX' in camCtrl.state) camCtrl.state.lookX = px
+      if ('lookZ' in camCtrl.state) camCtrl.state.lookZ = pz
+      if ('panX' in camCtrl.state) camCtrl.state.panX = 0
+      if ('panZ' in camCtrl.state) camCtrl.state.panZ = 0
+    }
+    if (typeof camCtrl?.snapCamera === 'function') {
+      try { camCtrl.snapCamera(px, 0, pz, targetYaw, targetPitch, targetDist, camera) } catch {}
+    }
+    // Direct Three.js camera placement guarantee
+    if (camera) {
+      const horiz = Math.cos(targetPitch) * targetDist
+      const cx = px + Math.sin(targetYaw) * horiz
+      const cy = 1.4 + Math.sin(targetPitch) * targetDist
+      const cz = pz + Math.cos(targetYaw) * horiz
+      camera.position.set(cx, cy, cz)
+      camera.lookAt(px, 1.35, pz)
+      camera.updateMatrixWorld?.()
+    }
+  }
+  window.resetCameraStandardV261E = realResetCameraV261F2
+  const rCamB = document.getElementById('btn-reset-cam-v261e')
+  if (rCamB) {
+    rCamB.onclick = () => {
+      realResetCameraV261F2()
+      setTimeout(realResetCameraV261F2, 60)
+      showToast(uiLang === 'vi' ? '🎥 Đã đưa góc nhìn về chuẩn!' : '🎥 Camera view reset!', 1600)
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 3) PERSIST LANGUAGE ACROSS RELOAD + CLEAN EN LEAKS IN VI + ACCOUNT NICKNAME EDIT
+  // -------------------------------------------------------------------------
+  const ALL_LANG_KEYS = ['sunnycare_v26_lang', 'sunnycare_lang_v1', 'sunnycare_lang', 'lobbymed_lang']
+  function readSavedLangV261F2() {
+    for (const k of ALL_LANG_KEYS) {
+      try { const v = localStorage.getItem(k); if (v === 'vi' || v === 'en') return v } catch {}
+    }
+    return null
+  }
+  function writeSavedLangV261F2(lang) {
+    if (lang !== 'vi' && lang !== 'en') return
+    for (const k of ALL_LANG_KEYS) { try { localStorage.setItem(k, lang) } catch {} }
+  }
+
+  function syncViCleanupsAndTooltipsV261F2() {
+    const isVi = uiLang === 'vi'
+    // Tooltips on HUD & Elevator
+    const tipMap = {
+      'btn-floor-chip': isVi ? 'Thang Máy (1F · 2F · 3F · 4F)' : 'Elevator (1F · 2F · 3F · 4F)',
+      'hud-level': isVi ? 'Cấp độ & Hướng dẫn XP' : 'Level & XP Guide',
+      'hud-coins': isVi ? 'Xu SunnyCare' : 'SunnyCare Coins',
+      'btn-toggle-manual': isVi ? 'Menu & Cài Đặt' : 'Menu & Settings',
+      'btn-quick-act-fab': isVi ? 'Thao tác nhanh (Y tá · Ngồi · Thang máy)' : 'Quick Actions (Nurse · Sit · Elevator)',
+      'btn-open-account': isVi ? 'Tài khoản & Lịch sử khám' : 'Account & Medical History',
+      'btn-open-market': isVi ? 'Cửa hàng SunnyCare' : 'SunnyCare Shop',
+    }
+    for (const [id, tip] of Object.entries(tipMap)) {
+      const el = document.getElementById(id)
+      if (el) el.title = tip
+    }
+    // Queue board / Mission label EN leaks
+    const mLbl = document.getElementById('mission-label')
+    if (mLbl && isVi && /QUEUE TV|SUNNYCARE · QUEUE/i.test(mLbl.textContent || '')) {
+      mLbl.textContent = 'SUNNYCARE · BẢNG SỐ THỨ TỰ'
+    }
+    const ledEl = document.getElementById('hud-led')
+    if (ledEl && isVi && /Lobby Open/i.test(ledEl.textContent || '')) ledEl.textContent = '🏥 Sảnh Đang Mở'
+
+    // Account modal VI translations + inline Nickname Editor (fixes "nickname không đổi được trong Account")
+    const authModal = document.getElementById('modal-player-auth')
+    if (authModal) {
+      const h2 = authModal.querySelector('.modal-head h2')
+      if (h2) h2.textContent = isVi ? '👤 Tài Khoản & Hồ Sơ Khám' : '👤 Account & Medical History'
+      const closeA = authModal.querySelector('#btn-close-pauth, .modal-head button')
+      if (closeA && isVi && /Close/i.test(closeA.textContent || '')) closeA.textContent = 'Đóng'
+      const histEl = document.getElementById('pauth-history-list')
+      if (histEl && isVi && /Loading history/i.test(histEl.textContent || '')) {
+        histEl.innerHTML = '<div style="font-size:12px;color:var(--muted);">Đang tải lịch sử khám...</div>'
+      }
+      // Inject clean Nickname Editor bar at top of Account modal if not present
+      const card = authModal.querySelector('.modal-card')
+      let nickBox = document.getElementById('v261f2-nick-edit-box')
+      if (card && !nickBox) {
+        nickBox = document.createElement('div')
+        nickBox.id = 'v261f2-nick-edit-box'
+        nickBox.style.cssText = 'display:flex;gap:6px;align-items:center;padding:8px 10px;border-radius:12px;background:#f8fafc;border:1.5px solid #e2e8f0;margin-bottom:10px;'
+        nickBox.innerHTML = '<input id="v261f2-nick-inp" type="text" maxlength="20" style="flex:1;padding:6px 9px;border-radius:9px;border:1.5px solid #cbd5e1;font:inherit;font-size:13px;" /><button id="v261f2-nick-save" type="button" class="btn btn-teal" style="padding:6px 12px;font-size:12px;white-space:nowrap;"></button>'
+        const head = card.querySelector('.modal-head')
+        if (head) head.insertAdjacentElement('afterend', nickBox)
+        document.getElementById('v261f2-nick-save').onclick = async () => {
+          const inp = document.getElementById('v261f2-nick-inp')
+          const val = (inp?.value || '').trim().slice(0, 20)
+          if (val.length < 2) { showToast(uiLang === 'vi' ? 'Nhập tên ít nhất 2 ký tự nhé!' : 'Please enter at least 2 characters!', 2600); return }
+          session.nickname = val
+          if (typeof saveSession === 'function') saveSession()
+          try { updateSpriteText(me.nameTag, session.ticketCode ? `#${session.ticketCode} ${session.nickname}` : session.nickname, 'rgba(255,255,255,0.95)', '#1f1a17') } catch {}
+          try {
+            await fetch('/api/lobby/heartbeat', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ playerId: session.playerId, role: 'patient', nickname: session.nickname, ticketCode: session.ticketCode || '', color: selectedColor, inRoom: inExamRoom, x: me?.group?.position?.x || 0, z: me?.group?.position?.z || 4.5, level: playerProfile?.level || 1, floor: currentFloor }),
+            })
+            if (typeof fetchAndRenderLeaderboardV16 === 'function') await fetchAndRenderLeaderboardV16()
+            if (typeof updateAccountChipV19 === 'function') updateAccountChipV19()
+          } catch {}
+          showToast(uiLang === 'vi' ? `✅ Đã đổi tên thành ${val}!` : `✅ Nickname updated to ${val}!`, 2800)
+        }
+      }
+      const nInp = document.getElementById('v261f2-nick-inp')
+      const nBtn = document.getElementById('v261f2-nick-save')
+      if (nInp) {
+        nInp.placeholder = isVi ? 'Đổi tên hiển thị...' : 'Edit display nickname...'
+        if (!document.activeElement?.isSameNode?.(nInp)) nInp.value = session.nickname || ''
+      }
+      if (nBtn) nBtn.textContent = isVi ? '💾 Lưu Tên' : '💾 Save Name'
+    }
+    if (canteenModalEl && !canteenModalEl.classList.contains('hidden')) forceRenderCanteen3TabV261F2()
+  }
+
+  // Wrap applyUiLanguage to persist across ALL keys and run VI cleanups
+  const _prevApply1F2 = applyUiLanguage
+  applyUiLanguage = function (newLang) {
+    if (newLang === 'vi' || newLang === 'en') writeSavedLangV261F2(newLang)
+    _prevApply1F2(newLang)
+    syncViCleanupsAndTooltipsV261F2()
+  }
+
+  // Restore saved language reliably AFTER boot settles (prevents reset to EN on reload!)
+  const bootSavedLang = readSavedLangV261F2()
+  if (bootSavedLang) {
+    setTimeout(() => { try { applyUiLanguage(bootSavedLang) } catch {} }, 480)
+    setTimeout(() => { try { if (uiLang !== bootSavedLang) applyUiLanguage(bootSavedLang); else syncViCleanupsAndTooltipsV261F2() } catch {} }, 1250)
+  } else {
+    setTimeout(syncViCleanupsAndTooltipsV261F2, 500)
+  }
+
+  // -------------------------------------------------------------------------
+  // 4) EMERGENCY UI CLEANUP + LATEST-MESSAGE LANGUAGE & TYPE MATCHING
+  // -------------------------------------------------------------------------
+  function detectClientEmergLang1F2(rawText) {
+    const raw = String(rawText || '')
+    if (/[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i.test(raw)) return 'vi'
+    const s = raw.toLowerCase()
+    if (/(uong thuoc tay|ngo doc|qua lieu|dau nguc|tuc nguc|kho tho|tu tu|tu hai|muon chet)/i.test(s)) return 'vi'
+    if (/(bleach|poison|overdose|chest pain|cant breathe|can't breathe|cannot breathe|shortness of breath|suicide|self.?harm|kill myself|want to die)/i.test(s)) return 'en'
+    return uiLang === 'vi' ? 'vi' : 'en'
+  }
+
+  function syncEmergencyFocusUi1F2() {
+    const panel = document.getElementById('consult-panel')
+    if (!panel) return
+    const msgs = Array.isArray(ticketData?.messages) ? ticketData.messages : []
+    const hasEmergMsg = msgs.some((m) => m.kind === 'emergency_instant')
+    const isEmerg = Boolean(ticketData && (ticketData.urgentFlag || ticketData.urgency === 'urgent' || hasEmergMsg))
+    panel.classList.toggle('is-emergency', isEmerg)
+    document.body.classList.toggle('v261f2-emerg-active', isEmerg)
+    if (!isEmerg) return
+
+    // Match 1-line red banner strictly to the LATEST patient emergency message (no stale bleach banner!)
+    const strip = document.getElementById('v261e-emerg-strip')
+    if (strip) {
+      let latestPatTxt = ''
+      for (let i = msgs.length - 1; i >= 0; i--) {
+        if (msgs[i]?.role === 'patient' && msgs[i]?.text) { latestPatTxt = msgs[i].text; break }
+      }
+      const lang = detectClientEmergLang1F2(latestPatTxt)
+      const isVi = lang === 'vi'
+      const norm = latestPatTxt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+      const isPoison = /(uong thuoc tay|thuoc tay|bleach|javel|ngo doc|poison|overdose|qua lieu|hoa chat)/i.test(norm)
+      const isSelfHarm = /(tu tu|tu sat|tu hai|muon chet|suicide|self.?harm|kill myself|want to die)/i.test(norm)
+      strip.classList.remove('hidden')
+      if (isPoison && isSelfHarm) strip.textContent = isVi ? '🚨 KHẨN: Gọi 15 / 112 & 3114 · KHÔNG tự gây nôn · Nhờ người ở cạnh ngay' : '🚨 URGENT: Call 15 / 112 & 3114 · Do NOT induce vomiting · Stay with someone nearby'
+      else if (isPoison) strip.textContent = isVi ? '🚨 KHẨN NGỘ ĐỘC: Gọi 15 / 112 · KHÔNG tự gây nôn · Nhờ người ở cạnh ngay' : '🚨 POISON EMERGENCY: Call 15 / 112 · Do NOT induce vomiting · Stay with someone nearby'
+      else if (isSelfHarm) strip.textContent = isVi ? '🚨 KHẨN: Gọi 3114 (Pháp) hoặc 15 / 112 · Nhờ người ở cạnh ngay' : '🚨 URGENT: Call 3114 (France) or 15 / 112 · Ask someone nearby to stay'
+      else strip.textContent = isVi ? '🚨 KHẨN CẤP Y TẾ: Gọi 15 / 112 ngay · Nhờ người ở cạnh bạn ngay lúc này' : '🚨 MEDICAL EMERGENCY: Call 15 / 112 right now · Ask someone nearby to stay'
+    }
+  }
+  const _prevRenderConsult1F2 = renderConsultHud
+  renderConsultHud = function () {
+    _prevRenderConsult1F2()
+    syncEmergencyFocusUi1F2()
+  }
+
+  // -------------------------------------------------------------------------
+  // 5) 60FPS GLOBAL SPEECH BUBBLE CAP (STRICTLY <= 3 CONCURRENT) + WALL-OCCLUSION CAMERA GUARD
+  // -------------------------------------------------------------------------
+  const _camRay1F2 = new THREE.Raycaster()
+  const _camHead1F2 = new THREE.Vector3()
+  const _camDir1F2 = new THREE.Vector3()
+  const _spPos1F2 = new THREE.Vector3()
+  const _wallMeshes1F2 = []
+  setTimeout(() => {
+    try {
+      const f1 = world?.floor1Group || scene?.children?.[0]
+      f1?.traverse((o) => {
+        if (o?.isMesh && !o.userData?.isCharacterRoot && !o.name?.startsWith('walkable-')) {
+          const g = o.geometry?.parameters
+          if (g && (Number(g.height || 0) >= 2.2)) _wallMeshes1F2.push(o)
+        }
+      })
+    } catch {}
+  }, 1500)
+
+  function tick1F2BubbleCapAndWallCam() {
+    if (scene && camera) {
+      // A) Strictly cap ALL visible NPC speech-bubble sprites (both world.js & game.js!) to <= 3 closest
+      const activeShouts = []
+      const myShoutSp = me?.emoteTag?.sprite || null
+      scene.traverse((obj) => {
+        if (!obj || !obj.isSprite || !obj.visible || obj === myShoutSp) return
+        // Identify avatar emoteTag speech bubbles (sit at local y >= 2.45 inside an avatar group having a lower nameTag sprite)
+        if (obj.position.y >= 2.45 && obj.parent?.children?.length >= 2) {
+          let hasLowerTag = false
+          for (let i = 0; i < obj.parent.children.length; i++) {
+            const sib = obj.parent.children[i]
+            if (sib && sib !== obj && sib.isSprite && sib.position.y < obj.position.y - 0.15) { hasLowerTag = true; break }
+          }
+          if (hasLowerTag) {
+            let hiddenAnc = false, p = obj.parent
+            while (p) { if (p.visible === false) { hiddenAnc = true; break } p = p.parent }
+            if (!hiddenAnc) {
+              obj.getWorldPosition(_spPos1F2)
+              activeShouts.push({ sp: obj, d: camera.position.distanceTo(_spPos1F2) })
+            }
+          }
+        }
+      })
+      if (activeShouts.length > 3) {
+        activeShouts.sort((a, b) => a.d - b.d)
+        for (let i = 3; i < activeShouts.length; i++) activeShouts[i].sp.visible = false
+      }
+      // Hide any ambient bubble beyond 16m so distant tiny text never clutters the lobby
+      for (let i = 0; i < Math.min(3, activeShouts.length); i++) {
+        if (activeShouts[i].d > 16) activeShouts[i].sp.visible = false
+      }
+
+      // B) Wall-occlusion pull-in: prevent camera from sitting behind the TV wall or any partition wall!
+      const isPov = Boolean(camCtrl?.state?.povMode)
+      const isCity = typeof cityViewActiveV22 !== 'undefined' && Boolean(cityViewActiveV22)
+      if (!isPov && !isCity && me?.group && _wallMeshes1F2.length && currentFloor === 1) {
+        _camHead1F2.set(me.group.position.x, 1.55, me.group.position.z)
+        _camDir1F2.subVectors(camera.position, _camHead1F2)
+        const camDist = _camDir1F2.length()
+        if (camDist > 2.8 && camDist < 22) {
+          _camDir1F2.normalize()
+          _camRay1F2.set(_camHead1F2, _camDir1F2)
+          _camRay1F2.far = camDist - 0.35
+          const hits = _camRay1F2.intersectObjects(_wallMeshes1F2, false)
+          if (hits.length > 0 && hits[0].distance > 1.2) {
+            const safeDist = Math.max(2.4, hits[0].distance - 0.45)
+            camera.position.copy(_camHead1F2).addScaledVector(_camDir1F2, safeDist)
+            camera.lookAt(_camHead1F2)
+          }
+        }
+      }
+    }
+    requestAnimationFrame(tick1F2BubbleCapAndWallCam)
+  }
+  requestAnimationFrame(tick1F2BubbleCapAndWallCam)
+})()
+
 
 
 

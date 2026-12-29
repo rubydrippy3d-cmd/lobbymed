@@ -359,8 +359,17 @@ function detectCriticalEmergencyV261E(raw) {
   if (!isPoison && !isSelfHarm && !isAcute) return null
   return { isPoison, isSelfHarm, isAcute }
 }
-function buildInstantEmergencyMsgV261E(ticket, info) {
-  const isVi = ticket?.language === 'vi'
+// [V26_1F2_EMERG_MSG_LANG] Detect language directly from patient message before falling back to ticket.language
+function detectEmergencyLangV261F2(rawText, fallbackLang) {
+  const raw = String(rawText || '')
+  if (/[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i.test(raw)) return 'vi'
+  const norm = normalizeEmergencyTextV261E(raw)
+  if (/(uong thuoc tay|nuot thuoc tay|thuoc tay|ngo doc|qua lieu|dau nguc|tuc nguc|kho tho|tu tu|tu hai|muon chet)/i.test(norm)) return 'vi'
+  if (/(bleach|poison|overdose|chest pain|cant breathe|can't breathe|cannot breathe|shortness of breath|suicide|self.?harm|kill myself|want to die)/i.test(norm)) return 'en'
+  return fallbackLang === 'vi' ? 'vi' : 'en'
+}
+function buildInstantEmergencyMsgV261E(ticket, info, rawText = '') {
+  const isVi = detectEmergencyLangV261F2(rawText, ticket?.language) === 'vi'
   let text = ''
   if (info.isPoison && info.isSelfHarm) {
     text = isVi
@@ -390,7 +399,8 @@ function applyCriticalEmergencyOnTicketV261E(ticket, rawText) {
   ticket.screeningStage = 'done'; ticket.screeningComplete = true; ticket.screeningCompletedAt = ticket.screeningCompletedAt || nowIso
   ticket.updatedAt = nowIso
   if (!Array.isArray(ticket.messages)) ticket.messages = []
-  ticket.messages.push(buildInstantEmergencyMsgV261E(ticket, info))
+  // [V26_1F2_PASS_RAWTEXT_TO_EMERG]
+  ticket.messages.push(buildInstantEmergencyMsgV261E(ticket, info, rawText))
   console.log(`[EMERGENCY_INSTANT] #${ticket.ticketCode} poison=${info.isPoison} selfHarm=${info.isSelfHarm}`)
   return info
 }
