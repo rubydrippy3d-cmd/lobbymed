@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f6'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f6'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f7'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f7'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f6'
+} from '/i18n.js?v=261f7'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f6'
+} from '/world.js?v=261f7'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -10227,7 +10227,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       if (layer === 'layer1') {
         ctxSubEl.textContent = soupSec > 0
           ? (isVi ? `Mẻ Súp Vàng nóng hổi đang miễn phí! (🪙 ${myCoins})` : `Fresh Golden Soup is free right now! (🪙 ${myCoins})`)
-          : (isVi ? `Căn Tin SunnyCare · Giá bằng Xu (🪙 ${myCoins})` : `SunnyCare Canteen · Coins only (🪙 ${myCoins})`)
+          // [V26_1F7_NEXT_SOUP_SUBTITLE] Show next Golden Soup batch countdown when inactive
+          : (() => { const nw = typeof window.getNextSoupWaitText1F7 === 'function' ? window.getNextSoupWaitText1F7(isVi) : ''; return isVi ? `Căn Tin · Chỉ dùng Xu (🪙 ${myCoins})${nw ? ' · Súp Vàng sau ' + nw : ''}` : `Canteen · Coins only (🪙 ${myCoins})${nw ? ' · Next soup in ' + nw : ''}` })()
         const btns = []
         // [V26_1F6_GOLDEN_SOUP_LIFECYCLE_BTN] Clearly explain Golden Soup reward before clicking & launch visible 5-stage bowl lifecycle!
         if (soupSec > 0) {
@@ -10248,13 +10249,19 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
           activeCtxState.timer = setInterval(() => {
             if (!activeCtxState || activeCtxState.layer !== 'layer1') return
             const left = getSoupSecondsLeftV261F3(), bdg = ctxBodyEl.querySelector('.is-gift .v261f3-ctx-badge')
-            if (left <= 0) openWorldCtxCardV261F3('chef_sunny', 'layer1', extra)
+            // [V26_1F7_SOUP_EXPIRY_NOTICE] Never expire silently: toast + show countdown to next batch!
+            if (left <= 0) {
+              const nxtWait = typeof window.getNextSoupWaitText1F7 === 'function' ? window.getNextSoupWaitText1F7(isVi) : (isVi ? '1p 15s' : '1m 15s')
+              showToast(isVi ? `⏳ Mẻ Súp Vàng miễn phí vừa hết — mẻ mới ra lò sau ${nxtWait}!` : `⏳ Free Golden Soup batch just ended — next batch ready in ${nxtWait}!`, 3800)
+              openWorldCtxCardV261F3('chef_sunny', 'layer1', extra)
+            }
             else if (bdg) bdg.textContent = isVi ? `còn ${left}s` : `${left}s left`
           }, 1000)
         }
       } else if (layer === 'dine' || layer === 'treat') {
         const peer = extra?.peer || null
-        ctxSubEl.textContent = layer === 'treat' && peer ? (isVi ? `Chọn món đãi ${peer.nick} (🪙 ${myCoins})` : `Pick a meal for ${peer.nick} (🪙 ${myCoins})`) : (isVi ? `Chọn món · Chỉ dùng Xu (🪙 ${myCoins})` : `Order with Coins · No XP spent (🪙 ${myCoins})`)
+        // [V26_1F7_PAID_DISH_REWARD_CLARITY] Explain paid dish reward upfront before clicking
+        ctxSubEl.textContent = layer === 'treat' && peer ? (isVi ? `Chọn món đãi ${peer.nick} · Dùng Xu, cộng thêm XP (🪙 ${myCoins})` : `Treat ${peer.nick} · Costs Coins, grants XP (🪙 ${myCoins})`) : (isVi ? `Chọn món ăn tại bàn · Trả Xu, nhận thêm XP · Không tiêu XP (🪙 ${myCoins})` : `Order to eat at table · Costs Coins, grants XP · Zero XP spent (🪙 ${myCoins})`)
         ctxBodyEl.innerHTML = ''; addBackButtonV261F3('chef_sunny', extra)
         const list = document.createElement('div'); list.className = 'v261f3-ctx-detail'
         const affordable = CANTEEN_DISHES_1F3.filter((d) => myCoins >= d.price).slice(0, 3), locked = CANTEEN_DISHES_1F3.filter((d) => myCoins < d.price)
@@ -10265,7 +10272,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         } else {
           affordable.forEach((d, idx) => {
             const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'v261f3-ctx-btn' + (idx === 0 ? ' is-primary' : '')
-            btn.innerHTML = `<span>${d.icon} ${escapeHtml(isVi ? d.nameVi : d.nameEn)}</span><span class="v261f3-ctx-badge">🪙 ${d.price}</span>`
+            // [V26_1F7_DISH_BUTTON_XP_BADGE] Show exact +XP reward right on every paid dish button
+            btn.innerHTML = `<span>${d.icon} ${escapeHtml(isVi ? d.nameVi : d.nameEn)} <small style="opacity:0.82;font-weight:700;">(+${d.xpGain} XP)</small></span><span class="v261f3-ctx-badge">🪙 ${d.price}</span>`
             // [V26_1F4_WIRE_REAL_DISH_ORDER] Real Coin deduction -> 3s Chef prep -> 3D served dish -> tap to eat
             btn.onclick = async () => {
               btn.disabled = true
@@ -11490,20 +11498,18 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   function step3SitAndEat1F6() {
     if (!dining1F6 || dining1F6.stage !== 'carrying_to_table') return
     const isVi = uiLang === 'vi', dName = isVi ? dining1F6.dish.nameVi : dining1F6.dish.nameEn
-    const mx = me?.group?.position?.x ?? 0, mz = me?.group?.position?.z ?? 38
-    let tbl = TABLES_1F6[0], best = 999
-    for (const t of TABLES_1F6) { const d = Math.hypot(t.sx - mx, t.sz - mz); if (d < best) { best = d; tbl = t } }
+    // [V26_1F7_REAL_BOX3_SEATED_DINING] Use real Box3 table top & stool coordinates + lock true 60fps seated pose!
+    const tbl = typeof window.getBestRealCanteenSeat1F7 === 'function' ? window.getBestRealCanteenSeat1F7() : { tx: 3.5, tz: 35.8, bowlX: 3.5, bowlY: 0.90, bowlZ: 35.35, sx: 3.5, sz: 34.6, seatY: -0.14 }
     dining1F6.table = tbl
     moveAvatarSmoothThen1F6(tbl.sx, tbl.sz, tbl.tx, tbl.tz, () => {
       if (!dining1F6) return
       if (dining1F6.handMesh?.parent) dining1F6.handMesh.parent.remove(dining1F6.handMesh)
       dining1F6.handMesh = null
       if (me?.rig?.armL) me.rig.armL.rotation.x = 0
-      // Sit avatar down on stool facing tabletop!
-      if (me?.group) me.group.position.y = -0.22
+      window.__v261f7SeatedLock = { sx: tbl.sx, sz: tbl.sz, seatY: tbl.seatY, tx: tbl.tx, tz: tbl.tz }
       const f1 = world?.floor1Group || scene?.children?.[0]
       const tableBowl = build3DTrayMesh1F6(dining1F6.dish, false)
-      tableBowl.position.set(tbl.tx, 0.90, tbl.tz)
+      tableBowl.position.set(tbl.bowlX, tbl.bowlY, tbl.bowlZ)
       if (f1) f1.add(tableBowl)
       dining1F6.worldMesh = tableBowl
       dining1F6.stage = 'eating'
@@ -11538,8 +11544,9 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
           }
           // Swap full bowl on table for visibly EMPTY bowl!
           if (dining1F6.worldMesh?.parent) dining1F6.worldMesh.parent.remove(dining1F6.worldMesh)
+          // [V26_1F7_EMPTY_BOWL_TABLETOP_POS]
           const emptyBowl = build3DTrayMesh1F6(dining1F6.dish, true)
-          emptyBowl.position.set(tbl.tx, 0.90, tbl.tz)
+          emptyBowl.position.set(tbl.bowlX, tbl.bowlY, tbl.bowlZ)
           if (f1) f1.add(emptyBowl)
           dining1F6.worldMesh = emptyBowl
           dining1F6.stage = 'returning_bowl'
@@ -11557,7 +11564,10 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   function step5ReturnBowlToKitchen1F6() {
     if (!dining1F6 || dining1F6.stage !== 'returning_bowl') return
     const isVi = uiLang === 'vi'
-    // Stand up & pick up empty bowl in hands
+    // [V26_1F7_STAND_UP_ON_RETURN] Release seated lock & stand up cleanly!
+    window.__v261f7SeatedLock = null
+    if (me?.rig?.legL) me.rig.legL.rotation.x = 0
+    if (me?.rig?.legR) me.rig.legR.rotation.x = 0
     if (me?.group) me.group.position.y = 0
     if (dining1F6.worldMesh?.parent) dining1F6.worldMesh.parent.remove(dining1F6.worldMesh)
     dining1F6.worldMesh = null
@@ -11586,8 +11596,10 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     setTimeout(() => {
       if (!dining1F6) return
       const f1 = world?.floor1Group || scene?.children?.[0]
+      // [V26_1F7_COUNTER_TRAY_REAL_POS] Place ready tray directly on real Box3 counter top
+      const cSpot = typeof window.getRealCanteenCounterSpot1F7 === 'function' ? window.getRealCanteenCounterSpot1F7() : { x: 0, y: 1.05, z: 40.4 }
       const counterTray = build3DTrayMesh1F6(dining1F6.dish, false)
-      counterTray.position.set(COUNTER_PICKUP_1F6.bowlX, 1.12, COUNTER_PICKUP_1F6.bowlZ)
+      counterTray.position.set(cSpot.x, cSpot.y + 0.03, cSpot.z)
       if (f1) f1.add(counterTray)
       dining1F6.worldMesh = counterTray
       dining1F6.stage = 'ready_at_counter'
@@ -11655,6 +11667,297 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   const _prevLang1F6 = applyUiLanguage
   applyUiLanguage = function (newLang) { _prevLang1F6(newLang); syncMapToggleLabel1F6(); setTimeout(dedupAndLocalizeJoinCards1F6, 40) }
 })()
+
+// [V26_1F7_FINAL_POLISH]
+;(function initV261F7FinalPolish() {
+  // -------------------------------------------------------------------------
+  // 1) DYNAMIC CANTEEN TABLE, STOOL, COUNTER & GLASS BOX3 DISCOVERY (100% REAL COORDINATES!)
+  // -------------------------------------------------------------------------
+  let discoveredTables1F7 = []   // [{ tx, tz, topY, sx, sz, stoolTopY }]
+  let discoveredCounterTop1F7 = { x: 0.0, y: 1.05, z: 40.4 }
+  let canteenSolidBoxes1F7 = []  // THREE.Box3[] of glass partitions & counter
+  let overheadSignMeshes1F7 = [] // [{ mesh, origOpacity, origTransparent, box }]
+
+  function scanFloor1Geometry1F7() {
+    const f1 = world?.floor1Group || scene?.children?.[0]
+    if (!f1) return
+    f1.updateMatrixWorld(true)
+    const tables = [], stools = [], glassBoxes = [], overheadSigns = []
+    const tmpBox = new THREE.Box3(), tmpSize = new THREE.Vector3(), tmpCenter = new THREE.Vector3()
+
+    f1.traverse((o) => {
+      if (!o?.isMesh || !o.geometry || o.userData?.isCharacterRoot) return
+      if (o.name?.startsWith('walkable-')) return
+      tmpBox.setFromObject(o)
+      if (tmpBox.isEmpty()) return
+      tmpBox.getSize(tmpSize)
+      tmpBox.getCenter(tmpCenter)
+
+      // A) Overhead hanging signs / archways (like ER Ward red sign at y >= 1.9, z: 6..20)
+      if (tmpBox.min.y >= 1.75 && tmpBox.max.y <= 5.8 && tmpCenter.z >= 5.0 && tmpCenter.z <= 22.0 && Math.abs(tmpCenter.x) <= 15.0 && Math.max(tmpSize.x, tmpSize.z) >= 1.4) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material]
+        mats.forEach((m) => {
+          if (m && !m.userData?._v261f7Tracked) {
+            m.userData = { ...(m.userData || {}), _v261f7Tracked: true, origOpacity: m.opacity ?? 1, origTrans: Boolean(m.transparent) }
+          }
+        })
+        overheadSigns.push({ mesh: o, box: tmpBox.clone(), center: tmpCenter.clone() })
+      }
+
+      // B) Canteen area meshes (z: 25..44, |x| <= 14)
+      if (tmpCenter.z >= 25.0 && tmpCenter.z <= 44.5 && Math.abs(tmpCenter.x) <= 14.0) {
+        const gType = o.geometry.type || ''
+        // Round tabletop: cylinder with diameter 1.1..3.0, thin height 0.04..0.35, top at y 0.65..1.18
+        if (gType.includes('Cylinder') && tmpSize.x >= 1.1 && tmpSize.x <= 3.2 && tmpSize.y <= 0.35 && tmpBox.max.y >= 0.65 && tmpBox.max.y <= 1.18 && tmpCenter.z < 39.2) {
+          tables.push({ tx: tmpCenter.x, tz: tmpCenter.z, topY: tmpBox.max.y, r: tmpSize.x * 0.5 })
+        }
+        // Orange stool / seat cube next to tables: width 0.32..0.85, top y 0.25..0.68
+        if (gType.includes('Box') && tmpSize.x >= 0.30 && tmpSize.x <= 0.90 && tmpSize.z >= 0.30 && tmpSize.z <= 0.90 && tmpBox.max.y >= 0.25 && tmpBox.max.y <= 0.68 && tmpCenter.z >= 28.0 && tmpCenter.z < 39.2) {
+          stools.push({ sx: tmpCenter.x, sz: tmpCenter.z, topY: tmpBox.max.y })
+        }
+        // Kitchen service counter top (wide box around z 39.2..42.4, top y 0.85..1.35)
+        if (gType.includes('Box') && tmpSize.x >= 4.0 && tmpCenter.z >= 39.2 && tmpCenter.z <= 42.6 && tmpBox.max.y >= 0.85 && tmpBox.max.y <= 1.38) {
+          discoveredCounterTop1F7 = { x: Math.max(-2.5, Math.min(2.5, tmpCenter.x)), y: tmpBox.max.y, z: Math.max(tmpBox.min.z + 0.35, Math.min(tmpBox.max.z - 0.35, tmpCenter.z)) }
+          glassBoxes.push(tmpBox.clone().expandByScalar(0.35))
+        }
+        // Transparent glass walls/sneeze guards in Canteen (both EN & VI!)
+        const mat = Array.isArray(o.material) ? o.material[0] : o.material
+        const isGlass = Boolean(mat && (mat.transparent && Number(mat.opacity ?? 1) < 0.92))
+        if (isGlass && tmpBox.max.y >= 0.9 && (tmpSize.x >= 1.5 || tmpSize.z >= 1.5)) {
+          glassBoxes.push(tmpBox.clone().expandByScalar(0.38))
+        }
+      }
+    })
+
+    // Pair each real table with its closest real stool (or fallback offset 1.15m on south side)
+    discoveredTables1F7 = tables.map((t) => {
+      let bestStool = null, bestD = 2.6
+      for (const s of stools) {
+        const d = Math.hypot(s.sx - t.tx, s.sz - t.tz)
+        if (d > 0.45 && d < bestD) { bestD = d; bestStool = s }
+      }
+      return bestStool
+        ? { tx: t.tx, tz: t.tz, topY: t.topY, r: t.r, sx: bestStool.sx, sz: bestStool.sz, stoolTopY: bestStool.topY }
+        : { tx: t.tx, tz: t.tz, topY: t.topY, r: t.r, sx: t.tx, sz: t.tz - (t.r + 0.55), stoolTopY: 0.45 }
+    })
+    canteenSolidBoxes1F7 = glassBoxes
+    overheadSignMeshes1F7 = overheadSigns
+    window.__v261f7CanteenTables = discoveredTables1F7
+    window.__v261f7CounterTop = discoveredCounterTop1F7
+  }
+  setTimeout(scanFloor1Geometry1F7, 1100)
+  setTimeout(scanFloor1Geometry1F7, 2600)
+
+  // Expose exact table/counter lookup to 1F6 dining lifecycle!
+  window.getBestRealCanteenSeat1F7 = function () {
+    if (!discoveredTables1F7.length) scanFloor1Geometry1F7()
+    const mx = me?.group?.position?.x ?? 0, mz = me?.group?.position?.z ?? 37.5
+    if (discoveredTables1F7.length) {
+      let best = discoveredTables1F7[0], bestD = 999
+      for (const t of discoveredTables1F7) {
+        const d = Math.hypot(t.sx - mx, t.sz - mz)
+        if (d < bestD) { bestD = d; best = t }
+      }
+      // Compute bowl position ON TOP of table surface, shifted 42% toward the seated player!
+      const dx = best.sx - best.tx, dz = best.sz - best.tz
+      const len = Math.max(0.01, Math.hypot(dx, dz))
+      const edgeOff = Math.min(best.r * 0.55, 0.52)
+      return {
+        tx: best.tx, tz: best.tz,
+        bowlX: best.tx + (dx / len) * edgeOff,
+        bowlY: best.topY + 0.03,
+        bowlZ: best.tz + (dz / len) * edgeOff,
+        sx: best.sx, sz: best.sz,
+        seatY: Math.max(-0.24, Math.min(0.18, best.stoolTopY - 0.52)),
+      }
+    }
+    return { tx: 3.5, tz: 35.8, bowlX: 3.5, bowlY: 0.90, bowlZ: 35.35, sx: 3.5, sz: 34.6, seatY: -0.14 }
+  }
+  window.getRealCanteenCounterSpot1F7 = function () {
+    if (!discoveredTables1F7.length) scanFloor1Geometry1F7()
+    return discoveredCounterTop1F7
+  }
+
+  // -------------------------------------------------------------------------
+  // 2) 60FPS TRUE SEATED POSTURE LOCK + GLASS COLLISION (BOTH EN & VI) + 10Hz ER SIGN AUTO-FADE
+  // -------------------------------------------------------------------------
+  let _lastSignFadeMs1F7 = 0
+  let _queuedFinalClick1F7 = null
+  const _signRay1F7 = new THREE.Raycaster(), _signHead1F7 = new THREE.Vector3(), _signDir1F7 = new THREE.Vector3()
+
+  function tick1F7PostureGlassAndSigns(nowMs) {
+    // A) Hold true seated posture on stool during eating so locomotion loop CANNOT stand avatar up!
+    const seatLock = window.__v261f7SeatedLock
+    if (seatLock && me?.group) {
+      me.group.position.set(seatLock.sx, seatLock.seatY, seatLock.sz)
+      me.group.rotation.y = Math.atan2(seatLock.tx - seatLock.sx, seatLock.tz - seatLock.sz)
+      if (me.rig?.legL) me.rig.legL.rotation.x = -1.35
+      if (me.rig?.legR) me.rig.legR.rotation.x = -1.35
+      try { clickTarget = null } catch {}
+    }
+
+    // B) Language-independent 60fps Canteen glass & counter collision clamp (fixes VI walking through glass!)
+    if (currentFloor === 1 && me?.group && !seatLock) {
+      const p = me.group.position
+      // Hard counter line fallback (front of counter at z <= 38.45)
+      if (Math.abs(p.x) <= 9.8 && p.z > 38.55 && p.z < 44.8) {
+        p.z = 38.45
+        try { if (clickTarget && clickTarget.z > 38.5) clickTarget = null } catch {}
+      }
+      // Dynamic Box3 collision against every detected glass wall / counter in Canteen
+      for (let i = 0; i < canteenSolidBoxes1F7.length; i++) {
+        const b = canteenSolidBoxes1F7[i]
+        if (p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z) {
+          const dMinZ = Math.abs(p.z - b.min.z), dMaxZ = Math.abs(b.max.z - p.z)
+          const dMinX = Math.abs(p.x - b.min.x), dMaxX = Math.abs(b.max.x - p.x)
+          const m = Math.min(dMinZ, dMaxZ, dMinX, dMaxX)
+          if (m === dMinZ) p.z = b.min.z - 0.08
+          else if (m === dMaxZ) p.z = b.max.z + 0.08
+          else if (m === dMinX) p.x = b.min.x - 0.08
+          else p.x = b.max.x + 0.08
+        }
+      }
+      // 2-segment Canteen doorway waypoint router: if clickTarget crosses glass divider (z~27.5, |x|>2.2), route via open center doorway (0, 27.6)!
+      if (typeof clickTarget !== 'undefined' && clickTarget) {
+        const curSide = p.z < 27.5 ? -1 : p.z > 28.6 ? 1 : 0
+        const tgtSide = clickTarget.z < 27.0 ? -1 : clickTarget.z > 29.0 ? 1 : 0
+        if (curSide !== 0 && tgtSide !== 0 && curSide !== tgtSide && (Math.abs(p.x) > 2.4 || Math.abs(clickTarget.x) > 2.4) && !_queuedFinalClick1F7) {
+          _queuedFinalClick1F7 = { x: clickTarget.x, z: clickTarget.z }
+          clickTarget.set(0, 0, curSide < 0 ? 27.2 : 28.8)
+        }
+        if (_queuedFinalClick1F7 && Math.hypot(p.x, p.z - 28.0) < 2.2) {
+          const fin = _queuedFinalClick1F7; _queuedFinalClick1F7 = null
+          clickTarget.set(fin.x, 0, fin.z)
+        }
+      } else {
+        _queuedFinalClick1F7 = null
+      }
+    }
+
+    // C) 10Hz Overhead ER Ward Sign Auto-Fade (zero camera fight -> ZERO flicker & ZERO sign obstruction!)
+    if (nowMs - _lastSignFadeMs1F7 >= 100 && currentFloor === 1 && camera && me?.group && overheadSignMeshes1F7.length) {
+      _lastSignFadeMs1F7 = nowMs
+      _signHead1F7.set(me.group.position.x, 1.55, me.group.position.z)
+      _signDir1F7.subVectors(camera.position, _signHead1F7)
+      const camDist = _signDir1F7.length()
+      const hasRay = camDist > 0.5
+      if (hasRay) { _signDir1F7.normalize(); _signRay1F7.set(_signHead1F7, _signDir1F7); _signRay1F7.far = camDist }
+      for (let i = 0; i < overheadSignMeshes1F7.length; i++) {
+        const s = overheadSignMeshes1F7[i]
+        const nearCam = camera.position.distanceTo(s.center) < 4.5
+        const blocksView = hasRay && _signRay1F7.ray.intersectsBox(s.box)
+        const shouldFade = nearCam || blocksView
+        const mats = Array.isArray(s.mesh.material) ? s.mesh.material : [s.mesh.material]
+        mats.forEach((m) => {
+          if (!m) return
+          const targetOp = shouldFade ? 0.14 : (m.userData?.origOpacity ?? 1)
+          if (Math.abs((m.opacity ?? 1) - targetOp) > 0.02) {
+            m.transparent = shouldFade ? true : Boolean(m.userData?.origTrans)
+            m.opacity = targetOp
+            m.needsUpdate = true
+          }
+        })
+      }
+    }
+    requestAnimationFrame(tick1F7PostureGlassAndSigns)
+  }
+  requestAnimationFrame(tick1F7PostureGlassAndSigns)
+
+  // Clear initial spawn camera right after load & after Welcome modal closes (never starts inside ER sign!)
+  setTimeout(() => { if (typeof window.resetCameraStandardV261E === 'function') window.resetCameraStandardV261E() }, 700)
+  setTimeout(() => { if (typeof window.resetCameraStandardV261E === 'function') window.resetCameraStandardV261E() }, 1650)
+
+  // -------------------------------------------------------------------------
+  // 3) EXHAUSTIVE VI TRANSLATOR FOR SHOP, GUIDE, ACCOUNT & ALL MODALS (MutationObserver)
+  // -------------------------------------------------------------------------
+  const VI_DICT_1F7 = [
+    [/SunnyCare\s+Shop/gi, 'Cửa Hàng SunnyCare'],
+    [/Player\s+Guide/gi, 'Hướng Dẫn Người Chơi'],
+    [/Hospital\s+Guide/gi, 'Hướng Dẫn Bệnh Viện'],
+    [/Quick\s+Guide/gi, 'Hướng Dẫn Nhanh'],
+    [/How\s+to\s+Play/gi, 'Cách Chơi'],
+    [/Level\s+Milestones?/gi, 'Mốc Thăng Cấp'],
+    [/Daily\s+Quests?/gi, 'Nhiệm Vụ Hôm Nay'],
+    [/Destinations?/gi, 'Điểm Đến'],
+    [/Quick\s+Teleport/gi, 'Đi Nhanh'],
+    [/Blood\s+Lab/gi, 'Xét Nghiệm Máu'],
+    [/Lab\s+Diagnostics?/gi, 'Khu Xét Nghiệm'],
+    [/Pet\s+Sanctuary/gi, 'Khu Thú Cưng'],
+    [/Rescue\s+Pets?/gi, 'Thú Cưng Cứu Hộ'],
+    [/Prayer\s+Chapel/gi, 'Nhà Nguyện'],
+    [/ER\s+Ward/gi, 'Phòng Cấp Cứu'],
+    [/Main\s+Lobby/gi, 'Sảnh Chính'],
+    [/Reception\s+Desk/gi, 'Quầy Lễ Tân'],
+    [/Surgery\s+Center/gi, 'Phòng Phẫu Thuật'],
+    [/Internal\s+Medicine/gi, 'Nội Khoa Tổng Quát'],
+    [/Bathhouse/gi, 'Nhà Tắm Thư Giãn'],
+    [/Restroom/gi, 'Nhà Vệ Sinh'],
+    [/Canteen/gi, 'Căn Tin'],
+    [/Cinema/gi, 'Rạp Phim'],
+    [/Snack\s+Bar/gi, 'Quầy Nước'],
+    [/Doctor\s+Coat/gi, 'Áo Blouse Bác Sĩ'],
+    [/Patient\s+Uniform/gi, 'Đồng Phục Bệnh Nhân'],
+    [/Fruit\s+Candy/gi, 'Kẹo Trái Cây'],
+    [/Equipped/gi, 'Đang Mặc'],
+    [/Owned/gi, 'Đã Có'],
+    [/Equip/gi, 'Mặc Ngay'],
+    [/Unlock/gi, 'Mở Khóa'],
+    [/Teleport/gi, 'Đi Tới'],
+    [/Outfits?/gi, 'Trang Phục'],
+    [/Accessories/gi, 'Phụ Kiện'],
+    [/Items?/gi, 'Vật Phẩm'],
+    [/Snacks?/gi, 'Đồ Ăn Nhẹ'],
+    [/Gifts?/gi, 'Quà Tặng'],
+    [/Leaderboard/gi, 'Bảng Xếp Hạng'],
+    [/Settings/gi, 'Cài Đặt'],
+    [/Account/gi, 'Tài Khoản'],
+    [/Profile/gi, 'Hồ Sơ'],
+    [/Reception/gi, 'Lễ Tân'],
+    [/Surgery/gi, 'Phẫu Thuật'],
+    [/Chapel/gi, 'Nhà Nguyện'],
+    [/Lobby/gi, 'Sảnh Chính'],
+    [/Gym/gi, 'Phòng Gym'],
+    [/Shop/gi, 'Cửa Hàng'],
+    [/Guide/gi, 'Hướng Dẫn'],
+    [/Buy/gi, 'Mua'],
+    [/Use/gi, 'Dùng'],
+    [/Coins?/gi, 'Xu'],
+    [/Free/gi, 'Miễn Phí'],
+    [/Close/gi, 'Đóng'],
+    [/Dismiss/gi, 'Ẩn'],
+  ]
+
+  function translateOpenModalsToVi1F7() {
+    if (uiLang !== 'vi') return
+    document.querySelectorAll('.modal-backdrop:not(.hidden), .drawer:not(.hidden), #guide-drawer:not(.hidden), #modal-market-v19:not(.hidden), #modal-guide:not(.hidden), #modal-manual:not(.hidden)').forEach((container) => {
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
+      let node
+      while ((node = walker.nextNode())) {
+        const raw = node.nodeValue || ''
+        if (!raw.trim() || raw.length > 140) continue
+        let nxt = raw
+        for (const [pat, rep] of VI_DICT_1F7) nxt = nxt.replace(pat, rep)
+        if (nxt !== raw) node.nodeValue = nxt
+      }
+    })
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => { if (uiLang === 'vi') translateOpenModalsToVi1F7() }).observe(document.body, {
+      attributes: true, attributeFilter: ['class'], subtree: true, childList: true,
+    })
+  }
+  setInterval(translateOpenModalsToVi1F7, 900)
+
+  // Helper: format real countdown until next Golden Soup batch (2m cycle, first 45s active -> 75s wait)
+  window.getNextSoupWaitText1F7 = function (isVi) {
+    const inCyc = Math.floor(Date.now() / 1000) % 120
+    const wait = inCyc < 45 ? 0 : (120 - inCyc)
+    if (wait <= 0) return ''
+    const m = Math.floor(wait / 60), s = wait % 60
+    return isVi ? `${m > 0 ? m + 'p ' : ''}${s}s` : `${m > 0 ? m + 'm ' : ''}${s}s`
+  }
+})()
+
 
 
 
