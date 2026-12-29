@@ -1,7 +1,7 @@
 // [V26_1E_UNLOCK_ALL_GATES_WORLD]
 // [V26_1D_WORLD_SPRITE_OCCLUSION]
 import * as THREE from 'three'
-import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=261f2'
+import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=261f3'
 
 // --- CRISP CANVAS-TEXTURE SPRITES ---
 function disposeAndSetMap(sprite, canvas) {
@@ -2235,6 +2235,8 @@ export function buildHospitalWorld(rootScene) {
   // Chef NPC behind Canteen Counter
   const chefNpc = createAvatar('#ffffff', '👨‍🍳 Chef Sunny', 'chef')
   chefNpc.group.position.set(0, 0, 42.6); chefNpc.group.rotation.y = Math.PI
+  // [V26_1F3_CHEF_CLICKABLE] Make Chef Sunny directly clickable in 3D!
+  ;[chefNpc.hitBox, chefNpc.body, chefNpc.head].forEach((m) => { if (m) { m.userData = { ...(m.userData || {}), interact: 'chef_sunny' }; clickables.push(m) } })
   scene.add(chefNpc.group)
 
   // Daily Menu Chalkboard mounted on back south wall above counter!
@@ -6641,6 +6643,8 @@ export function buildHospitalWorld(rootScene) {
     deptDoctors,
     doorPivot: deptDoors.internal.pivot,
     // [V26_1D3_WORLD_EXPORTS]
+    // [V26_1F3_WORLD_NPC_REFS]
+    chefNpc: typeof chefNpc !== 'undefined' ? chefNpc : null, recepNpc: typeof recepNpc !== 'undefined' ? recepNpc : null,
     floor1Group, floor2Group, clickablesByFloor, deptDoctors, surgDocs: typeof surgDocs !== 'undefined' ? surgDocs : [],
     aiDoctorAvatar: deptDoctors.internal.avatar,
     animateAiDoctor,

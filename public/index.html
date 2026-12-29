@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261f2" />
+  <link rel="stylesheet" href="/styles.css?v=261f3" />
   <script type="importmap">
   {
     "imports": {
@@ -312,6 +312,53 @@
     #consult-panel.is-emergency #btn-consult-quiz,
     body.v261f2-emerg-active #urine-quest-pill {
       display: none !important;
+    }
+  </style>
+  <style id="v261f3-world-ui-css">
+    /* [V26_1F3_WORLD_UI_CSS] World-as-UI 2-Layer Action Card + Secondary 1-Hint Pill */
+    #checkin-remind-bar { display: none !important; }
+    #v261f3-hint-pill {
+      position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 41;
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+      background: rgba(255,253,248,0.96); color: #134e4a; border: 1.5px solid #99f6e4;
+      box-shadow: 0 6px 18px rgba(15,23,42,0.12); font-size: 12px; font-weight: 800;
+      max-width: calc(100vw - 20px); cursor: pointer;
+    }
+    #v261f3-hint-pill.hidden, #v261f3-ctx-card.hidden { display: none !important; }
+    #v261f3-hint-close {
+      border: none; background: #e2e8f0; color: #334155; border-radius: 999px; width: 20px; height: 20px;
+      font-size: 11px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    #v261f3-ctx-card {
+      position: fixed; right: 14px; top: 50%; transform: translateY(-50%); width: 320px; max-width: calc(100vw - 24px);
+      z-index: 78; background: rgba(255,253,249,0.98); border: 2px solid #cbd5e1; border-radius: 18px;
+      padding: 14px; box-shadow: 0 18px 44px rgba(15,23,42,0.22); color: #1f1a17; font-family: inherit;
+    }
+    .v261f3-ctx-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .v261f3-ctx-title { margin: 0; font-size: 15.5px; font-weight: 900; color: #0f172a; line-height: 1.25; }
+    .v261f3-ctx-sub { font-size: 12px; color: #64748b; font-weight: 600; margin-top: 2px; line-height: 1.35; }
+    .v261f3-ctx-close { border: 1.5px solid #cbd5e1; background: #ffffff; color: #334155; border-radius: 10px; padding: 4px 10px; font-size: 12px; font-weight: 900; cursor: pointer; flex-shrink: 0; }
+    .v261f3-ctx-actions, .v261f3-ctx-detail { display: flex; flex-direction: column; gap: 8px; }
+    .v261f3-ctx-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 13px;
+      border-radius: 13px; border: 1.5px solid #e2e8f0; background: #ffffff; color: #0f172a; font-size: 13.5px; font-weight: 800;
+      cursor: pointer; text-align: left; transition: transform 0.1s ease, background 0.12s ease;
+    }
+    .v261f3-ctx-btn:hover:not(:disabled) { background: #f0fdfa; border-color: #5eead4; transform: translateY(-1px); }
+    .v261f3-ctx-btn.is-primary { background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%); color: #ffffff; border-color: #0f766e; box-shadow: 0 4px 12px rgba(13,148,136,0.28); }
+    .v261f3-ctx-btn.is-gift { background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%); color: #ffffff; border-color: #fbbf24; box-shadow: 0 4px 14px rgba(234,88,12,0.34); }
+    .v261f3-ctx-btn.is-danger { background: #fef2f2; color: #b91c1c; border-color: #fca5a5; }
+    .v261f3-ctx-btn:disabled { opacity: 0.48; cursor: default; background: #f1f5f9; color: #64748b; }
+    .v261f3-ctx-badge { font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: rgba(15,23,42,0.08); white-space: nowrap; flex-shrink: 0; }
+    .v261f3-ctx-btn.is-primary .v261f3-ctx-badge, .v261f3-ctx-btn.is-gift .v261f3-ctx-badge { background: rgba(255,255,255,0.22); color: #ffffff; }
+    .v261f3-ctx-back { border: none; background: #f1f5f9; color: #334155; border-radius: 9px; padding: 4px 10px; font-size: 12px; font-weight: 800; cursor: pointer; margin-bottom: 8px; }
+    .v261f3-floor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .v261f3-floor-btn { padding: 12px 10px; border-radius: 13px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #0f172a; font-size: 13px; font-weight: 800; cursor: pointer; text-align: center; }
+    .v261f3-floor-btn.is-here { opacity: 0.55; background: #f1f5f9; border-color: #94a3b8; cursor: default; }
+    @media (max-width: 680px) {
+      #v261f3-ctx-card { top: auto !important; transform: none !important; left: 8px !important; right: 8px !important; bottom: 10px !important; width: auto !important; max-width: none !important; max-height: 45vh !important; overflow-y: auto !important; padding: 11px 12px !important; border-radius: 16px !important; }
+      .v261f3-ctx-btn { padding: 10px 11px !important; font-size: 13px !important; }
+      #v261f3-hint-pill { top: 52px !important; font-size: 11px !important; padding: 5px 10px !important; }
     }
   </style>
 </head>
@@ -1225,7 +1272,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261f2"></script>
+  <script type="module" src="/game.js?v=261f3"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>
@@ -1511,6 +1558,12 @@
         <button id="btn-docbrief-ok-v261d3" type="button" class="btn" style="padding:10px 14px;font-size:13px;">Close</button>
       </div>
     </div>
+  </div>
+  <!-- [V26_1F3_WORLD_UI_DOM] Subtle 1-Hint Pill + World-as-UI Contextual Action Card -->
+  <div id="v261f3-hint-pill" class="hidden" role="button" tabindex="0"><span id="v261f3-hint-text"></span><button id="v261f3-hint-close" type="button" aria-label="Dismiss">✕</button></div>
+  <div id="v261f3-ctx-card" class="hidden" role="dialog" aria-modal="false">
+    <div class="v261f3-ctx-head"><div style="min-width:0;"><h3 id="v261f3-ctx-title" class="v261f3-ctx-title"></h3><div id="v261f3-ctx-sub" class="v261f3-ctx-sub"></div></div><button id="v261f3-ctx-close" class="v261f3-ctx-close" type="button" aria-label="Close">✕</button></div>
+    <div id="v261f3-ctx-body"></div>
   </div>
 </body>
 </html>

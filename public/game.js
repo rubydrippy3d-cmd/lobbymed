@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f2'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f2'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f3'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f3'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f2'
+} from '/i18n.js?v=261f3'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f2'
+} from '/world.js?v=261f3'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -9578,36 +9578,7 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   // A. P1-2: ANTI-FLICKER SPEECH BUBBLES (>=3.8s min duration, max 3 concurrent, smooth fade)
   // -------------------------------------------------------------------------
   const activeAmbientShouts1F = new Map() // sprite -> { shownAt, hideAt, isPlayer }
-  if (typeof showAvatarShout === 'function') {
-    const _rawShout1F = showAvatarShout
-    showAvatarShout = function (avatar, text, sub = '', durationMs = 3800) {
-      if (!avatar?.emoteTag?.sprite) return _rawShout1F(avatar, text, sub, durationMs)
-      const now = performance.now()
-      const sp = avatar.emoteTag.sprite
-      const isMe = Boolean(typeof me !== 'undefined' && avatar === me)
-      const cur = activeAmbientShouts1F.get(sp)
-      // Prevent rapid flicker / text thrashing on the same NPC within 3.5s
-      if (!isMe && cur && now < cur.hideAt - 300) return
-      // Enforce max 3 concurrent ambient NPC bubbles (player shout always allowed)
-      if (!isMe) {
-        let liveAmbient = 0
-        for (const [k, v] of activeAmbientShouts1F.entries()) {
-          if (now >= v.hideAt || !k.visible) { activeAmbientShouts1F.delete(k); continue }
-          if (!v.isPlayer) liveAmbient += 1
-        }
-        if (liveAmbient >= 3) return
-        // Skip spawning ambient bubble if NPC is too far to read (> 16m)
-        if (camera && avatar.group) {
-          const d = camera.position.distanceTo(avatar.group.position)
-          if (d > 16) return
-        }
-      }
-      const safeDur = Math.max(isMe ? 3000 : 3800, Number(durationMs || 3800))
-      activeAmbientShouts1F.set(sp, { shownAt: now, hideAt: now + safeDur, isPlayer: isMe })
-      if (sp.material) { sp.material.transparent = true; sp.material.opacity = 0.05 }
-      return _rawShout1F(avatar, text, sub, safeDur)
-    }
-  }
+  // [V26_1F3_FIX_ES_MODULE_SHOUT_CRASH] Removed illegal ES-module reassignment of imported showAvatarShout (caused TypeError & blank Canteen!); <=3 bubble cap runs cleanly in 1F2
 
   // Smooth fade in (250ms) / fade out (400ms) for speech bubbles in 60fps loop
   function tickBubbleFades1F() {
@@ -10173,6 +10144,452 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   }
   requestAnimationFrame(tick1F2BubbleCapAndWallCam)
 })()
+
+// [V26_1F3_WORLD_AS_UI_CONTROLLER]
+;(function initV261F3WorldAsUi() {
+  const ctxCardEl = document.getElementById('v261f3-ctx-card'), ctxTitleEl = document.getElementById('v261f3-ctx-title')
+  const ctxSubEl = document.getElementById('v261f3-ctx-sub'), ctxBodyEl = document.getElementById('v261f3-ctx-body')
+  const ctxCloseBtn = document.getElementById('v261f3-ctx-close'), hintPillEl = document.getElementById('v261f3-hint-pill')
+  const hintTextEl = document.getElementById('v261f3-hint-text'), hintCloseBtn = document.getElementById('v261f3-hint-close')
+
+  const HINT_DISMISS_KEY = 'sunnycare_v261f3_hint_dismissed'
+  let activeCtxState = null, chefSoupUntilMs = 0, chefSoupLastBubbleKey = '', chefSoupClaimedKey = ''
+  const CANTEEN_DISHES_1F3 = [
+    { id: 'matcha_boba', icon: '🧋', nameEn: 'Warm Ginger Tea & Cake', nameVi: 'Trà Gừng & Bánh Ngọt', price: 12, xpGain: 8 },
+    { id: 'pho_ga', icon: '🍜', nameEn: 'Chicken Pho', nameVi: 'Phở Gà Nóng', price: 15, xpGain: 10 },
+    { id: 'salmon_bowl', icon: '🍱', nameEn: 'Salmon Rice Bowl', nameVi: 'Cơm Cá Hồi', price: 25, xpGain: 15 },
+    { id: 'steak_plate', icon: '🥩', nameEn: 'Chef Special Platter', nameVi: 'Phần Ăn Đặc Biệt', price: 60, xpGain: 25 },
+  ]
+
+  function closeWorldCtxCardV261F3() {
+    if (activeCtxState?.timer) clearInterval(activeCtxState.timer)
+    activeCtxState = null; ctxCardEl?.classList.add('hidden')
+  }
+  window.closeWorldCtxCardV261F3 = closeWorldCtxCardV261F3
+  if (ctxCloseBtn) ctxCloseBtn.onclick = closeWorldCtxCardV261F3
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && activeCtxState) closeWorldCtxCardV261F3() })
+
+  function getSoupSecondsLeftV261F3() {
+    try {
+      const sp = world?.chefNpc?.emoteTag?.sprite, key = String(world?.chefNpc?.emoteTag?.lastKey || '')
+      if (sp?.visible && /(Súp Vàng|Golden Soup|45s|FREE)/i.test(key)) {
+        if (key !== chefSoupLastBubbleKey || chefSoupUntilMs <= Date.now()) {
+          chefSoupLastBubbleKey = key
+          if (chefSoupClaimedKey !== key) chefSoupUntilMs = Date.now() + 45000
+        }
+      }
+      const surpBtn = document.getElementById('btn-claim-chef-soup')
+      if (surpBtn && !surpBtn.classList.contains('hidden') && chefSoupUntilMs <= Date.now() && chefSoupClaimedKey !== 'banner') chefSoupUntilMs = Date.now() + 45000
+    } catch {}
+    if (chefSoupClaimedKey && chefSoupClaimedKey === chefSoupLastBubbleKey) return 0
+    return Math.max(0, Math.ceil((chefSoupUntilMs - Date.now()) / 1000))
+  }
+
+  function getNearbyRealPlayersV261F3(maxDist = 16) {
+    const out = []
+    try {
+      const mx = Number(me?.group?.position?.x ?? 0), mz = Number(me?.group?.position?.z ?? 0)
+      remotePlayers?.forEach((av, pid) => {
+        if (!pid || pid === session.playerId || pid.startsWith('npc-') || av.isDirector || Number(av.floor || 1) !== Number(currentFloor || 1)) return
+        const d = Math.hypot((av.group?.position?.x ?? 0) - mx, (av.group?.position?.z ?? 0) - mz)
+        if (d <= maxDist) out.push({ id: pid, nick: av.playerNick || 'Visitor', dist: d })
+      })
+    } catch {}
+    return out.sort((a, b) => a.dist - b.dist)
+  }
+
+  function playActionCompleteV261F3(shoutText, toastText) {
+    closeWorldCtxCardV261F3()
+    try { playDingDong([587, 784, 987]) } catch {}
+    if (me?.rig?.armR) { me.rig.armR.rotation.x = -1.1; setTimeout(() => { if (me?.rig?.armR) me.rig.armR.rotation.x = 0 }, 900) }
+    if (shoutText && typeof showAvatarShout === 'function' && me) showAvatarShout(me, shoutText, '', 3500)
+    if (toastText) showToast(toastText, 3400)
+  }
+
+  let pendingCtxWalk = null
+  function approachAndOpenCtxV261F3(kind, targetPos, extra = {}) {
+    closeWorldCtxCardV261F3()
+    const mx = Number(me?.group?.position?.x ?? 0), mz = Number(me?.group?.position?.z ?? 0)
+    const dist = targetPos ? Math.hypot(targetPos.x - mx, targetPos.z - mz) : 0
+    if (!targetPos || dist <= 4.6) {
+      if (targetPos && me?.group) me.group.rotation.y = Math.atan2(targetPos.x - mx, targetPos.z - mz)
+      if (typeof window.resetCameraStandardV261E === 'function' && dist > 2.2) window.resetCameraStandardV261E()
+      openWorldCtxCardV261F3(kind, 'layer1', extra); return
+    }
+    pendingCtxWalk = { kind, extra, tx: targetPos.x, tz: targetPos.z, startedAt: Date.now() }
+    try { clickTarget = new THREE.Vector3(targetPos.x, 0, targetPos.z) } catch {}
+    setTimeout(() => {
+      if (pendingCtxWalk && pendingCtxWalk.kind === kind && Date.now() - pendingCtxWalk.startedAt >= 4300) {
+        const pw = pendingCtxWalk; pendingCtxWalk = null; try { clickTarget = null } catch {}
+        openWorldCtxCardV261F3(pw.kind, 'layer1', pw.extra)
+      }
+    }, 4500)
+  }
+  window.approachAndOpenCtxV261F3 = approachAndOpenCtxV261F3
+
+  function renderActionButtonsV261F3(buttons) {
+    ctxBodyEl.innerHTML = ''
+    const wrap = document.createElement('div'); wrap.className = 'v261f3-ctx-actions'
+    buttons.slice(0, 3).forEach((b) => {
+      const btn = document.createElement('button'); btn.type = 'button'
+      btn.className = 'v261f3-ctx-btn' + (b.cls ? ' ' + b.cls : '')
+      if (b.disabled) btn.disabled = true
+      btn.innerHTML = `<span>${b.label}</span>${b.badge ? `<span class="v261f3-ctx-badge">${escapeHtml(b.badge)}</span>` : ''}`
+      btn.onclick = () => b.run && b.run(btn)
+      wrap.appendChild(btn)
+    })
+    ctxBodyEl.appendChild(wrap)
+  }
+
+  function addBackButtonV261F3(kind, extra) {
+    const back = document.createElement('button'); back.type = 'button'; back.className = 'v261f3-ctx-back'
+    back.textContent = uiLang === 'vi' ? '← Quay lại' : '← Back'
+    back.onclick = () => openWorldCtxCardV261F3(kind, 'layer1', extra)
+    ctxBodyEl.appendChild(back)
+  }
+
+  function openWorldCtxCardV261F3(kind, layer = 'layer1', extra = {}) {
+    if (!ctxCardEl || !ctxTitleEl || !ctxSubEl || !ctxBodyEl) return
+    if (activeCtxState?.timer) clearInterval(activeCtxState.timer)
+    activeCtxState = { kind, layer, extra, timer: null }
+    const isVi = uiLang === 'vi', myCoins = Number(playerProfile?.coins || 0)
+    ;['modal-canteen', 'modal-elevator', 'nurse-guide-card', 'player-pop-card', 'modal-player-auth'].forEach((id) => document.getElementById(id)?.classList.add('hidden'))
+
+    if (kind === 'chef_sunny' || kind === 'canteen') {
+      const soupSec = getSoupSecondsLeftV261F3(), nearPeers = getNearbyRealPlayersV261F3(16)
+      ctxTitleEl.textContent = isVi ? '👨‍🍳 Đầu Bếp Sunny' : '👨‍🍳 Chef Sunny'
+      if (layer === 'layer1') {
+        ctxSubEl.textContent = soupSec > 0
+          ? (isVi ? `Mẻ Súp Vàng nóng hổi đang miễn phí! (🪙 ${myCoins})` : `Fresh Golden Soup is free right now! (🪙 ${myCoins})`)
+          : (isVi ? `Căn Tin SunnyCare · Giá bằng Xu (🪙 ${myCoins})` : `SunnyCare Canteen · Coins only (🪙 ${myCoins})`)
+        const btns = []
+        if (soupSec > 0) {
+          btns.push({
+            cls: 'is-gift', label: isVi ? '🍲 Nhận súp miễn phí' : '🍲 Claim free soup', badge: isVi ? `còn ${soupSec}s` : `${soupSec}s left`,
+            run: async (btnEl) => {
+              btnEl.disabled = true
+              try {
+                const r = await fetch('/api/player/surprise-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, eventId: 'chef_soup' }) }).catch(() => null)
+                const d = r ? await r.json().catch(() => ({})) : {}
+                if (d?.profile) applyPlayerProfile(d.profile, Boolean(d.leveledUp))
+              } catch {}
+              chefSoupClaimedKey = chefSoupLastBubbleKey || 'banner'; chefSoupUntilMs = 0
+              playActionCompleteV261F3(isVi ? '🍲 Súp Vàng ngon quá!' : '🍲 Yummy Golden Soup!', isVi ? '🍲 Đã nhận Súp Vàng miễn phí từ Đầu bếp Sunny! (+15 XP · +15 🪙)' : '🍲 Claimed Free Golden Soup from Chef Sunny! (+15 XP · +15 🪙)')
+            },
+          })
+        }
+        btns.push({ cls: soupSec > 0 ? '' : 'is-primary', label: isVi ? '🍽️ Ăn tại đây' : '🍽️ Dine here', badge: `🪙 ${myCoins}`, run: () => openWorldCtxCardV261F3('chef_sunny', 'dine', extra) })
+        if (soupSec <= 0 && nearPeers.length > 0) btns.push({ label: isVi ? `🎁 Đãi ${nearPeers[0].nick}` : `🎁 Treat ${nearPeers[0].nick}`, run: () => openWorldCtxCardV261F3('chef_sunny', 'treat', { peer: nearPeers[0] }) })
+        btns.push({ label: isVi ? '🛏️ Giao suất ER' : '🛏️ ER meals', badge: '+35 XP', run: () => openWorldCtxCardV261F3('chef_sunny', 'er', extra) })
+        renderActionButtonsV261F3(btns)
+        if (soupSec > 0) {
+          activeCtxState.timer = setInterval(() => {
+            if (!activeCtxState || activeCtxState.layer !== 'layer1') return
+            const left = getSoupSecondsLeftV261F3(), bdg = ctxBodyEl.querySelector('.is-gift .v261f3-ctx-badge')
+            if (left <= 0) openWorldCtxCardV261F3('chef_sunny', 'layer1', extra)
+            else if (bdg) bdg.textContent = isVi ? `còn ${left}s` : `${left}s left`
+          }, 1000)
+        }
+      } else if (layer === 'dine' || layer === 'treat') {
+        const peer = extra?.peer || null
+        ctxSubEl.textContent = layer === 'treat' && peer ? (isVi ? `Chọn món đãi ${peer.nick} (🪙 ${myCoins})` : `Pick a meal for ${peer.nick} (🪙 ${myCoins})`) : (isVi ? `Chọn món · Chỉ dùng Xu (🪙 ${myCoins})` : `Order with Coins · No XP spent (🪙 ${myCoins})`)
+        ctxBodyEl.innerHTML = ''; addBackButtonV261F3('chef_sunny', extra)
+        const list = document.createElement('div'); list.className = 'v261f3-ctx-detail'
+        const affordable = CANTEEN_DISHES_1F3.filter((d) => myCoins >= d.price).slice(0, 3), locked = CANTEEN_DISHES_1F3.filter((d) => myCoins < d.price)
+        if (!affordable.length) {
+          const note = document.createElement('div'); note.style.cssText = 'font-size:12.5px;color:#64748b;padding:8px 0;'
+          note.textContent = isVi ? `Bạn có ${myCoins} 🪙 (món rẻ nhất 12 🪙) — tập Gym hoặc giao nước Free để kiếm Xu nhé!` : `You have ${myCoins} 🪙 (starts at 12 🪙) — try Gym or Free Drinks to earn Coins!`
+          list.appendChild(note)
+        } else {
+          affordable.forEach((d, idx) => {
+            const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'v261f3-ctx-btn' + (idx === 0 ? ' is-primary' : '')
+            btn.innerHTML = `<span>${d.icon} ${escapeHtml(isVi ? d.nameVi : d.nameEn)}</span><span class="v261f3-ctx-badge">🪙 ${d.price}</span>`
+            btn.onclick = async () => {
+              btn.disabled = true
+              try {
+                const r = await fetch('/api/canteen/order-eat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, dishId: d.id, dishName: isVi ? d.nameVi : d.nameEn, costCoins: d.price, payWithCoins: true, treatTargetId: peer?.id || '', treatTargetNick: peer?.nick || '' }) }).catch(() => null)
+                const res = r ? await r.json().catch(() => ({})) : {}
+                if (r && r.ok && res.profile) applyPlayerProfile(res.profile, Boolean(res.leveledUp))
+              } catch {}
+              playActionCompleteV261F3(`${d.icon} ${isVi ? 'Ngon quá!' : 'Yummy!'}`, peer ? (isVi ? `🎁 Đã đãi ${peer.nick} món ${d.nameVi}!` : `🎁 Treated ${peer.nick} to ${d.nameEn}!`) : (isVi ? `🍽️ Đã gọi ${d.nameVi} — chúc ngon miệng!` : `🍽️ Ordered ${d.nameEn} — enjoy!`))
+            }
+            list.appendChild(btn)
+          })
+        }
+        if (locked.length) {
+          const det = document.createElement('details'); det.className = 'v261f-locked-fold'
+          det.innerHTML = `<summary>${isVi ? `Xem thêm ${locked.length} món cần thêm Xu` : `Show ${locked.length} more needing Coins`}</summary><div style="margin-top:5px;display:flex;flex-direction:column;gap:4px;">${locked.map((d) => `<div style="display:flex;justify-content:space-between;"><span>${d.icon} ${escapeHtml(isVi ? d.nameVi : d.nameEn)}</span><strong>${d.price} 🪙</strong></div>`).join('')}</div>`
+          list.appendChild(det)
+        }
+        ctxBodyEl.appendChild(list)
+      } else if (layer === 'er') {
+        ctxSubEl.textContent = isVi ? 'Chọn 1 khay mang tới Phòng Cấp Cứu' : 'Pick 1 meal tray for ER Ward'
+        ctxBodyEl.innerHTML = ''; addBackButtonV261F3('chef_sunny', extra)
+        const list = document.createElement('div'); list.className = 'v261f3-ctx-detail'
+        const orders = (wardBeds || []).filter((b) => b && b.foodOrder).slice(0, 3)
+        if (!orders.length) list.innerHTML = `<div style="font-size:12.5px;color:#64748b;padding:6px 0;">${isVi ? 'Hiện chưa có đơn đặt từ Phòng Cấp Cứu.' : 'No ER meal orders waiting right now.'}</div>`
+        else orders.forEach((b, idx) => {
+          const fo = b.foodOrder, xpR = Number(fo.xpReward || 35), dishes = (fo.items || []).map((i) => `${i.icon} ${isVi ? i.nameVi : i.nameEn}`).join(' + ')
+          const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'v261f3-ctx-btn' + (idx === 0 ? ' is-primary' : '')
+          btn.innerHTML = `<span>🛏️ ${isVi ? 'Giường' : 'Bed'} #${b.bed} · ${escapeHtml(b.nickname)}</span><span class="v261f3-ctx-badge">+${xpR} XP</span>`
+          btn.onclick = () => {
+            setCarryingTask({ type: 'food', bed: b.bed, xpReward: xpR, label: isVi ? `🍽️ Giao → Giường #${b.bed}` : `🍽️ Deliver → Bed #${b.bed}` })
+            playActionCompleteV261F3(isVi ? `🍽️ Giao Giường #${b.bed}!` : `🍽️ To Bed #${b.bed}!`, isVi ? `🍽️ Đã nhận khay (${dishes}) — đi theo chấm vàng tới Giường #${b.bed}!` : `🍽️ Tray ready (${dishes}) — follow the glowing dots to Bed #${b.bed}!`)
+          }
+          list.appendChild(btn)
+        })
+        ctxBodyEl.appendChild(list)
+      }
+    } else if (kind === 'checkin') {
+      const hasTkt = Boolean(session.ticketId && ticketData && ticketData.status !== 'completed')
+      ctxTitleEl.textContent = isVi ? '💁‍♀️ Quầy Lễ Tân' : '💁‍♀️ Reception Desk'
+      if (layer === 'layer1') {
+        ctxSubEl.textContent = hasTkt ? (isVi ? `Lượt khám #${session.ticketCode || ''} đang mở` : `Active visit #${session.ticketCode || ''}`) : (isVi ? 'Chào mừng đến Bệnh viện SunnyCare!' : 'Welcome to SunnyCare Hospital!')
+        renderActionButtonsV261F3([
+          { cls: 'is-primary', label: hasTkt ? (isVi ? '💬 Mở Khung Chat Khám' : '💬 Open My Clinic Chat') : (isVi ? '🩺 Đăng Ký Khám (+30 XP)' : '🩺 Check In (+30 XP)'), run: () => { closeWorldCtxCardV261F3(); if (hasTkt && typeof isReturningPatient === 'function' && isReturningPatient()) openReceptionistModal(); else if (hasTkt && typeof window.openConsultChatAnywhereV261A === 'function') window.openConsultChatAnywhereV261A(); else if (typeof openCheckinModal === 'function') openCheckinModal() } },
+          { label: isVi ? '🗺️ Hỏi Đường' : '🗺️ Ask Directions', run: () => openWorldCtxCardV261F3('checkin', 'directions', extra) },
+          { label: isVi ? '📋 Xem Hàng Chờ Của Tôi' : '📋 My Queue Status', run: () => openWorldCtxCardV261F3('checkin', 'queue', extra) },
+        ])
+      } else if (layer === 'directions') {
+        ctxSubEl.textContent = isVi ? 'Chọn nơi bạn muốn đi tới ngay' : 'Pick where you want to go'
+        ctxBodyEl.innerHTML = ''; addBackButtonV261F3('checkin', extra)
+        const list = document.createElement('div'); list.className = 'v261f3-ctx-detail'
+        ;[{ icon: '🍽️', vi: 'Căn Tin (Đầu bếp Sunny)', en: 'Canteen (Chef Sunny)', x: 0, z: 36.5 }, { icon: '🛏️', vi: 'Phòng Cấp Cứu (10 giường)', en: 'ER Ward (10 beds)', x: 0, z: 18.5 }, { icon: '🏋️', vi: 'Phòng Gym (+5 XP/máy)', en: 'Gym (+5 XP/machine)', x: 0, z: -32.0 }].forEach((s, i) => {
+          const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'v261f3-ctx-btn' + (i === 0 ? ' is-primary' : '')
+          btn.innerHTML = `<span>${s.icon} ${isVi ? s.vi : s.en}</span><span class="v261f3-ctx-badge">→</span>`
+          btn.onclick = () => { if (currentFloor !== 1) switchHospitalFloor(1); warpPlayerTo(s.x, s.z, 0); playActionCompleteV261F3('', isVi ? `🚶 Đã tới ${s.vi}!` : `🚶 Arrived at ${s.en}!`) }
+          list.appendChild(btn)
+        })
+        ctxBodyEl.appendChild(list)
+      } else if (layer === 'queue') {
+        ctxSubEl.textContent = isVi ? 'Tình trạng lượt khám hiện tại' : 'Current visit & queue status'
+        ctxBodyEl.innerHTML = ''; addBackButtonV261F3('checkin', extra)
+        const qs = window.__lastQueueStatusV261A, info = document.createElement('div')
+        info.style.cssText = 'font-size:13px;line-height:1.5;padding:10px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;'
+        info.textContent = hasTkt ? (isVi ? `🎫 Số vé: #${session.ticketCode} · Vị trí: #${qs?.position || 1}/${qs?.total || 1} (${qs?.rangeVi || 'Đang trong hàng chờ'})` : `🎫 Ticket: #${session.ticketCode} · Queue: #${qs?.position || 1}/${qs?.total || 1} (${qs?.rangeEn || 'In queue'})`) : (isVi ? 'Bạn chưa lấy số khám. Bấm Đăng Ký Khám để bắt đầu (+30 XP · +25 🪙).' : 'No active ticket yet. Tap Check In to start (+30 XP · +25 🪙).')
+        ctxBodyEl.appendChild(info)
+      }
+    } else if (kind === 'nurse_help') {
+      const hasTkt = Boolean(session.ticketId && ticketData && ['waiting', 'called', 'in_consult'].includes(ticketData.status))
+      ctxTitleEl.textContent = isVi ? '👩‍⚕️ Y Tá Mei' : '👩‍⚕️ Nurse Mei'
+      if (layer === 'layer1') {
+        ctxSubEl.textContent = isVi ? 'Mình luôn ở đây hỗ trợ bạn!' : 'Always here to help!'
+        renderActionButtonsV261F3([
+          { cls: 'is-primary', label: isVi ? '📋 Tình trạng lượt khám' : '📋 Visit status', run: () => openWorldCtxCardV261F3('nurse_help', 'status', extra) },
+          hasTkt
+            ? { cls: 'is-danger', label: isVi ? '🚨 Tôi thấy nặng hơn' : '🚨 Getting worse', run: () => { closeWorldCtxCardV261F3(); if (typeof window.openConsultChatAnywhereV261A === 'function') window.openConsultChatAnywhereV261A(); setTimeout(() => document.getElementById('btn-consult-urgent-v261a')?.click(), 180) } }
+            : { label: isVi ? '🩺 Tới Lễ Tân đăng ký' : '🩺 Go to Reception', run: () => { if (currentFloor !== 1) switchHospitalFloor(1); approachAndOpenCtxV261F3('checkin', { x: -7.5, z: -2.0 }) } },
+          { label: isVi ? '💬 Hỏi một câu' : '💬 Ask a question', run: () => openWorldCtxCardV261F3('nurse_help', 'ask', extra) },
+        ])
+      } else if (layer === 'status') {
+        ctxSubEl.textContent = isVi ? 'Lượt khám của bạn' : 'Your visit status'
+        ctxBodyEl.innerHTML = ''; addBackButtonV261F3('nurse_help', extra)
+        const qs = window.__lastQueueStatusV261A, box = document.createElement('div')
+        box.style.cssText = 'font-size:13px;line-height:1.5;padding:10px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:8px;'
+        box.textContent = hasTkt ? (isVi ? `Vé #${session.ticketCode} đang chờ bác sĩ (${qs?.rangeVi || 'sớm phản hồi'}). Bạn cứ đi dạo, có tin nhắn Pager sẽ rung ngay!` : `Ticket #${session.ticketCode} is active (${qs?.rangeEn || 'in queue'}). Explore freely — your Pager rings on reply!`) : (isVi ? 'Bạn chưa đăng ký khám. Ghé Quầy Lễ Tân ở sảnh 1F để lấy số nhé!' : 'No active visit yet. Tap Reception in the 1F Lobby to check in!')
+        ctxBodyEl.appendChild(box)
+        if (hasTkt) {
+          const ob = document.createElement('button'); ob.type = 'button'; ob.className = 'v261f3-ctx-btn is-primary'; ob.textContent = isVi ? '💬 Mở Khung Chat Ngay' : '💬 Open Chat Now'
+          ob.onclick = () => { closeWorldCtxCardV261F3(); if (typeof window.openConsultChatAnywhereV261A === 'function') window.openConsultChatAnywhereV261A() }
+          ctxBodyEl.appendChild(ob)
+        }
+      } else if (layer === 'ask') {
+        ctxSubEl.textContent = isVi ? 'Chọn 1 câu hỏi nhanh' : 'Pick 1 quick question'
+        ctxBodyEl.innerHTML = ''; addBackButtonV261F3('nurse_help', extra)
+        const list = document.createElement('div'); list.className = 'v261f3-ctx-detail'
+        ;[
+          { qVi: '🩺 Khám bác sĩ như thế nào?', qEn: '🩺 How does a clinic visit work?', aVi: 'Đăng ký ở Lễ Tân → trả lời 3 câu nhanh → đi dạo tự do, bác sĩ nhắn Pager sẽ rung!', aEn: 'Check in at Reception → answer 3 quick questions → explore freely, your Pager alerts you!' },
+          { qVi: '🪙 Kiếm Xu ở đâu nhanh?', qEn: '🪙 How do I earn Coins?', aVi: 'Đăng ký khám (+25 🪙), tập Gym (+8 🪙/máy), hoặc nhận Súp Vàng miễn phí tại Căn Tin!', aEn: 'Check in (+25 🪙), train in the Gym (+8 🪙/machine), or grab Free Golden Soup at the Canteen!' },
+          { qVi: '🛗 Các tầng có gì vui?', qEn: '🛗 What is on each floor?', aVi: '1F: Sảnh, Khám, ER, Căn Tin, Gym · 2F: Xét Nghiệm · 3F: Nhà Nguyện · 4F: Thú Cưng!', aEn: '1F: Lobby, Clinics, ER, Canteen, Gym · 2F: Labs · 3F: Chapel · 4F: Rescue Pets!' },
+        ].forEach((item) => {
+          const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'v261f3-ctx-btn'; btn.textContent = isVi ? item.qVi : item.qEn
+          btn.onclick = () => playActionCompleteV261F3('', isVi ? item.aVi : item.aEn)
+          list.appendChild(btn)
+        })
+        ctxBodyEl.appendChild(list)
+      }
+    } else if (kind === 'elevator') {
+      ctxTitleEl.textContent = isVi ? '🛗 Thang Máy SunnyCare' : '🛗 SunnyCare Elevator'
+      ctxSubEl.textContent = isVi ? 'Chọn tầng muốn đến' : 'Choose your floor'
+      ctxBodyEl.innerHTML = ''
+      const grid = document.createElement('div'); grid.className = 'v261f3-floor-grid'
+      ;[{ f: 1, vi: '1F · Sảnh & Căn Tin', en: '1F · Lobby & Canteen' }, { f: 2, vi: '2F · Xét Nghiệm', en: '2F · Diagnostics' }, { f: 3, vi: '3F · Nhà Nguyện', en: '3F · Prayer Chapel' }, { f: 4, vi: '4F · Thú Cưng', en: '4F · Rescue Pets' }].forEach((fl) => {
+        const isHere = Number(currentFloor) === fl.f
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'v261f3-floor-btn' + (isHere ? ' is-here' : ''); btn.disabled = isHere
+        btn.innerHTML = `<div>${isVi ? fl.vi : fl.en}</div>${isHere ? `<div style="font-size:10.5px;color:#0f766e;margin-top:2px;">${isVi ? 'Đang ở đây' : 'You are here'}</div>` : ''}`
+        btn.onclick = () => { closeWorldCtxCardV261F3(); switchHospitalFloor(fl.f) }
+        grid.appendChild(btn)
+      })
+      ctxBodyEl.appendChild(grid)
+    } else if (kind === 'self_avatar') {
+      const lvl = Number(playerProfile?.level || 1), xp = Number(playerProfile?.xp || 0)
+      ctxTitleEl.textContent = `👤 ${session.nickname || (isVi ? 'Nhân vật của bạn' : 'Your Avatar')}`
+      if (layer === 'layer1') {
+        ctxSubEl.textContent = `⭐ Lv.${lvl} · ${xp} XP · 🪙 ${myCoins}`
+        renderActionButtonsV261F3([
+          { cls: 'is-primary', label: isVi ? '👤 Hồ sơ của tôi' : '👤 My Profile', run: () => openWorldCtxCardV261F3('self_avatar', 'profile', extra) },
+          { label: isVi ? '🎒 Túi đồ' : '🎒 Inventory', run: () => openWorldCtxCardV261F3('self_avatar', 'inventory', extra) },
+          { label: isVi ? '🏆 Thành tích' : '🏆 Achievements', run: () => openWorldCtxCardV261F3('self_avatar', 'progress', extra) },
+        ])
+      } else if (layer === 'profile') {
+        ctxSubEl.textContent = isVi ? 'Đổi tên hiển thị & thông tin cá nhân' : 'Edit display name & profile'
+        ctxBodyEl.innerHTML = ''; addBackButtonV261F3('self_avatar', extra)
+        const box = document.createElement('div'); box.className = 'v261f3-ctx-detail'
+        box.innerHTML = `<div style="display:flex;gap:6px;"><input id="v261f3-self-nick" type="text" maxlength="20" value="${escapeHtml(session.nickname || '')}" placeholder="${isVi ? 'Tên mới...' : 'New nickname...'}" style="flex:1;padding:8px 10px;border-radius:10px;border:1.5px solid #cbd5e1;font:inherit;font-size:13px;" /><button id="v261f3-self-save" type="button" class="btn btn-teal" style="padding:8px 12px;font-size:12.5px;white-space:nowrap;">${isVi ? '💾 Lưu' : '💾 Save'}</button></div><div style="font-size:12px;color:#64748b;">${isVi ? `Cấp độ: Lv.${lvl} (${xp} XP) · Xu: ${myCoins} 🪙` : `Level: Lv.${lvl} (${xp} XP) · Coins: ${myCoins} 🪙`}</div>`
+        ctxBodyEl.appendChild(box)
+        box.querySelector('#v261f3-self-save').onclick = async () => {
+          const val = (box.querySelector('#v261f3-self-nick')?.value || '').trim().slice(0, 20)
+          if (val.length < 2) { showToast(isVi ? 'Nhập tên ít nhất 2 ký tự nhé!' : 'Enter at least 2 characters!', 2400); return }
+          session.nickname = val; if (typeof saveSession === 'function') saveSession()
+          try { updateSpriteText(me.nameTag, session.ticketCode ? `#${session.ticketCode} ${val}` : val, 'rgba(255,255,255,0.95)', '#1f1a17') } catch {}
+          try {
+            await fetch('/api/lobby/heartbeat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerId: session.playerId, role: 'patient', nickname: val, ticketCode: session.ticketCode || '', color: selectedColor, inRoom: inExamRoom, x: me?.group?.position?.x || 0, z: me?.group?.position?.z || 4.5, level: lvl, floor: currentFloor }) })
+            if (typeof fetchAndRenderLeaderboardV16 === 'function') await fetchAndRenderLeaderboardV16()
+          } catch {}
+          playActionCompleteV261F3('', isVi ? `✅ Đã đổi tên thành ${val}!` : `✅ Renamed to ${val}!`)
+        }
+      } else if (layer === 'inventory') {
+        ctxSubEl.textContent = isVi ? 'Đồ đang có & đồng phục miễn phí' : 'Your items & free uniform'
+        ctxBodyEl.innerHTML = ''; addBackButtonV261F3('self_avatar', extra)
+        const inv = playerProfile?.inventory || {}, info = document.createElement('div')
+        info.style.cssText = 'font-size:13px;line-height:1.6;padding:9px 10px;border-radius:11px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:8px;'
+        info.innerHTML = `🍬 ${isVi ? 'Kẹo Trái Cây' : 'Fruit Candy'}: ${Number(inv.candy_pack || 0)}<br/>🪙 ${isVi ? 'Xu SunnyCare' : 'SunnyCare Coins'}: ${myCoins}`
+        ctxBodyEl.appendChild(info)
+        const uBtn = document.createElement('button'); uBtn.type = 'button'; uBtn.className = 'v261f3-ctx-btn is-primary'
+        uBtn.textContent = isVi ? '👕 Đổi Đồng Phục Bệnh Nhân / Đồ Gốc' : '👕 Switch Patient Uniform / Outfit'
+        uBtn.onclick = () => { closeWorldCtxCardV261F3(); document.getElementById('btn-hud-uniform-quick')?.click() }
+        ctxBodyEl.appendChild(uBtn)
+      } else if (layer === 'progress') {
+        ctxSubEl.textContent = isVi ? 'Mốc thăng cấp SunnyCare' : 'SunnyCare XP Milestones'
+        ctxBodyEl.innerHTML = ''; addBackButtonV261F3('self_avatar', extra)
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;padding:6px 0;'
+        row.innerHTML = [{ l: 1, txt: 'Lv.1 · 0 XP' }, { l: 2, txt: 'Lv.2 · 120 XP' }, { l: 3, txt: 'Lv.3 · 350 XP' }, { l: 4, txt: 'Lv.4 · 1200 XP' }].map((s) => `<span style="padding:4px 9px;border-radius:999px;font-size:12px;font-weight:800;${lvl >= s.l ? 'background:#0d9488;color:#fff;' : 'background:#f1f5f9;color:#475569;'}">${s.txt}</span>`).join('')
+        ctxBodyEl.appendChild(row)
+      }
+    } else if (kind === 'locked_door') {
+      ctxTitleEl.textContent = isVi ? '🚪 Cửa Phòng Khám' : '🚪 Clinic Room Door'
+      ctxSubEl.textContent = isVi ? 'Phòng khám này chưa tới lượt của bạn — hãy đăng ký hoặc chờ số tại Sảnh Chính nhé.' : 'This clinic room is not ready for your turn yet — please wait in the Main Lobby.'
+      const btns = [{ cls: 'is-primary', label: isVi ? '🚶 Quay lại Sảnh Chính' : '🚶 Return to Lobby', run: () => { closeWorldCtxCardV261F3(); warpPlayerTo(0.4, 5.5, Math.PI) } }]
+      if (!session.ticketId) btns.push({ label: isVi ? '🩺 Tới Quầy Lễ Tân' : '🩺 Go to Reception', run: () => approachAndOpenCtxV261F3('checkin', { x: -7.5, z: -2.0 }) })
+      renderActionButtonsV261F3(btns)
+    }
+    ctxCardEl.classList.remove('hidden')
+  }
+  window.openWorldCtxCardV261F3 = openWorldCtxCardV261F3
+
+  if (typeof handleInteract === 'function') {
+    const _prevHI1F3 = handleInteract
+    handleInteract = function (kind, deptId, extra) {
+      if (kind === 'chef_sunny' || kind === 'canteen') { approachAndOpenCtxV261F3('chef_sunny', { x: 0.0, z: 39.0 }, extra || {}); return }
+      if (kind === 'checkin') { approachAndOpenCtxV261F3('checkin', { x: -7.5, z: -2.0 }, extra || {}); return }
+      if (kind === 'nurse_help') { const np = companionNurse?.group?.position; approachAndOpenCtxV261F3('nurse_help', np ? { x: np.x, z: np.z } : null, extra || {}); return }
+      if (kind === 'elevator') { openWorldCtxCardV261F3('elevator', 'layer1', extra || {}); return }
+      if (kind === 'self_avatar') { openWorldCtxCardV261F3('self_avatar', 'layer1', extra || {}); return }
+      if (kind === 'door') {
+        const canEnter = Boolean(ticketData && ['called', 'in_consult'].includes(ticketData.status) && (!deptId || deptId === ticketData.department))
+        if (!canEnter) { openWorldCtxCardV261F3('locked_door', 'layer1', { deptId }); return }
+      }
+      return _prevHI1F3.apply(this, arguments)
+    }
+  }
+  const fChipBtn = document.getElementById('btn-floor-chip')
+  if (fChipBtn) fChipBtn.onclick = () => openWorldCtxCardV261F3('elevator', 'layer1', {})
+
+  // Subtle hover glow + direct click on Chef Sunny, Reception, Nurse Mei & Player's Own Avatar (NEVER unconsented real doctors!)
+  const _ray1F3 = new THREE.Raycaster(), _ptr1F3 = new THREE.Vector2(), _wrap1F3 = document.getElementById('canvas-wrap')
+  let _downX1F3 = 0, _downY1F3 = 0, _hoveredMesh1F3 = null, _hoveredPrevEmissive = null
+  function getInteractiveMeshes1F3() {
+    const out = []
+    if (me?.body) out.push(me.body); if (me?.head) out.push(me.head); if (me?.hitBox) out.push(me.hitBox)
+    if (currentFloor === 1) {
+      if (world?.chefNpc) [world.chefNpc.hitBox, world.chefNpc.body, world.chefNpc.head].forEach((m) => { if (m) out.push(m) })
+      if (world?.recepNpc) [world.recepNpc.hitBox, world.recepNpc.body, world.recepNpc.head].forEach((m) => { if (m) out.push(m) })
+    }
+    if (companionNurse) [companionNurse.hitBox, companionNurse.body, companionNurse.head].forEach((m) => { if (m) out.push(m) })
+    return out
+  }
+  function clearHoverGlow1F3() {
+    if (_hoveredMesh1F3?.material?.emissive && _hoveredPrevEmissive !== null) { try { _hoveredMesh1F3.material.emissive.setHex(_hoveredPrevEmissive) } catch {} }
+    _hoveredMesh1F3 = null; _hoveredPrevEmissive = null; if (_wrap1F3) _wrap1F3.style.cursor = ''
+  }
+  if (_wrap1F3) {
+    _wrap1F3.addEventListener('pointerdown', (e) => { _downX1F3 = e.clientX; _downY1F3 = e.clientY }, true)
+    _wrap1F3.addEventListener('pointermove', (e) => {
+      if (!camera) return
+      const rect = _wrap1F3.getBoundingClientRect()
+      _ptr1F3.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; _ptr1F3.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
+      _ray1F3.setFromCamera(_ptr1F3, camera)
+      const list = [...getInteractiveMeshes1F3(), ...((world?.clickablesByFloor?.[currentFloor] || []).filter((m) => m && m.userData?.interact && m.userData.interact !== 'real_doctor_npc'))]
+      const hits = _ray1F3.intersectObjects(list, false)
+      if (!hits.length) { clearHoverGlow1F3(); return }
+      const obj = hits[0].object
+      if (obj === _hoveredMesh1F3) return
+      clearHoverGlow1F3(); _wrap1F3.style.cursor = 'pointer'
+      if (obj?.material?.emissive) { _hoveredMesh1F3 = obj; _hoveredPrevEmissive = obj.material.emissive.getHex(); try { obj.material.emissive.setHex(0x1f5f58) } catch {} }
+    }, { passive: true })
+    _wrap1F3.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - _downX1F3, e.clientY - _downY1F3) > 7 || !camera) return
+      const rect = _wrap1F3.getBoundingClientRect()
+      _ptr1F3.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; _ptr1F3.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
+      _ray1F3.setFromCamera(_ptr1F3, camera)
+      const hits = _ray1F3.intersectObjects(getInteractiveMeshes1F3(), false)
+      if (!hits.length) return
+      const obj = hits[0].object
+      if (obj === me?.body || obj === me?.head || obj === me?.hitBox) { openWorldCtxCardV261F3('self_avatar', 'layer1', {}); return }
+      if (world?.chefNpc && (obj === world.chefNpc.body || obj === world.chefNpc.head || obj === world.chefNpc.hitBox)) { approachAndOpenCtxV261F3('chef_sunny', { x: 0.0, z: 39.0 }, {}); return }
+      if (world?.recepNpc && (obj === world.recepNpc.body || obj === world.recepNpc.head || obj === world.recepNpc.hitBox)) { approachAndOpenCtxV261F3('checkin', { x: -7.5, z: -2.0 }, {}); return }
+      if (companionNurse && (obj === companionNurse.body || obj === companionNurse.head || obj === companionNurse.hitBox)) openWorldCtxCardV261F3('nurse_help', 'layer1', {})
+    }, false)
+  }
+
+  // Secondary 1-Hint Guidance Pill (max 1 hint, dismissible once per session, opens target's card!)
+  function syncSingleHintPill1F3() {
+    if (!hintPillEl || !hintTextEl) return
+    const dismissed = (() => { try { return sessionStorage.getItem(HINT_DISMISS_KEY) === '1' } catch { return false } })()
+    const chatOpen = !document.getElementById('consult-panel')?.classList.contains('hidden'), soupSec = getSoupSecondsLeftV261F3(), isVi = uiLang === 'vi'
+    if (dismissed || !session.nickname || inExamRoom || chatOpen || exitedGameFlag || activeCtxState) { hintPillEl.classList.add('hidden'); return }
+    if (soupSec > 0 && currentFloor === 1) {
+      hintTextEl.textContent = isVi ? `🍲 Súp Vàng miễn phí tại Đầu bếp Sunny (còn ${soupSec}s) →` : `🍲 Free Golden Soup at Chef Sunny (${soupSec}s left) →`
+      hintPillEl.dataset.hintTarget = 'chef_sunny'; hintPillEl.classList.remove('hidden')
+    } else if (!session.ticketId && currentFloor === 1) {
+      hintTextEl.textContent = isVi ? '💡 Gợi ý: Chạm Quầy Lễ Tân để đăng ký khám →' : '💡 Tip: Tap Reception Desk to check in →'
+      hintPillEl.dataset.hintTarget = 'checkin'; hintPillEl.classList.remove('hidden')
+    } else hintPillEl.classList.add('hidden')
+  }
+  if (hintCloseBtn) hintCloseBtn.onclick = (e) => { e.stopPropagation(); try { sessionStorage.setItem(HINT_DISMISS_KEY, '1') } catch {}; hintPillEl?.classList.add('hidden') }
+  if (hintPillEl) hintPillEl.onclick = () => { if (hintPillEl.dataset.hintTarget === 'chef_sunny') approachAndOpenCtxV261F3('chef_sunny', { x: 0.0, z: 39.0 }, {}); else approachAndOpenCtxV261F3('checkin', { x: -7.5, z: -2.0 }, {}) }
+
+  // Real active indicator icon pulsing above Chef Sunny ONLY while Free Golden Soup is live!
+  let chefGiftIconSp = null
+  try {
+    const gc = document.createElement('canvas'); gc.width = 96; gc.height = 96
+    const gctx = gc.getContext('2d'); gctx.fillStyle = '#f59e0b'; gctx.beginPath(); gctx.arc(48, 48, 36, 0, Math.PI * 2); gctx.fill(); gctx.strokeStyle = '#fef08a'; gctx.lineWidth = 6; gctx.stroke()
+    gctx.font = 'bold 42px sans-serif'; gctx.textAlign = 'center'; gctx.textBaseline = 'middle'; gctx.fillText('🍲', 48, 50)
+    chefGiftIconSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthTest: true, depthWrite: false }))
+    chefGiftIconSp.scale.set(0.62, 0.62, 1); chefGiftIconSp.position.set(0, 3.15, 0); chefGiftIconSp.visible = false
+    if (world?.chefNpc?.group) world.chefNpc.group.add(chefGiftIconSp)
+  } catch {}
+
+  function tick1F3WorldUi(nowMs) {
+    if (pendingCtxWalk && me?.group) {
+      const d = Math.hypot(me.group.position.x - pendingCtxWalk.tx, me.group.position.z - pendingCtxWalk.tz)
+      if (d <= 4.0) {
+        const pw = pendingCtxWalk; pendingCtxWalk = null; try { clickTarget = null } catch {}
+        if (typeof window.resetCameraStandardV261E === 'function') window.resetCameraStandardV261E()
+        openWorldCtxCardV261F3(pw.kind, 'layer1', pw.extra)
+      }
+    }
+    const soupSec = getSoupSecondsLeftV261F3()
+    if (chefGiftIconSp) { chefGiftIconSp.visible = soupSec > 0 && currentFloor === 1; if (chefGiftIconSp.visible) chefGiftIconSp.position.y = 3.15 + Math.sin(nowMs * 0.006) * 0.14 }
+    requestAnimationFrame(tick1F3WorldUi)
+  }
+  requestAnimationFrame(tick1F3WorldUi)
+  setInterval(syncSingleHintPill1F3, 800); setTimeout(syncSingleHintPill1F3, 600)
+
+  const _prevLang1F3 = applyUiLanguage
+  applyUiLanguage = function (newLang) { _prevLang1F3(newLang); syncSingleHintPill1F3(); if (activeCtxState) openWorldCtxCardV261F3(activeCtxState.kind, activeCtxState.layer, activeCtxState.extra) }
+})()
+
 
 
 
