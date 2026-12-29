@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f10'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f10'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f11'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f11'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f10'
+} from '/i18n.js?v=261f11'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f10'
+} from '/world.js?v=261f11'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -9994,13 +9994,10 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   }
 
   // Restore saved language reliably AFTER boot settles (prevents reset to EN on reload!)
+  // [V26_1F11_NO_BOOT_LANG_FLIP] Apply saved language ONCE immediately (zero startup language flip!)
   const bootSavedLang = readSavedLangV261F2()
-  if (bootSavedLang) {
-    setTimeout(() => { try { applyUiLanguage(bootSavedLang) } catch {} }, 480)
-    setTimeout(() => { try { if (uiLang !== bootSavedLang) applyUiLanguage(bootSavedLang); else syncViCleanupsAndTooltipsV261F2() } catch {} }, 1250)
-  } else {
-    setTimeout(syncViCleanupsAndTooltipsV261F2, 500)
-  }
+  if (bootSavedLang && uiLang !== bootSavedLang) { try { applyUiLanguage(bootSavedLang) } catch {} }
+  else { try { syncViCleanupsAndTooltipsV261F2() } catch {} }
 
   // -------------------------------------------------------------------------
   // 4) EMERGENCY UI CLEANUP + LATEST-MESSAGE LANGUAGE & TYPE MATCHING
@@ -11897,9 +11894,7 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   }
   requestAnimationFrame(tick1F7PostureGlassAndSigns)
 
-  // Clear initial spawn camera right after load & after Welcome modal closes (never starts inside ER sign!)
-  setTimeout(() => { if (typeof window.resetCameraStandardV261E === 'function') window.resetCameraStandardV261E() }, 700)
-  setTimeout(() => { if (typeof window.resetCameraStandardV261E === 'function') window.resetCameraStandardV261E() }, 1650)
+  // [V26_1F11_NO_BOOT_CAM_JUMP] Removed double delayed boot camera snaps (root cause of startup zoom jump flicker!)
 
   // -------------------------------------------------------------------------
   // 3) EXHAUSTIVE VI TRANSLATOR FOR SHOP, GUIDE, ACCOUNT & ALL MODALS (MutationObserver)
@@ -12185,7 +12180,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   // Non-blocking bubble-phase click listener for real-doctor NPCs (NEVER blocks camCtrl pointerup!)
   const _docRay1F8 = new THREE.Raycaster(), _docPtr1F8 = new THREE.Vector2(), _wrap1F8 = document.getElementById('canvas-wrap')
   let _dDownX = 0, _dDownY = 0
-  if (_wrap1F8) {
+  // [V26_1F11_DISABLE_DUP_1F8_DOC_RAY] Disabled duplicate 1F8 doctor raycaster (consolidated into guarded 1F9/1F11 raycaster)
+  if (false && _wrap1F8) {
     _wrap1F8.addEventListener('pointerdown', (e) => { _dDownX = e.clientX; _dDownY = e.clientY }, false)
     _wrap1F8.addEventListener('pointerup', (e) => {
       if (Math.hypot(e.clientX - _dDownX, e.clientY - _dDownY) > 7 || !camera) return
@@ -12206,21 +12202,7 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     }, false)
   }
 
-  setTimeout(registerRealDoctorAvatars1F8, 900)
-  setTimeout(registerRealDoctorAvatars1F8, 2400)
-
-  // Keep doctor nameplates reliably visible inside Surgery & Clinics!
-  setInterval(() => {
-    if (!camera || !docAvatarEntries1F8.length) return
-    for (const ent of docAvatarEntries1F8) {
-      if (ent.floor !== currentFloor || !ent.nameSprite) continue
-      const d = camera.position.distanceTo(ent.grp.position)
-      if (d < 26) {
-        ent.nameSprite.visible = true
-        ent.nameSprite.userData._v261dCulledDist = false
-      }
-    }
-  }, 600)
+  // [V26_1F11_KILL_1F8_TAG_FIGHT] Removed competing 1F8 nameplate painter & 600ms visibility interval (fixes BS. Kadia S. doubling/flicker!)
 
   // -------------------------------------------------------------------------
   // 3) SMOOTH ER-TO-CANTEEN DOORWAY WALK FOR SOUP HINT & CHEF CLICKS (Logan 21:00 CET!)
@@ -12361,18 +12343,7 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   }
   setTimeout(applyAbbreviatedDoctorTags1F9, 250)
   setTimeout(applyAbbreviatedDoctorTags1F9, 1200)
-  setInterval(() => {
-    const entries = window.__realDocEntries1F9 || []
-    if (!camera || !entries.length) return
-    for (let i = 0; i < entries.length; i++) {
-      const { av, floor } = entries[i]
-      if (floor !== currentFloor || !av?.nameTag?.sprite || !av?.group) continue
-      if (camera.position.distanceTo(av.group.position) < 28) {
-        av.nameTag.sprite.visible = true
-        av.nameTag.sprite.userData._v261dCulledDist = false
-      }
-    }
-  }, 550)
+  // [V26_1F11_KILL_1F9_TAG_FIGHT] Removed competing 550ms interval (1F4 hysteresis controller is now the ONLY visibility controller -> zero flicker!)
 
   // Bubble-phase raycast on ALL directly bound real-doctor meshes (never blocks camCtrl drag-release!)
   const _docRay1F9 = new THREE.Raycaster(), _docPtr1F9 = new THREE.Vector2(), _wrap1F9 = document.getElementById('canvas-wrap')
@@ -12387,13 +12358,27 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       _docPtr1F9.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
       _docPtr1F9.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       _docRay1F9.setFromCamera(_docPtr1F9, camera)
+      // [V26_1F11_GUARD_DOC_RAYCAST] Strict non-doc priority + proximity & distance guard (NEVER hijacks Chef Sunny / Reception / Mei through walls!)
+      if (performance.now() - Number(window.__lastNonDocInteractMs1F11 || 0) < 320) return
+      // Reject if ray hits Chef Sunny, Receptionist, Nurse Mei or Self closer than any doctor!
+      const prioMeshes = []
+      if (world?.chefNpc) [world.chefNpc.hitBox, world.chefNpc.body, world.chefNpc.head].forEach((m) => { if (m) prioMeshes.push(m) })
+      if (world?.recepNpc) [world.recepNpc.hitBox, world.recepNpc.body, world.recepNpc.head].forEach((m) => { if (m) prioMeshes.push(m) })
+      if (companionNurse) [companionNurse.hitBox, companionNurse.body, companionNurse.head].forEach((m) => { if (m) prioMeshes.push(m) })
+      if (me) [me.hitBox, me.body, me.head].forEach((m) => { if (m) prioMeshes.push(m) })
+      const prioHits = prioMeshes.length ? _docRay1F9.intersectObjects(prioMeshes, false) : []
       const hits = _docRay1F9.intersectObjects(meshes, false)
-      if (hits.length) {
-        const doc = window.__realDocMeshMap1F9?.get(hits[0].object)
-        if (doc && typeof window.openInGameDoctorProfileCard1F8 === 'function') {
-          setTimeout(() => { try { clickTarget = null } catch {} }, 0)
-          window.openInGameDoctorProfileCard1F8(doc)
+      if (!hits.length || hits[0].distance > 16.5) return
+      if (prioHits.length && prioHits[0].distance <= hits[0].distance + 1.0) return
+      const doc = window.__realDocMeshMap1F9?.get(hits[0].object)
+      if (doc && typeof window.openInGameDoctorProfileCard1F8 === 'function') {
+        const ent = (window.__realDocEntries1F9 || []).find((x) => x.doc?.id === doc.id)
+        if (ent?.av?.group && me?.group) {
+          const avatarDist = Math.hypot(me.group.position.x - ent.av.group.position.x, me.group.position.z - ent.av.group.position.z)
+          if (avatarDist > 12.5) return
         }
+        setTimeout(() => { try { clickTarget = null } catch {} }, 0)
+        window.openInGameDoctorProfileCard1F8(doc)
       }
     }, false)
   }
@@ -12737,6 +12722,312 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   const _prevLang1F10 = applyUiLanguage
   applyUiLanguage = function (newLang) { _prevLang1F10(newLang); setTimeout(scrubRealDrawersVi1F10, 40) }
 })()
+
+// [V26_1F11_ZERO_FLICKER_AND_CLOSURE]
+;(function initV261F11FinalClosure() {
+  // -------------------------------------------------------------------------
+  // 1) MARK NON-DOCTOR INTERACTIONS SO DOCTOR RAYCAST CAN NEVER HIJACK CHEF/RECEPTION/MEI/SELF
+  // -------------------------------------------------------------------------
+  window.__lastNonDocInteractMs1F11 = 0
+  if (typeof window.openWorldCtxCardV261F3 === 'function') {
+    const _rawOpenCtx1F11 = window.openWorldCtxCardV261F3
+    window.openWorldCtxCardV261F3 = function (...args) {
+      window.__lastNonDocInteractMs1F11 = performance.now()
+      return _rawOpenCtx1F11.apply(this, args)
+    }
+  }
+  if (typeof window.walkCleanlyToChefSunny1F8 === 'function') {
+    const _rawChefWalk1F11 = window.walkCleanlyToChefSunny1F8
+    window.walkCleanlyToChefSunny1F8 = function (...args) {
+      window.__lastNonDocInteractMs1F11 = performance.now()
+      return _rawChefWalk1F11.apply(this, args)
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 2) SINGLE-LAYER ROCK-SOLID DOCTOR NAMEPLATES (ZERO DOUBLING / ZERO FLICKER FOR 10s+)
+  // -------------------------------------------------------------------------
+  function stabilizeDoctorNameplates1F11() {
+    const entries = window.__realDocEntries1F9 || []
+    if (!entries.length) return
+    const seenDocIds = new Set()
+    for (let i = 0; i < entries.length; i++) {
+      const ent = entries[i]
+      if (!ent?.doc || !ent?.av?.group) continue
+      const did = String(ent.doc.id)
+      // Hide any accidental duplicate spawn of the same doctor id
+      if (seenDocIds.has(did)) {
+        ent.av.group.visible = false
+        continue
+      }
+      seenDocIds.add(did)
+      // Ensure ONLY ONE clean nameplate sprite on each doctor (suppress overlapping ambient emoteTag in Surgery!)
+      const nameSp = ent.av.nameTag?.sprite || null
+      if (nameSp) {
+        nameSp.position.set(0, 2.22, 0)
+        nameSp.renderOrder = 1
+        if (nameSp.material) {
+          nameSp.material.alphaTest = 0.08
+          nameSp.material.depthTest = true
+          nameSp.material.depthWrite = false
+          nameSp.material.needsUpdate = true
+        }
+      }
+      if (ent.doc.room === 'surgery_room' && ent.av.emoteTag?.sprite) {
+        ent.av.emoteTag.sprite.visible = false
+      }
+    }
+  }
+  setTimeout(stabilizeDoctorNameplates1F11, 400)
+  setTimeout(stabilizeDoctorNameplates1F11, 1800)
+
+  // -------------------------------------------------------------------------
+  // 3) ZONE PILL HYSTERESIS (ZERO "Surgery & Trauma" <-> "Phòng Gym" FLICKER!) + INTERACT PROMPT VI
+  // -------------------------------------------------------------------------
+  let _lastZoneRes1F11 = null, _lastZoneX1F11 = 0, _lastZoneZ1F11 = 0, _lastZoneFloor1F11 = 1, _lastZoneAt1F11 = 0
+  if (typeof detectCurrentZoneV23 === 'function') {
+    const _prevZone1F11 = detectCurrentZoneV23
+    detectCurrentZoneV23 = function () {
+      const now = performance.now()
+      const x = Number(me?.group?.position?.x ?? 0), z = Number(me?.group?.position?.z ?? 0)
+      const isVi = uiLang === 'vi'
+      const moved = Math.hypot(x - _lastZoneX1F11, z - _lastZoneZ1F11)
+      // Hysteresis: while standing still (< 1.25m move) on the same floor, hold current zone label rock-steady!
+      if (_lastZoneRes1F11 && _lastZoneFloor1F11 === currentFloor && _lastZoneRes1F11._lang === uiLang && moved < 1.25 && (now - _lastZoneAt1F11) < 1800) {
+        return _lastZoneRes1F11
+      }
+      let res
+      // Crisp non-overlapping Surgery Center boundary on 1F (x <= -14.5 && z <= -18.0) before Gym/Maternity!
+      if (currentFloor === 1 && x <= -14.5 && z <= -18.0) {
+        res = { icon: '🔪', name: isVi ? 'Phòng Phẫu Thuật' : 'Surgery Center', hint: isVi ? 'Khu phẫu thuật SunnyCare · Chạm bác sĩ xem hồ sơ' : 'SunnyCare Surgery Center · Tap any doctor for profile' }
+      } else {
+        res = _prevZone1F11() || { icon: '🏥', name: isVi ? 'Sảnh Chính' : 'Main Lobby', hint: '' }
+      }
+      if (isVi && res) {
+        res = {
+          ...res,
+          name: String(res.name || '').replace(/Surgery\s*&\s*Trauma/gi, 'Phòng Phẫu Thuật').replace(/Surgery\s+Center/gi, 'Phòng Phẫu Thuật'),
+          hint: String(res.hint || '')
+            .replace(/\bBlood\b/gi, 'Xét Nghiệm Máu')
+            .replace(/\bPhysio\b/gi, 'Vật Lý Trị Liệu')
+            .replace(/\bFOR\s+SALE\b/gi, 'ĐANG BÁN')
+            .replace(/\bFree\b/gi, 'Miễn Phí'),
+        }
+      }
+      res._lang = uiLang
+      _lastZoneRes1F11 = res; _lastZoneX1F11 = x; _lastZoneZ1F11 = z; _lastZoneFloor1F11 = currentFloor; _lastZoneAt1F11 = now
+      return res
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 4) SPACIOUS UPPER-FLOOR (2F/3F/4F) ELEVATOR CAMERA GUARD (NEVER SQUEEZED INTO HEAD!)
+  // -------------------------------------------------------------------------
+  let _floorCamLockUntil1F11 = 0
+  let _floorCamTarget1F11 = { yaw: 0.35, pitch: 0.52, dist: 9.2 }
+
+  function enforceSpaciousUpperFloorCam1F11() {
+    if (!me?.group || !camera || currentFloor < 2) return
+    const px = Number(me.group.position.x || 0), pz = Number(me.group.position.z || 0)
+    const { yaw, pitch, dist } = _floorCamTarget1F11
+    if (camCtrl?.state) {
+      camCtrl.state.povMode = false
+      camCtrl.state.yaw = yaw; camCtrl.state.pitch = pitch; camCtrl.state.distance = dist
+      if ('dist' in camCtrl.state) camCtrl.state.dist = dist
+      if ('radius' in camCtrl.state) camCtrl.state.radius = dist
+      if ('targetYaw' in camCtrl.state) camCtrl.state.targetYaw = yaw
+      if ('targetPitch' in camCtrl.state) camCtrl.state.targetPitch = pitch
+      if ('targetDistance' in camCtrl.state) camCtrl.state.targetDistance = dist
+      if ('lookX' in camCtrl.state) camCtrl.state.lookX = px
+      if ('lookZ' in camCtrl.state) camCtrl.state.lookZ = pz
+    }
+    if (typeof camCtrl?.snapCamera === 'function') {
+      try { camCtrl.snapCamera(px, 0, pz, yaw, pitch, dist, camera) } catch {}
+    }
+    // Direct Three.js placement safety net if camCtrl internal raycast pulled camera into head!
+    const headDist = Math.hypot(camera.position.x - px, camera.position.z - pz)
+    if (headDist < 5.0 || camera.position.y < 2.2) {
+      const horiz = Math.cos(pitch) * dist
+      camera.position.set(px + Math.sin(yaw) * horiz, 1.45 + Math.sin(pitch) * dist, pz + Math.cos(yaw) * horiz)
+      camera.lookAt(px, 1.35, pz)
+    }
+  }
+
+  if (typeof switchHospitalFloor === 'function') {
+    const _prevSwitch1F11 = switchHospitalFloor
+    switchHospitalFloor = function (tf) {
+      const res = _prevSwitch1F11(tf)
+      const f = Number(currentFloor || tf || 1)
+      if (f >= 2 && me?.group && typeof ELEVATOR_POS !== 'undefined') {
+        // Step cleanly out into the open 2F/3F/4F hall away from elevator shaft wall!
+        me.group.position.set(Number(ELEVATOR_POS.x || 0) + 4.4, 0, Number(ELEVATOR_POS.z || 0) + 0.6)
+        me.group.rotation.y = Math.PI * 0.5
+        _floorCamTarget1F11 = { yaw: 0.45, pitch: 0.54, dist: 9.4 }
+        _floorCamLockUntil1F11 = performance.now() + 900
+        enforceSpaciousUpperFloorCam1F11()
+        setTimeout(enforceSpaciousUpperFloorCam1F11, 120)
+        setTimeout(enforceSpaciousUpperFloorCam1F11, 320)
+      }
+      return res
+    }
+  }
+
+  // Wrap Reset View so it ALSO gives a guaranteed spacious view on 2F/3F/4F!
+  if (typeof window.resetCameraStandardV261E === 'function') {
+    const _prevReset1F11 = window.resetCameraStandardV261E
+    window.resetCameraStandardV261E = function () {
+      if (currentFloor >= 2) {
+        _floorCamTarget1F11 = { yaw: 0.45, pitch: 0.54, dist: 9.4 }
+        _floorCamLockUntil1F11 = performance.now() + 500
+        enforceSpaciousUpperFloorCam1F11()
+        return
+      }
+      return _prevReset1F11()
+    }
+  }
+
+  // Lightweight 60fps post-frame safety net on 2F/3F/4F: NEVER allow camera inside avatar head (< 4.8m)!
+  const _ufHead1F11 = new THREE.Vector3(), _ufDir1F11 = new THREE.Vector3()
+  function tickUpperFloorCamGuard1F11(nowMs) {
+    if (currentFloor >= 2 && me?.group && camera && !camCtrl?.state?.povMode && !(typeof cityViewActiveV22 !== 'undefined' && cityViewActiveV22)) {
+      if (nowMs < _floorCamLockUntil1F11) {
+        enforceSpaciousUpperFloorCam1F11()
+      } else {
+        _ufHead1F11.set(me.group.position.x, 1.45, me.group.position.z)
+        _ufDir1F11.subVectors(camera.position, _ufHead1F11)
+        const d = _ufDir1F11.length()
+        if (d < 4.8) {
+          if (camCtrl?.state) {
+            camCtrl.state.distance = Math.max(Number(camCtrl.state.distance || 8.6), 8.6)
+            if ('dist' in camCtrl.state) camCtrl.state.dist = Math.max(Number(camCtrl.state.dist || 8.6), 8.6)
+            if ('targetDistance' in camCtrl.state) camCtrl.state.targetDistance = Math.max(Number(camCtrl.state.targetDistance || 8.6), 8.6)
+          }
+          if (d > 0.05) _ufDir1F11.normalize()
+          else _ufDir1F11.set(0.38, 0.52, 0.76).normalize()
+          camera.position.copy(_ufHead1F11).addScaledVector(_ufDir1F11, 7.6)
+          if (camera.position.y < 2.6) camera.position.y = 2.6
+          camera.lookAt(_ufHead1F11)
+        }
+      }
+    }
+    requestAnimationFrame(tickUpperFloorCamGuard1F11)
+  }
+  requestAnimationFrame(tickUpperFloorCamGuard1F11)
+
+  // -------------------------------------------------------------------------
+  // 5) EXACT DIRECT VI/EN LOCALIZATION FOR MAP TABS, GUIDE DRAWER, SHOP MODAL & INTERACT PROMPT
+  // -------------------------------------------------------------------------
+  const INTERACT_VI_MAP_1F11 = [
+    [/Surgery\s*&\s*Trauma/gi, 'Phòng Phẫu Thuật'],
+    [/Surgery\s+Center/gi, 'Phòng Phẫu Thuật'],
+    [/\bTreadmill\b/gi, 'Máy Chạy Bộ'],
+    [/\bSpin\s+Bike\b/gi, 'Xe Đạp Tập'],
+    [/\bBench\s+Press\b/gi, 'Ghế Đẩy Tạ'],
+    [/\bDumbbells?\b/gi, 'Tạ Tay'],
+    [/\bPunching\s+Bag\b/gi, 'Bao Cát Tập'],
+    [/\bSunny\s+Coins?\b/gi, 'Xu Sunny'],
+    [/\bUpgrade\s+Market\b/gi, 'Cửa Hàng Nâng Cấp'],
+    [/\bRequires\s+Lv\./gi, 'Cần Lv.'],
+    [/\bTrays?\b/gi, 'Khay'],
+    [/\bSlots?\b/gi, 'ô'],
+    [/\bGear\b/gi, 'Trang Bị'],
+    [/\bSpeed\b/gi, 'Tốc Độ'],
+    [/\bBoost\b/gi, 'Tăng Cường'],
+  ]
+
+  function syncExactUiLocale1F11() {
+    const isVi = uiLang === 'vi'
+    // A) Full Map Modal tabs & title
+    const mapH2 = document.querySelector('#modal-full-map .modal-head h2')
+    if (mapH2) mapH2.textContent = isVi ? '🗺️ Bản Đồ & Chỉ Dẫn Bệnh Viện SunnyCare' : '🗺️ SunnyCare Hospital Map & Directory'
+    const mapTabs = {
+      '1': isVi ? '1F Sảnh' : '1F Main',
+      '2': isVi ? '2F Xét Nghiệm' : '2F Labs',
+      '3': isVi ? '3F Nhà Nguyện' : '3F Chapel',
+      '4': isVi ? '4F Thú Cưng' : '4F Pets',
+    }
+    document.querySelectorAll('#modal-full-map [data-map-f]').forEach((b) => {
+      const k = b.getAttribute('data-map-f')
+      if (mapTabs[k]) b.textContent = mapTabs[k]
+    })
+
+    // B) Guide & Menu Drawer (#manual-drawer) exact buttons & tabs
+    const manTitle = document.querySelector('#manual-drawer [data-i18n="manualTitle"]')
+    if (manTitle) manTitle.textContent = isVi ? '📘 Hướng Dẫn & Trình Đơn SunnyCare' : '📘 SunnyCare Guide & Menu'
+    const btnTexts = {
+      'btn-drawer-shop': isVi ? '🏪 Cửa Hàng' : '🏪 Shop',
+      'btn-drawer-account': isVi ? '👤 Tài Khoản' : '👤 Account',
+      'btn-drawer-pov': isVi ? '👁️ Góc Nhìn' : '👁️ POV',
+      'btn-drawer-uniform': isVi ? '👕 Đồng Phục' : '👕 Uniform',
+      'btn-drawer-exit': isVi ? '🚪 Thoát' : '🚪 Exit',
+      'btn-close-manual': isVi ? 'Đóng' : 'Close',
+      'btn-close-market': isVi ? 'Đóng' : 'Close',
+      'btn-close-full-map': isVi ? 'Đóng' : 'Close',
+    }
+    for (const [id, label] of Object.entries(btnTexts)) {
+      const el = document.getElementById(id)
+      if (el) el.textContent = label
+    }
+    const mTabMap = {
+      guide: isVi ? '🎯 Lên Cấp' : '🎯 Level Up',
+      map: isVi ? '🗺️ Bản Đồ & Menu' : '🗺️ Map & Menu',
+    }
+    document.querySelectorAll('#manual-drawer [data-mtab]').forEach((b) => {
+      const k = b.getAttribute('data-mtab')
+      if (mTabMap[k]) b.textContent = mTabMap[k]
+      else if (k === 'friends') {
+        const sp = b.querySelector('[data-i18n="tabFriends"]')
+        if (sp) sp.textContent = isVi ? '🤝 Bạn Bè' : '🤝 Friends'
+      }
+    })
+
+    // C) Shop Modal (#modal-market-v19) exact title, balance, tray & category tabs
+    const mktTitle = document.querySelector('#modal-market-v19 [data-i18n="marketTitle"]')
+    if (mktTitle) mktTitle.textContent = isVi ? '🏪 Cửa Hàng Nâng Cấp SunnyCare (20 Món)' : '🏪 SunnyCare Upgrade Market (20 Items)'
+    const mCatMap = {
+      all: isVi ? 'Tất Cả (20)' : 'All (20)',
+      tray: isVi ? '🛒 Khay (5)' : '🛒 Trays (5)',
+      gift: isVi ? '🍬 Quà Tặng (6)' : '🍬 Gifts (6)',
+      gear: isVi ? '👟 Trang Bị (5)' : '👟 Gear (5)',
+      vip: isVi ? '👑 Đặc Quyền (4)' : '👑 VIP (4)',
+    }
+    document.querySelectorAll('#market-tabs [data-mcat]').forEach((b) => {
+      const k = b.getAttribute('data-mcat')
+      if (mCatMap[k]) b.textContent = mCatMap[k]
+    })
+
+    // D) Scrub dynamic Shop cards, Guide body, Balance/Tray lines & bottom Interact prompt in VI
+    if (!isVi) return
+    const bal = document.getElementById('market-balance-line')
+    if (bal && /Sunny Coins/i.test(bal.textContent || '')) bal.textContent = bal.textContent.replace(/Sunny Coins/gi, 'Xu Sunny')
+    const trl = document.getElementById('market-tray-line')
+    if (trl && /Tray:/i.test(trl.textContent || '')) trl.textContent = trl.textContent.replace(/Tray:/gi, 'Khay:').replace(/slots?/gi, 'ô')
+
+    document.querySelectorAll('#modal-market-v19:not(.hidden), #manual-drawer:not(.hidden), #modal-full-map:not(.hidden), #interact-prompt, #interact-bar, #btn-interact-mobile, .interact-pill, #zone-guide-pill').forEach((root) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      let node
+      while ((node = walker.nextNode())) {
+        const p = node.parentElement
+        if (!p || p.closest('#chat-box, input, textarea')) continue
+        const raw = node.nodeValue || ''
+        if (!raw.trim() || raw.length > 180) continue
+        let nxt = raw
+        for (let i = 0; i < INTERACT_VI_MAP_1F11.length; i++) nxt = nxt.replace(INTERACT_VI_MAP_1F11[i][0], INTERACT_VI_MAP_1F11[i][1])
+        if (nxt !== raw) node.nodeValue = nxt
+      }
+    })
+  }
+  setInterval(syncExactUiLocale1F11, 500)
+  setTimeout(syncExactUiLocale1F11, 150)
+
+  const _prevLang1F11 = applyUiLanguage
+  applyUiLanguage = function (newLang) {
+    _prevLang1F11(newLang)
+    _lastZoneRes1F11 = null
+    setTimeout(syncExactUiLocale1F11, 20)
+  }
+})()
+
 
 
 
