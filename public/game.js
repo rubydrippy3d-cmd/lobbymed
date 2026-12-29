@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f9'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f9'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f10'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f10'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f9'
+} from '/i18n.js?v=261f10'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f9'
+} from '/world.js?v=261f10'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -10343,11 +10343,15 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         ctxSubEl.textContent = isVi ? 'Chọn nơi bạn muốn đi tới ngay' : 'Pick where you want to go'
         ctxBodyEl.innerHTML = ''; addBackButtonV261F3('checkin', extra)
         const list = document.createElement('div'); list.className = 'v261f3-ctx-detail'
-        // [V26_1F9_RECEP_SURGERY_CLINIC_DIRS] Direct 1-tap routes to Surgery Center (10 Surgeons), Clinic Hall & Canteen (max 3 items!)
-        ;[{ icon: '🔪', vi: 'Phòng Phẫu Thuật (10 BS)', en: 'Surgery Center (10 Surgeons)', x: -24.0, z: -26.0 }, { icon: '🏥', vi: 'Khu Phòng Khám (1F)', en: 'Clinic Wing (1F)', x: 18.0, z: -16.0 }, { icon: '🍽️', vi: 'Căn Tin (Đầu bếp Sunny)', en: 'Canteen (Chef Sunny)', x: 0, z: 36.5 }].forEach((s, i) => {
+        // [V26_1F10_EXACT_CLINIC_SURGERY_TELEPORT] Teleport cleanly INSIDE Surgery Center & 1F Clinic Wing right beside real doctors (NEVER on grass!)
+        ;[{ icon: '🔪', vi: 'Phòng Phẫu Thuật (10 BS)', en: 'Surgery Center (10 Surgeons)', wing: 'surgery' }, { icon: '🏥', vi: 'Khu Phòng Khám (1F)', en: 'Clinic Wing (1F)', wing: 'clinic' }, { icon: '🍽️', vi: 'Căn Tin (Đầu bếp Sunny)', en: 'Canteen (Chef Sunny)', x: 0, z: 36.5 }].forEach((s, i) => {
           const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'v261f3-ctx-btn' + (i === 0 ? ' is-primary' : '')
           btn.innerHTML = `<span>${s.icon} ${isVi ? s.vi : s.en}</span><span class="v261f3-ctx-badge">→</span>`
-          btn.onclick = () => { if (currentFloor !== 1) switchHospitalFloor(1); warpPlayerTo(s.x, s.z, 0); playActionCompleteV261F3('', isVi ? `🚶 Đã tới ${s.vi}!` : `🚶 Arrived at ${s.en}!`) }
+          btn.onclick = () => {
+            if (s.wing && typeof window.teleportToDoctorWing1F10 === 'function') window.teleportToDoctorWing1F10(s.wing)
+            else { if (currentFloor !== 1) switchHospitalFloor(1); warpPlayerTo(s.x, s.z, 0) }
+            playActionCompleteV261F3('', isVi ? `🚶 Đã tới ${s.vi}!` : `🚶 Arrived at ${s.en}!`)
+          }
           list.appendChild(btn)
         })
         ctxBodyEl.appendChild(list)
@@ -11299,7 +11303,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       }
       // Slight preference for yaw=0 when clearance is equally wide
       const score = clearance + (yaw === 0 ? 0.35 : 0)
-      if (score > bestScore) { bestScore = score; bestYaw = yaw; bestDist = Math.min(7.8, Math.max(4.8, clearance)) }
+      // [V26_1F10_MIN_CLEAR_DIST_68] Never squeeze Reset View closer than 6.8m
+      if (score > bestScore) { bestScore = score; bestYaw = yaw; bestDist = Math.min(8.6, Math.max(6.8, clearance)) }
     }
     return { yaw: bestYaw, pitch, distance: bestDist }
   }
@@ -12136,20 +12141,26 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       document.getElementById(id)?.classList.add('hidden')
     })
 
+    // [V26_1F10_RICH_DOCTOR_FIELDS] Read exact camelCase fields from public/doctor_roster.js (specVi/specEn, bioVi/bioEn, exp, langs, city, room)!
     const abbrName = abbreviateDoctorName1F8(doc.name || doc.display_name, isVi)
-    const spec = isVi ? (doc.specialty_vi || doc.specialty_en || doc.specialty || 'Bác sĩ chuyên khoa') : (doc.specialty_en || doc.specialty || 'Specialist Physician')
+    const isSurg = doc.room === 'surgery_room', isAnes = doc.room === 'surgery_support_anesthesia'
+    const rolePrefix = isSurg ? (isVi ? '🔪 Phẫu thuật' : '🔪 Surgery') : isAnes ? (isVi ? '💉 Gây mê Hồi sức' : '💉 Anesthesiology') : (isVi ? '🩺 Chuyên khoa' : '🩺 Clinic')
+    const spec = isVi ? (doc.specVi || doc.specialty_vi || doc.specEn || 'Bác sĩ chuyên khoa') : (doc.specEn || doc.specialty_en || doc.specVi || 'Specialist Physician')
     const city = doc.city || ''
-    const exp = doc.exp ? String(doc.exp).trim() : ''
-    const bio = isVi ? (doc.bio_vi || doc.bio_en || '') : (doc.bio_en || doc.bio_vi || '')
-    const hi = isVi ? (doc.highlight_vi || doc.highlight_en || '') : (doc.highlight_en || doc.highlight_vi || '')
+    const exp = doc.exp === '15+' || doc.exp === '30' ? String(doc.exp) : ''
+    const bio = isVi ? (doc.bioVi || doc.bio_vi || doc.bioEn || '') : (doc.bioEn || doc.bio_en || doc.bioVi || '')
+    const hi = isVi ? (doc.highlightVi || doc.highlight_vi || '') : (doc.highlightEn || doc.highlight_en || '')
+    const langs = Array.isArray(doc.langs) && doc.langs.length ? doc.langs.join(' · ') : ''
     const hasConsent = Boolean(doc.permission_status === 'approved' && doc.external_url)
 
     titleEl.textContent = `🩺 ${abbrName}`
-    subEl.textContent = spec
+    subEl.textContent = `${rolePrefix} · ${spec}`
 
     const chips = []
     if (city) chips.push(`📍 ${escapeHtml(city)}`)
-    if (exp) chips.push(isVi ? `⭐ ${escapeHtml(exp)} năm kinh nghiệm` : `⭐ ${escapeHtml(exp)} yrs experience`)
+    if (exp === '15+') chips.push(isVi ? '⭐ Hơn 15 năm kinh nghiệm' : '⭐ 15+ years experience')
+    else if (exp === '30') chips.push(isVi ? '⭐ 30 năm kinh nghiệm' : '⭐ 30 years experience')
+    if (langs) chips.push(`🌐 ${escapeHtml(langs)}`)
     chips.push(isVi ? '🏥 Hồ sơ trong game' : '🏥 In-Game Profile')
 
     bodyEl.innerHTML = `
@@ -12466,11 +12477,14 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     switchHospitalFloor = function (tf) {
       if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
       const r = _prevFl1F9(tf)
+      // [V26_1F10_SPACIOUS_ELEVATOR_CAM] Keep spacious 9.2m angle after elevator switch (never squeezed into wall!)
       setTimeout(() => {
         scanAllOverheadSigns1F9()
-        if (typeof window.resetCameraStandardV261E === 'function') window.resetCameraStandardV261E()
+        if (me?.group && typeof camCtrl?.snapCamera === 'function' && camera) {
+          camCtrl.snapCamera(me.group.position.x, 0, me.group.position.z, 0.38, 0.52, 9.2, camera)
+        }
         applyOverheadSignFadeNow1F9()
-      }, 80)
+      }, 90)
       return r
     }
   }
@@ -12478,11 +12492,14 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   // -------------------------------------------------------------------------
   // 3) STRICT 1-CARD / 1-MODAL MUTUAL EXCLUSION (ZERO STALE OVERLAPPING CARDS!)
   // -------------------------------------------------------------------------
+  // [V26_1F10_REAL_CARD_IDS] Complete verified list of real IDs from public/index.html (includes #manual-drawer!)
   const ALL_CARD_IDS_1F9 = [
-    'v261f3-ctx-card', 'player-pop-card', 'nurse-guide-card',
-    'modal-canteen', 'modal-elevator', 'modal-guide', 'modal-manual',
-    'guide-drawer', 'modal-market-v19', 'modal-player-auth',
-    'modal-ward-bed', 'modal-ward-drink', 'modal-full-map', 'modal-checkin',
+    'v261f3-ctx-card', 'player-pop-card', 'nurse-guide-card', 'manual-drawer',
+    'mobile-menu-pop', 'shout-emotes-pop', 'modal-canteen', 'modal-elevator',
+    'modal-market-v19', 'modal-player-auth', 'modal-ward-bed', 'modal-ward-drink',
+    'modal-full-map', 'modal-checkin', 'modal-receptionist', 'modal-vending',
+    'modal-spa-outfit', 'modal-restroom-v16', 'modal-chapel', 'modal-rooftop-pet',
+    'modal-floor2-task', 'modal-ebm', 'modal-summary', 'modal-active-ticket-v261a', 'modal-urgent-v261a',
   ]
   function enforceSingleCard1F9(activeId) {
     for (let i = 0; i < ALL_CARD_IDS_1F9.length; i++) {
@@ -12564,12 +12581,11 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
 
   function scrubShopGuideQueueVi1F9() {
     if (uiLang !== 'vi') return
+    // [V26_1F10_REAL_VI_SELECTORS] Target exact real DOM IDs (#manual-drawer, #modal-market-v19, #hud-led, #hud-my-ticket, #join-toast-stack)
     const selectors = [
-      '#hud-led', '#mission-banner', '#mission-label', '#mission-text',
-      '#queue-board', '#consult-queue-strip',
-      '#modal-market-v19:not(.hidden)', '#modal-guide:not(.hidden)',
-      '#modal-manual:not(.hidden)', '#guide-drawer:not(.hidden)',
-      '#manual-panel:not(.hidden)', '#modal-player-auth:not(.hidden)',
+      '#hud-led', '#hud-my-ticket', '#consult-queue-strip', '#side-chair-banner',
+      '#manual-drawer:not(.hidden)', '#modal-market-v19:not(.hidden)',
+      '#modal-player-auth:not(.hidden)', '#join-toast-stack',
       '.modal-backdrop:not(.hidden)', '.drawer:not(.hidden)',
     ]
     document.querySelectorAll(selectors.join(',')).forEach((root) => {
@@ -12595,6 +12611,133 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     setTimeout(() => { applyAbbreviatedDoctorTags1F9(); scrubShopGuideQueueVi1F9() }, 50)
   }
 })()
+
+// [V26_1F10_FINAL_CLOSURE_CONTROLLER]
+;(function initV261F10FinalClosure() {
+  // -------------------------------------------------------------------------
+  // 1) EXACT INSIDE-BUILDING TELEPORT TO SURGERY CENTER & 1F CLINIC WING (NEVER ON GRASS!)
+  // -------------------------------------------------------------------------
+  window.teleportToDoctorWing1F10 = function (wing) {
+    if (currentFloor !== 1 && typeof switchHospitalFloor === 'function') switchHospitalFloor(1)
+    const entries = (window.__realDocEntries1F9 || []).filter((e) => e && e.floor === 1 && e.av?.group)
+    let pick = null
+    if (wing === 'surgery') {
+      pick = entries.find((e) => e.doc?.room === 'surgery_room')
+    } else {
+      pick = entries.find((e) => e.doc?.room && e.doc.room !== 'surgery_room' && e.doc.room !== 'surgery_support_anesthesia')
+    }
+    let tx = wing === 'surgery' ? -24.0 : 0.0
+    let tz = wing === 'surgery' ? -26.0 : -11.5
+    let faceYaw = Math.PI
+    if (pick?.av?.group) {
+      const dx = Number(pick.av.group.position.x || 0), dz = Number(pick.av.group.position.z || 0)
+      // Stand 1.7m toward building center so ALWAYS inside the room & facing the doctor cleanly!
+      const toCenterX = -dx, toCenterZ = -dz
+      const len = Math.max(0.01, Math.hypot(toCenterX, toCenterZ))
+      tx = dx + (toCenterX / len) * 1.75
+      tz = dz + (toCenterZ / len) * 1.75
+      faceYaw = Math.atan2(dx - tx, dz - tz)
+    }
+    if (typeof warpPlayerTo === 'function') warpPlayerTo(tx, tz, faceYaw)
+    else if (me?.group) { me.group.position.set(tx, 0, tz); me.group.rotation.y = faceYaw }
+    setTimeout(() => {
+      if (typeof camCtrl?.snapCamera === 'function' && camera) {
+        camCtrl.snapCamera(tx, 0, tz, 0, 0.48, 8.2, camera)
+      }
+    }, 80)
+  }
+
+  // -------------------------------------------------------------------------
+  // 2) INSTANT VI TRANSLATION ON REAL #manual-drawer (GUIDE) & #modal-market-v19 (SHOP)
+  // -------------------------------------------------------------------------
+  const VI_EXTRA_1F10 = [
+    [/\bWhat to do first\b/gi, 'Nên làm gì trước'],
+    [/\bControls\s*&\s*Camera\b/gi, 'Điều Khiển & Camera'],
+    [/\bControls\s*&\s*Settings\b/gi, 'Điều Khiển & Cài Đặt'],
+    [/\bQuick\s+Map\s+Jump\b/gi, 'Đi Nhanh Trên Bản Đồ'],
+    [/\bHospital\s+Map\b/gi, 'Bản Đồ Bệnh Viện'],
+    [/\bLevel\s+Progress\b/gi, 'Tiến Độ Cấp Độ'],
+    [/\bNext\s+Goal\b/gi, 'Mục Tiêu Tiếp Theo'],
+    [/\bYour\s+Balance\b/gi, 'Số Dư Của Bạn'],
+    [/\bYour\s+Coins\b/gi, 'Xu Của Bạn'],
+    [/\bNo\s+friends\s+yet\b/gi, 'Chưa có bạn bè'],
+    [/\bFriend\s+Requests?\b/gi, 'Lời Mời Kết Bạn'],
+    [/\bNotifications?\b/gi, 'Thông Báo'],
+    [/\bFriends?\b/gi, 'Bạn Bè'],
+    [/\bAll\s+Items\b/gi, 'Tất Cả'],
+    [/\bHats?\b/gi, 'Mũ'],
+    [/\bPets?\b/gi, 'Thú Cưng'],
+    [/\bDrinks?\b/gi, 'Đồ Uống'],
+    [/\bFoods?\b/gi, 'Đồ Ăn'],
+    [/\bWear\b/gi, 'Mặc'],
+    [/\bUnequip\b/gi, 'Tháo Ra'],
+    [/\bSwitch\b/gi, 'Đổi'],
+    [/\bAudio\b/gi, 'Âm Thanh'],
+    [/\bSound\b/gi, 'Âm Thanh'],
+    [/\bLanguage\b/gi, 'Ngôn Ngữ'],
+    [/\bExit\s+Game\b/gi, 'Thoát Game'],
+    [/\bLeave\s+Lobby\b/gi, 'Rời Sảnh'],
+    [/\bFirst\s+Person\b/gi, 'Góc Nhìn Thứ Nhất'],
+    [/\bThird\s+Person\b/gi, 'Góc Nhìn Thứ Ba'],
+    [/\bNo\s+active\s+ticket\b/gi, 'Chưa có vé khám'],
+    [/\bNot\s+checked\s+in\b/gi, 'Chưa đăng ký khám'],
+    [/\bMy\s+Ticket\b/gi, 'Vé Của Tôi'],
+    [/\bBalance\b/gi, 'Số Dư'],
+    [/\bMenu\b/g, 'Trình Đơn'],
+    [/\bMap\b/g, 'Bản Đồ'],
+    [/\bPlay\b/gi, 'Chơi'],
+    [/\bVisit\b/gi, 'Ghé Thăm'],
+  ]
+
+  function scrubRealDrawersVi1F10() {
+    if (uiLang !== 'vi') return
+    const targets = [
+      document.getElementById('manual-drawer'),
+      document.getElementById('modal-market-v19'),
+      document.getElementById('modal-player-auth'),
+      document.getElementById('hud-led'),
+      document.getElementById('hud-my-ticket'),
+      document.getElementById('join-toast-stack'),
+      document.getElementById('side-chair-banner'),
+    ].filter((el) => el && !el.classList.contains('hidden'))
+
+    for (const root of targets) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      let node
+      while ((node = walker.nextNode())) {
+        const p = node.parentElement
+        if (!p || p.closest('#chat-box, .v261f8-doc-bio, #v261f3-ctx-title, input, textarea')) continue
+        const raw = node.nodeValue || ''
+        if (!raw.trim() || raw.length > 180) continue
+        let nxt = raw
+        for (let i = 0; i < VI_EXTRA_1F10.length; i++) nxt = nxt.replace(VI_EXTRA_1F10[i][0], VI_EXTRA_1F10[i][1])
+        if (nxt !== raw) node.nodeValue = nxt
+      }
+    }
+  }
+
+  // Observe #manual-drawer, #modal-market-v19 & #join-toast-stack directly!
+  if (typeof MutationObserver !== 'undefined') {
+    ;['manual-drawer', 'modal-market-v19', 'modal-player-auth', 'join-toast-stack'].forEach((id) => {
+      const el = document.getElementById(id)
+      if (!el) return
+      new MutationObserver(() => {
+        if (id === 'join-toast-stack') {
+          // Enforce strictly max 1 child inside #join-toast-stack (zero duplicate Ruby cards!)
+          const kids = Array.from(el.children)
+          if (kids.length > 1) kids.slice(0, kids.length - 1).forEach((k) => k.remove())
+          const busy = document.body.classList.contains('v261f5-card-open') || document.body.classList.contains('v261f6-ui-busy')
+          if (busy && el.children.length) el.innerHTML = ''
+        }
+        if (uiLang === 'vi') scrubRealDrawersVi1F10()
+      }).observe(el, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true })
+    })
+  }
+  setInterval(scrubRealDrawersVi1F10, 750)
+  const _prevLang1F10 = applyUiLanguage
+  applyUiLanguage = function (newLang) { _prevLang1F10(newLang); setTimeout(scrubRealDrawersVi1F10, 40) }
+})()
+
 
 
 
