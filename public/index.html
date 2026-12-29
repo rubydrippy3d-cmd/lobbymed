@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261f4" />
+  <link rel="stylesheet" href="/styles.css?v=261f5" />
   <script type="importmap">
   {
     "imports": {
@@ -372,6 +372,12 @@
     }
     #v261f4-meal-pill.is-ready { background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%); border-color: #fef08a; }
     #v261f4-meal-pill.hidden { display: none !important; }
+  </style>
+  <style id="v261f5-polish-css">
+    /* [V26_1F5_CSS] Enforce max 1 card & max 1 hint visible at any instant */
+    body.v261f5-card-open #v261f3-hint-pill,
+    body.v261f5-card-open #solo-spot-pill { display: none !important; }
+    body.v261f5-ctx-open #player-pop-card { display: none !important; }
   </style>
 </head>
 <body>
@@ -1284,7 +1290,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261f4"></script>
+  <script type="module" src="/game.js?v=261f5"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>

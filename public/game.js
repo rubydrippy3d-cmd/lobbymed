@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f4'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f4'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f5'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f5'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f4'
+} from '/i18n.js?v=261f5'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f4'
+} from '/world.js?v=261f5'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -10947,6 +10947,196 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     }
   }, 350)
 })()
+
+// [V26_1F5_FINAL_POLISH_CONTROLLER]
+;(function initV261F5FinalPolish() {
+  // -------------------------------------------------------------------------
+  // 1) STRICTLY 1 CARD & 1 HINT AT A TIME + AUTO-CLOSE ON WAVE CLICK (VI & EN)
+  // -------------------------------------------------------------------------
+  const ctxEl = document.getElementById('v261f3-ctx-card')
+  const popEl = document.getElementById('player-pop-card')
+  function syncSingleCardAndHint1F5() {
+    const ctxOpen = Boolean(ctxEl && !ctxEl.classList.contains('hidden'))
+    const popOpen = Boolean(popEl && !popEl.classList.contains('hidden'))
+    if (ctxOpen && popOpen) popEl.classList.add('hidden')
+    document.body.classList.toggle('v261f5-ctx-open', ctxOpen)
+    document.body.classList.toggle('v261f5-card-open', ctxOpen || popOpen)
+    const hp = document.getElementById('v261f3-hint-pill')
+    document.body.classList.toggle('v261f4-hint-visible', Boolean(hp && !hp.classList.contains('hidden')))
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    [ctxEl, popEl, document.getElementById('v261f3-hint-pill')].filter(Boolean).forEach((el) => {
+      new MutationObserver(syncSingleCardAndHint1F5).observe(el, { attributes: true, attributeFilter: ['class', 'style'] })
+    })
+  }
+  // Guarantee #player-pop-card ALWAYS closes immediately when clicking Wave in BOTH VI & EN!
+  document.getElementById('btn-pop-wave')?.addEventListener('click', () => {
+    if (popEl) { popEl.classList.add('hidden'); popEl.style.display = '' }
+    if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+    syncSingleCardAndHint1F5()
+  }, true)
+
+  // -------------------------------------------------------------------------
+  // 2) RELIABLE NURSE MEI CLICK IN VI & EN (RECURSIVE RAYCAST + HUD BUTTONS + VI NAMEPLATE)
+  // -------------------------------------------------------------------------
+  const _meiRay1F5 = new THREE.Raycaster(), _meiPtr1F5 = new THREE.Vector2(), _wrap1F5 = document.getElementById('canvas-wrap')
+  let _mDownX = 0, _mDownY = 0
+  if (_wrap1F5) {
+    _wrap1F5.addEventListener('pointerdown', (e) => { _mDownX = e.clientX; _mDownY = e.clientY }, true)
+    _wrap1F5.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - _mDownX, e.clientY - _mDownY) > 8 || !camera) return
+      if (!companionNurse?.group || !companionNurse.group.visible) return
+      const rect = _wrap1F5.getBoundingClientRect()
+      _meiPtr1F5.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
+      _meiPtr1F5.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
+      _meiRay1F5.setFromCamera(_meiPtr1F5, camera)
+      const hits = _meiRay1F5.intersectObject(companionNurse.group, true)
+      if (hits.length) {
+        e.stopImmediatePropagation()
+        try { clickTarget = null } catch {}
+        if (typeof window.openWorldCtxCardV261F3 === 'function') window.openWorldCtxCardV261F3('nurse_help', 'layer1', {})
+      }
+    }, true)
+  }
+  ;['btn-call-nurse', 'qa-call-nurse'].forEach((id) => {
+    const b = document.getElementById(id)
+    if (b) b.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopImmediatePropagation()
+      if (typeof window.openWorldCtxCardV261F3 === 'function') window.openWorldCtxCardV261F3('nurse_help', 'layer1', {})
+    }, true)
+  })
+
+  // -------------------------------------------------------------------------
+  // 3) COMPLETE VI LANGUAGE SCRUB (Phim Free, Internal Medicine, Close/Dismiss, Shop, Guide, Map, Wave, URGENT)
+  // -------------------------------------------------------------------------
+  const VI_TEXT_REPLACEMENTS_1F5 = [
+    [/Phim\s+Free/gi, 'Phim Miễn Phí'],
+    [/\bFREE\b/g, 'MIỄN PHÍ'],
+    [/Internal Medicine/gi, 'Nội Khoa Tổng Quát'],
+    [/\b1Fs*Main\b/gi, '1F Sảnh'],
+    [/\b2Fs*(?:Labs?|Diagnostics?)\b/gi, '2F Xét Nghiệm'],
+    [/\b3Fs*Chapel\b/gi, '3F Nhà Nguyện'],
+    [/\b4Fs*Pets?\b/gi, '4F Thú Cưng'],
+    [/\bURGENT\b/g, 'KHẨN CẤP'],
+    [/\bIN QUEUE\b/gi, 'ĐANG CHỜ'],
+    [/^Close$/i, 'Đóng'],
+    [/^Dismiss$/i, 'Ẩn'],
+    [/^Shop$/i, 'Cửa Hàng'],
+    [/^Outfits?$/i, 'Trang Phục'],
+    [/^Items?$/i, 'Vật Phẩm'],
+    [/^Snacks?$/i, 'Đồ Ăn Nhẹ'],
+    [/^Gifts?$/i, 'Quà Tặng'],
+    [/^Guide$/i, 'Hướng Dẫn'],
+    [/^Account$/i, 'Tài Khoản'],
+    [/^Leaderboard$/i, 'Bảng Xếp Hạng'],
+    [/^Settings$/i, 'Cài Đặt'],
+  ]
+
+  function scrubAllViLeaks1F5() {
+    const isVi = uiLang === 'vi'
+    // Nurse Mei 3D nameplate
+    if (companionNurse?.nameTag) {
+      try { updateSpriteText(companionNurse.nameTag, isVi ? '👩‍⚕️ Y Tá Mei · Chạm!' : '👩‍⚕️ Nurse Mei · Tap!', 'rgba(236,72,153,0.95)', '#ffffff') } catch {}
+    }
+    // Hint close button aria-label
+    const hc = document.getElementById('v261f3-hint-close')
+    if (hc) hc.setAttribute('aria-label', isVi ? 'Ẩn' : 'Dismiss')
+    const cc = document.getElementById('v261f3-ctx-close')
+    if (cc) cc.setAttribute('aria-label', isVi ? 'Đóng' : 'Close')
+
+    if (!isVi) return
+    // Wave button text in VI
+    const wb = document.getElementById('btn-pop-wave')
+    if (wb && /Wave/i.test(wb.textContent || '')) wb.textContent = '👋 Vẫy Chào (+5 XP)'
+    // Urgent button in chat
+    const ub = document.getElementById('btn-consult-urgent-v261a')
+    if (ub) ub.textContent = '🚨 Tôi thấy nặng hơn'
+    const urgBadge = document.getElementById('room-urgent-badge')
+    if (urgBadge && !urgBadge.classList.contains('hidden')) urgBadge.textContent = '🚨 KHẨN CẤP'
+
+    // Scrub visible modals & HUD buttons cleanly (leaf text nodes only so event listeners stay 100% intact!)
+    const roots = ['modal-market-v19', 'modal-player-auth', 'modal-full-map', 'guide-drawer', 'modal-guide', 'nurse-guide-card', 'player-pop-card', 'consult-panel', 'cinema-modal']
+    for (const rid of roots) {
+      const root = document.getElementById(rid)
+      if (!root) continue
+      root.querySelectorAll('button, h2, h3, span, a, label, th, summary').forEach((el) => {
+        if (el.children.length > 0) return
+        const orig = (el.textContent || '').trim()
+        if (!orig || orig.length > 80) return
+        let nxt = orig
+        for (const [rePat, repl] of VI_TEXT_REPLACEMENTS_1F5) nxt = nxt.replace(rePat, repl)
+        if (nxt !== orig) el.textContent = nxt
+      })
+    }
+    // Also scrub any button in document saying "Phim Free"
+    document.querySelectorAll('button, .pill-card span').forEach((el) => {
+      if (el.children.length === 0 && /Phim\s+Free/i.test(el.textContent || '')) {
+        el.textContent = el.textContent.replace(/Phim\s+Free/gi, 'Phim Miễn Phí')
+      }
+    })
+  }
+  const _prevLang1F5 = applyUiLanguage
+  applyUiLanguage = function (newLang) {
+    _prevLang1F5(newLang)
+    setTimeout(scrubAllViLeaks1F5, 30)
+  }
+  setInterval(scrubAllViLeaks1F5, 900)
+  setTimeout(scrubAllViLeaks1F5, 450)
+
+  // -------------------------------------------------------------------------
+  // 4) SMOOTH 15Hz CAMERA WALL/VENDING OBSTACLE GUARD + STRICT CANTEEN GLASS BARRIER
+  // -------------------------------------------------------------------------
+  const _obsRay1F5 = new THREE.Raycaster(), _obsHead1F5 = new THREE.Vector3(), _obsDir1F5 = new THREE.Vector3()
+  let _obsMeshes1F5 = [], _lastObsCheck1F5 = 0
+  setTimeout(() => {
+    try {
+      const f1 = world?.floor1Group || scene?.children?.[0]
+      f1?.traverse((o) => {
+        if (!o?.isMesh || o.userData?.isCharacterRoot || o.name?.startsWith('walkable-')) return
+        const g = o.geometry?.parameters
+        if (g && Number(g.height || 0) >= 1.7) _obsMeshes1F5.push(o)
+      })
+    } catch {}
+  }, 1600)
+
+  function tickSmoothCamAndGlass1F5(nowMs) {
+    // Tight Canteen glass counter barrier (z <= 39.05 so avatar NEVER half-clips glass at z ~ 40.2!)
+    if (currentFloor === 1 && me?.group) {
+      const x = me.group.position.x, z = me.group.position.z
+      if (Math.abs(x) <= 8.6 && z > 39.1 && z < 43.8) {
+        me.group.position.z = 39.0
+        try { if (clickTarget && clickTarget.z > 39.05) clickTarget = null } catch {}
+      }
+    }
+    // Lightweight 15Hz (every 65ms) smooth camera obstacle pull-in (walls & vending machine, zero stutter!)
+    if (nowMs - _lastObsCheck1F5 >= 65 && currentFloor === 1 && me?.group && camera && _obsMeshes1F5.length) {
+      _lastObsCheck1F5 = nowMs
+      const isPov = Boolean(camCtrl?.state?.povMode)
+      const isCity = typeof cityViewActiveV22 !== 'undefined' && Boolean(cityViewActiveV22)
+      if (!isPov && !isCity) {
+        _obsHead1F5.set(me.group.position.x, 1.55, me.group.position.z)
+        _obsDir1F5.subVectors(camera.position, _obsHead1F5)
+        const d = _obsDir1F5.length()
+        if (d > 2.8 && d < 20) {
+          _obsDir1F5.normalize()
+          _obsRay1F5.set(_obsHead1F5, _obsDir1F5)
+          _obsRay1F5.far = d - 0.35
+          const hits = _obsRay1F5.intersectObjects(_obsMeshes1F5, false)
+          if (hits.length > 0 && hits[0].distance > 1.2) {
+            const safeD = Math.max(2.6, hits[0].distance - 0.55)
+            const targetPos = _obsHead1F5.clone().addScaledVector(_obsDir1F5, safeD)
+            if (targetPos.y < 1.65) targetPos.y = 1.65
+            camera.position.lerp(targetPos, 0.45)
+            camera.lookAt(_obsHead1F5)
+          }
+        }
+      }
+    }
+    requestAnimationFrame(tickSmoothCamAndGlass1F5)
+  }
+  requestAnimationFrame(tickSmoothCamAndGlass1F5)
+})()
+
 
 
 

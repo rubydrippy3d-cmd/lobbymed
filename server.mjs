@@ -989,9 +989,11 @@ function awardPlayerXp(store, playerId, delta, nickname = '', deltaCoins = null)
   if (!playerId || (!delta && !deltaCoins)) return { profile: null, leveledUp: false, prevLevel: 1, newLevel: 1, coinsAdded: 0 }
   const p = ensurePlayerProfile(store, playerId, nickname)
   const prevLevel = computePlayerLevel(p).level
-  const addXp = Math.max(0, Number(delta || 0))
-  const addCoins = deltaCoins !== null ? Number(deltaCoins) : Math.max(0, Math.round(addXp * 1.25))
-  p.xp = Math.max(0, Number(p.xp || 0) + addXp)
+  // [V26_1F5_AWARD_XP_NAN_GUARD] Protect p.xp & p.coins against NaN/null corruption forever
+  const addXp = Number.isFinite(Number(delta)) ? Math.max(0, Number(delta)) : 0
+  const addCoins = deltaCoins !== null && Number.isFinite(Number(deltaCoins)) ? Number(deltaCoins) : Math.max(0, Math.round(addXp * 1.25))
+  const baseXp = Number.isFinite(Number(p.xp)) ? Number(p.xp) : Math.max(0, Number(p.careerXp || 0))
+  p.xp = Math.max(0, baseXp + addXp)
   p.careerXp = Math.max(Number(p.careerXp || 0), p.xp)
   p.coins = Math.max(0, Math.round(Number(p.coins ?? 40) + addCoins))
   const newLevel = computePlayerLevel(p).level
@@ -2970,7 +2972,27 @@ const server = createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, leaderboard: list })
     }
 
+    // [V26_1F5_COIN_CANTEEN_FIRST] Handle Coin-based Canteen order BEFORE legacy L2973 route!
     if (path === '/api/canteen/order-eat' && req.method === 'POST') {
+      const body = await readBody(req)
+      const pid = String(body.playerId || '').trim().slice(0, 80)
+      const nick = String(body.nickname || 'Visitor').trim().slice(0, 24)
+      const cost = Math.max(1, Math.min(500, Math.round(Number(body.costCoins || body.price || 12))))
+      const xpGain = Math.max(0, Math.min(25, Math.round(Number(body.xpGain ?? 8))))
+      if (!pid) return sendJson(res, 400, { error: 'missing_player_id' })
+      const store = readStore()
+      const prof = ensurePlayerProfile(store, pid, nick)
+      const curCoins = Number.isFinite(Number(prof.coins)) ? Number(prof.coins) : 40
+      if (curCoins < cost) {
+        return sendJson(res, 400, { error: 'insufficient_coins', coins: curCoins, required: cost, missing: cost - curCoins })
+      }
+      prof.coins = curCoins - cost
+      const xpRes = xpGain > 0 ? awardPlayerXp(store, pid, xpGain, nick, 0) : { profile: summarizeProfile(prof), leveledUp: false }
+      writeStore(store)
+      return sendJson(res, 200, { ok: true, coinsDeducted: cost, newCoins: prof.coins, xpAdded: xpGain, profile: xpRes.profile || summarizeProfile(prof), leveledUp: Boolean(xpRes.leveledUp) })
+    }
+    // Legacy route below kept unreachable for /api/canteen/order-eat (zero deletion risk)
+    if (false && path === '/api/canteen/order-eat' && req.method === 'POST') {
       const body = await readBody(req)
       const pid = String(body.playerId || '').trim()
       const dishName = String(body.dishName || 'Meal Tray').trim().slice(0, 80)
@@ -3221,7 +3243,8 @@ const server = createServer(async (req, res) => {
       }
       globalThis.__soupCooldownV261F4.set(k, now + 90000)
       const store = readStore()
-      const resXp = awardPlayerXp(store, pid, nick, 15, 15)
+      // [V26_1F5_FIX_SOUP_AND_WAVE_XP_ARGS] Fixed swapped parameter order: awardPlayerXp(store, playerId, deltaXp, nickname, deltaCoins)!
+      const resXp = awardPlayerXp(store, pid, 15, nick, 15)
       writeStore(store)
       return sendJson(res, 200, { ok: true, xpAdded: 15, coinsAdded: 15, profile: resXp.profile, leveledUp: Boolean(resXp.leveledUp) })
     }
@@ -3234,10 +3257,10 @@ const server = createServer(async (req, res) => {
       if (!pid || !targetId) return sendJson(res, 400, { error: 'missing_ids' })
       const now = Date.now(), ck = `${pid}->${targetId}`, until = Number(globalThis.__waveCooldownV261F4.get(ck) || 0)
       const store = readStore()
-      let xpAdded = 0, leveledUp = false, prof = ensurePlayerProfile(store, pid, nick)
+      let xpAdded = 0, leveledUp = false, prof = summarizeProfile(ensurePlayerProfile(store, pid, nick))
       if (now >= until) {
         globalThis.__waveCooldownV261F4.set(ck, now + 45000)
-        const rXp = awardPlayerXp(store, pid, nick, 5, 0)
+        const rXp = awardPlayerXp(store, pid, 5, nick, 0)
         xpAdded = 5; leveledUp = Boolean(rXp.leveledUp); prof = rXp.profile || prof
         writeStore(store)
       }
