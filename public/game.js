@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f7'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f7'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f8'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f8'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f7'
+} from '/i18n.js?v=261f8'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f7'
+} from '/world.js?v=261f8'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -10143,10 +10143,11 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     const nowSec = Math.floor(Date.now() / 1000)
     const cycId = 'cyc-' + Math.floor(nowSec / 120)
     const inCyc = nowSec % 120
-    if (inCyc < 45) {
+    // [V26_1F8_SOUP_75S_WINDOW] Generous 75s claim window every 2 minutes (only 45s wait between batches!)
+    if (inCyc < 75) {
       chefSoupLastBubbleKey = cycId
       if (chefSoupClaimedKey === cycId) return 0
-      return 45 - inCyc
+      return 75 - inCyc
     }
     return 0
   }
@@ -10245,19 +10246,26 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         if (soupSec <= 0 && nearPeers.length > 0) btns.push({ label: isVi ? `🎁 Đãi ${nearPeers[0].nick}` : `🎁 Treat ${nearPeers[0].nick}`, run: () => openWorldCtxCardV261F3('chef_sunny', 'treat', { peer: nearPeers[0] }) })
         btns.push({ label: isVi ? '🛏️ Giao suất ER' : '🛏️ ER meals', badge: '+35 XP', run: () => openWorldCtxCardV261F3('chef_sunny', 'er', extra) })
         renderActionButtonsV261F3(btns)
-        if (soupSec > 0) {
-          activeCtxState.timer = setInterval(() => {
-            if (!activeCtxState || activeCtxState.layer !== 'layer1') return
-            const left = getSoupSecondsLeftV261F3(), bdg = ctxBodyEl.querySelector('.is-gift .v261f3-ctx-badge')
-            // [V26_1F7_SOUP_EXPIRY_NOTICE] Never expire silently: toast + show countdown to next batch!
+        // [V26_1F8_LIVE_CARD_TIMER_ALWAYS] Tick live every 1s in BOTH active AND waiting states while Chef card is open!
+        activeCtxState.timer = setInterval(() => {
+          if (!activeCtxState || activeCtxState.layer !== 'layer1') return
+          const left = getSoupSecondsLeftV261F3()
+          const bdg = ctxBodyEl.querySelector('.is-gift .v261f3-ctx-badge')
+          if (soupSec > 0) {
             if (left <= 0) {
-              const nxtWait = typeof window.getNextSoupWaitText1F7 === 'function' ? window.getNextSoupWaitText1F7(isVi) : (isVi ? '1p 15s' : '1m 15s')
+              const nxtWait = typeof window.getNextSoupWaitText1F7 === 'function' ? window.getNextSoupWaitText1F7(isVi) : (isVi ? '45s' : '45s')
               showToast(isVi ? `⏳ Mẻ Súp Vàng miễn phí vừa hết — mẻ mới ra lò sau ${nxtWait}!` : `⏳ Free Golden Soup batch just ended — next batch ready in ${nxtWait}!`, 3800)
               openWorldCtxCardV261F3('chef_sunny', 'layer1', extra)
+            } else if (bdg) bdg.textContent = isVi ? `còn ${left}s` : `${left}s left`
+          } else {
+            if (left > 0) {
+              openWorldCtxCardV261F3('chef_sunny', 'layer1', extra)
+            } else {
+              const nw = typeof window.getNextSoupWaitText1F7 === 'function' ? window.getNextSoupWaitText1F7(isVi) : ''
+              if (ctxSubEl) ctxSubEl.textContent = isVi ? `Căn Tin · Chỉ dùng Xu (🪙 ${Number(playerProfile?.coins || 0)})${nw ? ' · Súp Vàng sau ' + nw : ''}` : `Canteen · Coins only (🪙 ${Number(playerProfile?.coins || 0)})${nw ? ' · Next soup in ' + nw : ''}`
             }
-            else if (bdg) bdg.textContent = isVi ? `còn ${left}s` : `${left}s left`
-          }, 1000)
-        }
+          }
+        }, 1000)
       } else if (layer === 'dine' || layer === 'treat') {
         const peer = extra?.peer || null
         // [V26_1F7_PAID_DISH_REWARD_CLARITY] Explain paid dish reward upfront before clicking
@@ -10900,25 +10908,21 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       }
       // B) Swallow clicks on unconsented real-doctor NPCs completely (NO popup, NO highlight, NO walking!)
       const unconsented = window.__unconsentedDocMeshesByFloor1F4?.[currentFloor] || []
-      if (unconsented.length) {
-        const dh = _capRay1F4.intersectObjects(unconsented, false)
-        if (dh.length) { e.stopImmediatePropagation(); try { clickTarget = null } catch {}; return }
-      }
-      // C) Reliable Nurse Mei click in BOTH EN & VI
+      // [V26_1F8_NO_STOP_PROP_1F4] NEVER swallow pointerup with stopImmediatePropagation (fixes stuck camera drag!)
       if (companionNurse) {
         const nm = [companionNurse.hitBox, companionNurse.body, companionNurse.head, companionNurse.nameTag?.sprite].filter(Boolean)
         if (_capRay1F4.intersectObjects(nm, false).length) {
-          e.stopImmediatePropagation(); try { clickTarget = null } catch {}
+          setTimeout(() => { try { clickTarget = null } catch {} }, 0)
           if (typeof window.openWorldCtxCardV261F3 === 'function') window.openWorldCtxCardV261F3('nurse_help', 'layer1', {})
           return
         }
       }
-      // D) Click Chef Sunny directly from Canteen tables (even behind glass counter!)
       if (currentFloor === 1 && world?.chefNpc) {
         const cm = [world.chefNpc.hitBox, world.chefNpc.body, world.chefNpc.head, world.chefNpc.nameTag?.sprite].filter(Boolean)
         if (_capRay1F4.intersectObjects(cm, false).length) {
-          e.stopImmediatePropagation(); try { clickTarget = null } catch {}
-          if (typeof window.openWorldCtxCardV261F3 === 'function') window.openWorldCtxCardV261F3('chef_sunny', 'layer1', {})
+          setTimeout(() => { try { clickTarget = null } catch {} }, 0)
+          if (typeof window.walkCleanlyToChefSunny1F8 === 'function') window.walkCleanlyToChefSunny1F8()
+          else if (typeof window.openWorldCtxCardV261F3 === 'function') window.openWorldCtxCardV261F3('chef_sunny', 'layer1', {})
           return
         }
       }
@@ -10995,9 +10999,9 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       _meiPtr1F5.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       _meiRay1F5.setFromCamera(_meiPtr1F5, camera)
       const hits = _meiRay1F5.intersectObject(companionNurse.group, true)
+      // [V26_1F8_NO_STOP_PROP_1F5] Let pointerup reach camCtrl cleanly
       if (hits.length) {
-        e.stopImmediatePropagation()
-        try { clickTarget = null } catch {}
+        setTimeout(() => { try { clickTarget = null } catch {} }, 0)
         if (typeof window.openWorldCtxCardV261F3 === 'function') window.openWorldCtxCardV261F3('nurse_help', 'layer1', {})
       }
     }, true)
@@ -11506,7 +11510,9 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       if (dining1F6.handMesh?.parent) dining1F6.handMesh.parent.remove(dining1F6.handMesh)
       dining1F6.handMesh = null
       if (me?.rig?.armL) me.rig.armL.rotation.x = 0
+      // [V26_1F8_CLEAR_CAM_ON_SIT] Seat cleanly + immediately reset camera to clear unobstructed angle during eating!
       window.__v261f7SeatedLock = { sx: tbl.sx, sz: tbl.sz, seatY: tbl.seatY, tx: tbl.tx, tz: tbl.tz }
+      setTimeout(() => { if (typeof window.resetCameraStandardV261E === 'function') window.resetCameraStandardV261E() }, 120)
       const f1 = world?.floor1Group || scene?.children?.[0]
       const tableBowl = build3DTrayMesh1F6(dining1F6.dish, false)
       tableBowl.position.set(tbl.bowlX, tbl.bowlY, tbl.bowlZ)
@@ -11656,8 +11662,9 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       _trayPtr1F6.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
       _trayPtr1F6.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       _trayRay1F6.setFromCamera(_trayPtr1F6, camera)
+      // [V26_1F8_NO_STOP_PROP_1F6] Let pointerup reach camCtrl cleanly
       if (_trayRay1F6.intersectObject(dining1F6.worldMesh, true).length) {
-        e.stopImmediatePropagation()
+        setTimeout(() => { try { clickTarget = null } catch {} }, 0)
         if (dining1F6.stage === 'ready_at_counter') step2PickupAtCounter1F6()
         else if (dining1F6.stage === 'returning_bowl') step5ReturnBowlToKitchen1F6()
       }
@@ -11694,7 +11701,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       tmpBox.getCenter(tmpCenter)
 
       // A) Overhead hanging signs / archways (like ER Ward red sign at y >= 1.9, z: 6..20)
-      if (tmpBox.min.y >= 1.75 && tmpBox.max.y <= 5.8 && tmpCenter.z >= 5.0 && tmpCenter.z <= 22.0 && Math.abs(tmpCenter.x) <= 15.0 && Math.max(tmpSize.x, tmpSize.z) >= 1.4) {
+      // [V26_1F8_EARLY_SIGN_SCAN] Detect full ER Ward overhead arch/sign across lobby & hallway
+      if (tmpBox.min.y >= 1.35 && tmpBox.max.y <= 9.0 && tmpCenter.z >= 1.0 && tmpCenter.z <= 26.0 && Math.abs(tmpCenter.x) <= 16.0 && Math.max(tmpSize.x, tmpSize.z) >= 1.3) {
         const mats = Array.isArray(o.material) ? o.material : [o.material]
         mats.forEach((m) => {
           if (m && !m.userData?._v261f7Tracked) {
@@ -11723,8 +11731,10 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         // Transparent glass walls/sneeze guards in Canteen (both EN & VI!)
         const mat = Array.isArray(o.material) ? o.material[0] : o.material
         const isGlass = Boolean(mat && (mat.transparent && Number(mat.opacity ?? 1) < 0.92))
-        if (isGlass && tmpBox.max.y >= 0.9 && (tmpSize.x >= 1.5 || tmpSize.z >= 1.5)) {
-          glassBoxes.push(tmpBox.clone().expandByScalar(0.38))
+        // [V26_1F8_OPEN_CANTEEN_DOORWAY_GLASS] Ignore overhead glass transoms (min.y >= 1.15) & NEVER block open center doorway (|x| <= 2.9, z < 38)!
+        const blocksOpenDoor = tmpBox.min.x < 2.9 && tmpBox.max.x > -2.9 && tmpCenter.z < 38.2
+        if (isGlass && tmpBox.min.y < 1.15 && tmpBox.max.y >= 0.9 && !blocksOpenDoor && (tmpSize.x >= 1.5 || tmpSize.z >= 1.5)) {
+          glassBoxes.push(tmpBox.clone().expandByScalar(0.30))
         }
       }
     })
@@ -11745,8 +11755,10 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     window.__v261f7CanteenTables = discoveredTables1F7
     window.__v261f7CounterTop = discoveredCounterTop1F7
   }
-  setTimeout(scanFloor1Geometry1F7, 1100)
-  setTimeout(scanFloor1Geometry1F7, 2600)
+  // [V26_1F8_FAST_BOOT_SCAN] Run immediately at 150ms so ER Ward sign fades on initial spawn!
+  setTimeout(scanFloor1Geometry1F7, 150)
+  setTimeout(scanFloor1Geometry1F7, 850)
+  setTimeout(scanFloor1Geometry1F7, 2200)
 
   // Expose exact table/counter lookup to 1F6 dining lifecycle!
   window.getBestRealCanteenSeat1F7 = function () {
@@ -11768,7 +11780,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         bowlY: best.topY + 0.03,
         bowlZ: best.tz + (dz / len) * edgeOff,
         sx: best.sx, sz: best.sz,
-        seatY: Math.max(-0.24, Math.min(0.18, best.stoolTopY - 0.52)),
+        // [V26_1F8_TRUE_SEATED_HEIGHT] Seat torso snugly onto stool top (never standing on top of stool!)
+        seatY: Math.max(-0.34, Math.min(-0.14, best.stoolTopY - 0.64)),
       }
     }
     return { tx: 3.5, tz: 35.8, bowlX: 3.5, bowlY: 0.90, bowlZ: 35.35, sx: 3.5, sz: 34.6, seatY: -0.14 }
@@ -11804,8 +11817,9 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
         p.z = 38.45
         try { if (clickTarget && clickTarget.z > 38.5) clickTarget = null } catch {}
       }
-      // Dynamic Box3 collision against every detected glass wall / counter in Canteen
-      for (let i = 0; i < canteenSolidBoxes1F7.length; i++) {
+      // [V26_1F8_DOORWAY_CORRIDOR_EXEMPT] Center doorway (|x| <= 2.6, z < 38.3) is ALWAYS passable!
+      const inOpenDoorway1F8 = Math.abs(p.x) <= 2.6 && p.z >= 24.5 && p.z <= 38.3
+      for (let i = 0; !inOpenDoorway1F8 && i < canteenSolidBoxes1F7.length; i++) {
         const b = canteenSolidBoxes1F7[i]
         if (p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z) {
           const dMinZ = Math.abs(p.z - b.min.z), dMaxZ = Math.abs(b.max.z - p.z)
@@ -11870,61 +11884,63 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   // -------------------------------------------------------------------------
   // 3) EXHAUSTIVE VI TRANSLATOR FOR SHOP, GUIDE, ACCOUNT & ALL MODALS (MutationObserver)
   // -------------------------------------------------------------------------
+  // [V26_1F8_SAFE_VI_DICT] Strict word-boundary & idempotent dictionary (zero "Phòng Phòng Gym" or substring corruption!)
   const VI_DICT_1F7 = [
-    [/SunnyCare\s+Shop/gi, 'Cửa Hàng SunnyCare'],
-    [/Player\s+Guide/gi, 'Hướng Dẫn Người Chơi'],
-    [/Hospital\s+Guide/gi, 'Hướng Dẫn Bệnh Viện'],
-    [/Quick\s+Guide/gi, 'Hướng Dẫn Nhanh'],
-    [/How\s+to\s+Play/gi, 'Cách Chơi'],
-    [/Level\s+Milestones?/gi, 'Mốc Thăng Cấp'],
-    [/Daily\s+Quests?/gi, 'Nhiệm Vụ Hôm Nay'],
-    [/Destinations?/gi, 'Điểm Đến'],
-    [/Quick\s+Teleport/gi, 'Đi Nhanh'],
-    [/Blood\s+Lab/gi, 'Xét Nghiệm Máu'],
-    [/Lab\s+Diagnostics?/gi, 'Khu Xét Nghiệm'],
-    [/Pet\s+Sanctuary/gi, 'Khu Thú Cưng'],
-    [/Rescue\s+Pets?/gi, 'Thú Cưng Cứu Hộ'],
-    [/Prayer\s+Chapel/gi, 'Nhà Nguyện'],
-    [/ER\s+Ward/gi, 'Phòng Cấp Cứu'],
-    [/Main\s+Lobby/gi, 'Sảnh Chính'],
-    [/Reception\s+Desk/gi, 'Quầy Lễ Tân'],
-    [/Surgery\s+Center/gi, 'Phòng Phẫu Thuật'],
-    [/Internal\s+Medicine/gi, 'Nội Khoa Tổng Quát'],
-    [/Bathhouse/gi, 'Nhà Tắm Thư Giãn'],
-    [/Restroom/gi, 'Nhà Vệ Sinh'],
-    [/Canteen/gi, 'Căn Tin'],
-    [/Cinema/gi, 'Rạp Phim'],
-    [/Snack\s+Bar/gi, 'Quầy Nước'],
-    [/Doctor\s+Coat/gi, 'Áo Blouse Bác Sĩ'],
-    [/Patient\s+Uniform/gi, 'Đồng Phục Bệnh Nhân'],
-    [/Fruit\s+Candy/gi, 'Kẹo Trái Cây'],
-    [/Equipped/gi, 'Đang Mặc'],
-    [/Owned/gi, 'Đã Có'],
-    [/Equip/gi, 'Mặc Ngay'],
-    [/Unlock/gi, 'Mở Khóa'],
-    [/Teleport/gi, 'Đi Tới'],
-    [/Outfits?/gi, 'Trang Phục'],
-    [/Accessories/gi, 'Phụ Kiện'],
-    [/Items?/gi, 'Vật Phẩm'],
-    [/Snacks?/gi, 'Đồ Ăn Nhẹ'],
-    [/Gifts?/gi, 'Quà Tặng'],
-    [/Leaderboard/gi, 'Bảng Xếp Hạng'],
-    [/Settings/gi, 'Cài Đặt'],
-    [/Account/gi, 'Tài Khoản'],
-    [/Profile/gi, 'Hồ Sơ'],
-    [/Reception/gi, 'Lễ Tân'],
-    [/Surgery/gi, 'Phẫu Thuật'],
-    [/Chapel/gi, 'Nhà Nguyện'],
-    [/Lobby/gi, 'Sảnh Chính'],
-    [/Gym/gi, 'Phòng Gym'],
-    [/Shop/gi, 'Cửa Hàng'],
-    [/Guide/gi, 'Hướng Dẫn'],
-    [/Buy/gi, 'Mua'],
-    [/Use/gi, 'Dùng'],
-    [/Coins?/gi, 'Xu'],
-    [/Free/gi, 'Miễn Phí'],
-    [/Close/gi, 'Đóng'],
-    [/Dismiss/gi, 'Ẩn'],
+    [/Phòng\s+Phòng\s+Gym/gi, 'Phòng Gym'],
+    [/\bSunnyCare\s+Shop\b/gi, 'Cửa Hàng SunnyCare'],
+    [/\bPlayer\s+Guide\b/gi, 'Hướng Dẫn Người Chơi'],
+    [/\bHospital\s+Guide\b/gi, 'Hướng Dẫn Bệnh Viện'],
+    [/\bQuick\s+Guide\b/gi, 'Hướng Dẫn Nhanh'],
+    [/\bHow\s+to\s+Play\b/gi, 'Cách Chơi'],
+    [/\bLevel\s+Milestones?\b/gi, 'Mốc Thăng Cấp'],
+    [/\bDaily\s+Quests?\b/gi, 'Nhiệm Vụ Hôm Nay'],
+    [/\bQuick\s+Teleport\b/gi, 'Đi Nhanh'],
+    [/\bBlood\s+Lab\b/gi, 'Xét Nghiệm Máu'],
+    [/\bLab\s+Diagnostics?\b/gi, 'Khu Xét Nghiệm'],
+    [/\bPet\s+Sanctuary\b/gi, 'Khu Thú Cưng'],
+    [/\bRescue\s+Pets?\b/gi, 'Thú Cưng Cứu Hộ'],
+    [/\bPrayer\s+Chapel\b/gi, 'Nhà Nguyện'],
+    [/\bER\s+Ward\b/gi, 'Phòng Cấp Cứu'],
+    [/\bMain\s+Lobby\b/gi, 'Sảnh Chính'],
+    [/\bReception\s+Desk\b/gi, 'Quầy Lễ Tân'],
+    [/\bSurgery\s+Center\b/gi, 'Phòng Phẫu Thuật'],
+    [/\bInternal\s+Medicine\b/gi, 'Nội Khoa Tổng Quát'],
+    [/\bSnack\s+Bar\b/gi, 'Quầy Nước'],
+    [/\bDoctor\s+Coat\b/gi, 'Áo Blouse Bác Sĩ'],
+    [/\bPatient\s+Uniform\b/gi, 'Đồng Phục Bệnh Nhân'],
+    [/\bFruit\s+Candy\b/gi, 'Kẹo Trái Cây'],
+    [/\bBathhouse\b/gi, 'Nhà Tắm Thư Giãn'],
+    [/\bRestroom\b/gi, 'Nhà Vệ Sinh'],
+    [/\bCanteen\b/gi, 'Căn Tin'],
+    [/\bCinema\b/gi, 'Rạp Phim'],
+    [/\bDestinations?\b/gi, 'Điểm Đến'],
+    [/\bEquipped\b/gi, 'Đang Mặc'],
+    [/\bOwned\b/gi, 'Đã Có'],
+    [/\bEquip\b/gi, 'Mặc Ngay'],
+    [/\bUnlock\b/gi, 'Mở Khóa'],
+    [/\bTeleport\b/gi, 'Đi Tới'],
+    [/\bOutfits?\b/gi, 'Trang Phục'],
+    [/\bAccessories\b/gi, 'Phụ Kiện'],
+    [/\bItems?\b/gi, 'Vật Phẩm'],
+    [/\bSnacks?\b/gi, 'Đồ Ăn Nhẹ'],
+    [/\bGifts?\b/gi, 'Quà Tặng'],
+    [/\bLeaderboard\b/gi, 'Bảng Xếp Hạng'],
+    [/\bSettings\b/gi, 'Cài Đặt'],
+    [/\bAccount\b/gi, 'Tài Khoản'],
+    [/\bProfile\b/gi, 'Hồ Sơ'],
+    [/\bReception\b/gi, 'Lễ Tân'],
+    [/\bSurgery\b/gi, 'Phẫu Thuật'],
+    [/\bChapel\b/gi, 'Nhà Nguyện'],
+    [/\bLobby\b/gi, 'Sảnh Chính'],
+    [/(?<!Phòng\s)\bGym\b/g, 'Phòng Gym'],
+    [/\bShop\b/gi, 'Cửa Hàng'],
+    [/\bGuide\b/gi, 'Hướng Dẫn'],
+    [/\bBuy\b/gi, 'Mua'],
+    [/\bCoins?\b/gi, 'Xu'],
+    [/\bFree\b/gi, 'Miễn Phí'],
+    [/^\s*Close\s*$/i, 'Đóng'],
+    [/^\s*Dismiss\s*$/i, 'Ẩn'],
+    [/^\s*Use\s*$/i, 'Dùng'],
   ]
 
   function translateOpenModalsToVi1F7() {
@@ -11951,12 +11967,340 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   // Helper: format real countdown until next Golden Soup batch (2m cycle, first 45s active -> 75s wait)
   window.getNextSoupWaitText1F7 = function (isVi) {
     const inCyc = Math.floor(Date.now() / 1000) % 120
-    const wait = inCyc < 45 ? 0 : (120 - inCyc)
+    // [V26_1F8_SOUP_WAIT_75S]
+    const wait = inCyc < 75 ? 0 : (120 - inCyc)
     if (wait <= 0) return ''
     const m = Math.floor(wait / 60), s = wait % 60
     return isVi ? `${m > 0 ? m + 'p ' : ''}${s}s` : `${m > 0 ? m + 'm ' : ''}${s}s`
   }
 })()
+
+// [V26_1F8_PLAYER_PRIORITY_CONTROLLER]
+;(function initV261F8PlayerPriority() {
+  // -------------------------------------------------------------------------
+  // 1) GLOBAL CAMERA DRAG-RELEASE GUARD (Logan 21:06 CET — releasing mouse ALWAYS stops rotation!)
+  // -------------------------------------------------------------------------
+  function forceEndCameraDrag1F8() {
+    try {
+      if (camCtrl?.state) {
+        for (const k of ['dragging', 'isDragging', 'rotating', 'isRotating', 'pointerDown', 'mouseDown', 'rightDown']) {
+          if (k in camCtrl.state) camCtrl.state[k] = false
+        }
+        if ('activePointerId' in camCtrl.state) camCtrl.state.activePointerId = null
+      }
+      if (typeof camCtrl?.endDrag === 'function') camCtrl.endDrag()
+    } catch {}
+  }
+  ;['pointerup', 'mouseup', 'pointercancel', 'blur', 'contextmenu'].forEach((ev) => {
+    window.addEventListener(ev, forceEndCameraDrag1F8, true)
+  })
+  document.addEventListener('mouseleave', forceEndCameraDrag1F8, true)
+  // Self-heal if mouse button was released outside browser window and user moves mouse back in
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' && e.buttons === 0 && (camCtrl?.state?.dragging || camCtrl?.state?.isDragging || camCtrl?.state?.pointerDown)) {
+      forceEndCameraDrag1F8()
+      try {
+        const cv = document.querySelector('#canvas-wrap canvas') || document.getElementById('canvas-wrap')
+        cv?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: e.pointerId || 1, clientX: e.clientX, clientY: e.clientY }))
+      } catch {}
+    }
+  }, { passive: true })
+
+  // -------------------------------------------------------------------------
+  // 2) LOGAN 21:04 CET DECISION: REAL-DOCTOR NPCs WITH ABBREVIATED SURNAME + IN-GAME PROFILE CARD
+  //    (e.g. "Linh Phan" -> "Dr. Linh P." / "BS. Linh P."; ZERO external link/phone/price/rating until consent!)
+  // -------------------------------------------------------------------------
+  function abbreviateDoctorName1F8(rawName, isVi) {
+    let s = String(rawName || '').trim()
+    s = s.replace(/^(?:Dr\.?|Pr\.?|BS\.?)\s+/i, '').trim()
+    const parts = s.split(/\s+/).filter(Boolean)
+    const prefix = isVi ? 'BS. ' : 'Dr. '
+    if (parts.length <= 1) return prefix + (parts[0] || 'Doctor')
+    const first = parts[0]
+    const last = parts[parts.length - 1]
+    // Handle French particle surnames like "d'Arailh" -> "d'A."
+    let abbr = last[0].toUpperCase() + '.'
+    if (/^[dl]'[A-Za-z]/i.test(last)) abbr = last.slice(0, 3) + '.'
+    else if (parts.length >= 3 && /^(de|du|la|le|el|al|van|von)$/i.test(parts[parts.length - 2])) {
+      abbr = parts[parts.length - 2] + ' ' + last[0].toUpperCase() + '.'
+    }
+    return `${prefix}${first} ${abbr}`
+  }
+  window.abbreviateDoctorName1F8 = abbreviateDoctorName1F8
+
+  // Collect & normalize ALL real-doctor avatars so EVERY Surgery & Clinic doctor has a visible abbreviated nameplate & clickable in-game profile!
+  const docAvatarEntries1F8 = [] // { doc, av, floor }
+  const docMeshLookup1F8 = new Map() // mesh -> doc
+  const docMeshesByFloor1F8 = { 1: [], 2: [], 3: [], 4: [] }
+
+  function registerRealDoctorAvatars1F8() {
+    if (typeof DOCTOR_NPC_ROSTER_V2 === 'undefined' || !Array.isArray(DOCTOR_NPC_ROSTER_V2)) return
+    const byId = new Map(DOCTOR_NPC_ROSTER_V2.map((d) => [String(d.id), d]))
+    const byNameKey = new Map()
+    DOCTOR_NPC_ROSTER_V2.forEach((d) => {
+      const k = String(d.name || d.display_name || '').toLowerCase().replace(/^dr\.?\s*/i, '').trim()
+      if (k) byNameKey.set(k, d)
+    })
+
+    // Walk floor1Group & floor2Group to find all spawned real doctor avatar groups
+    const floors = [
+      { fl: 1, grp: world?.floor1Group || scene?.children?.[0] },
+      { fl: 2, grp: world?.floor2Group || null },
+    ]
+    const seenGroups = new Set()
+    for (const { fl, grp } of floors) {
+      if (!grp) continue
+      grp.traverse((o) => {
+        if (!o || seenGroups.has(o)) return
+        // Detect real doctor avatar group via userData or nameTag text matching roster
+        let doc = null
+        if (o.userData?.realDoctorId && byId.has(String(o.userData.realDoctorId))) doc = byId.get(String(o.userData.realDoctorId))
+        if (!doc && o.children?.length >= 2) {
+          for (const ch of o.children) {
+            if (ch?.userData?.realDoctorId && byId.has(String(ch.userData.realDoctorId))) { doc = byId.get(String(ch.userData.realDoctorId)); break }
+            const lk = String(ch?.userData?.lastKey || '').toLowerCase()
+            if (lk) {
+              for (const [nk, rd] of byNameKey.entries()) {
+                const lastWord = nk.split(/\s+/).pop() || ''
+                if (lastWord.length >= 3 && lk.includes(lastWord)) { doc = rd; break }
+              }
+              if (doc) break
+            }
+          }
+        }
+        if (!doc) return
+        // Ensure we grab the avatar root group
+        const rootGrp = o.isGroup ? o : (o.parent?.isGroup ? o.parent : o)
+        if (seenGroups.has(rootGrp)) return
+        seenGroups.add(rootGrp)
+
+        // Find nameTag sprite inside rootGrp
+        let nameSprite = null
+        rootGrp.children.forEach((ch) => {
+          if (ch?.isSprite && ch.position.y >= 1.5 && ch.position.y <= 2.55) nameSprite = ch
+        })
+        docAvatarEntries1F8.push({ doc, grp: rootGrp, nameSprite, floor: fl })
+        rootGrp.traverse((m) => {
+          if (m?.isMesh) {
+            docMeshLookup1F8.set(m, doc)
+            if (!docMeshesByFloor1F8[fl].includes(m)) docMeshesByFloor1F8[fl].push(m)
+          }
+        })
+      })
+    }
+    refreshDoctorNameplates1F8()
+  }
+
+  function refreshDoctorNameplates1F8() {
+    const isVi = uiLang === 'vi'
+    for (const ent of docAvatarEntries1F8) {
+      const abbr = abbreviateDoctorName1F8(ent.doc.name || ent.doc.display_name, isVi)
+      if (ent.nameSprite) {
+        ent.nameSprite.visible = true
+        ent.nameSprite.userData._v261dCulledDist = false
+        ent.nameSprite.userData._isDoctorNameTag1F8 = true
+        // Update canvas texture cleanly with abbreviated surname!
+        try {
+          const fakeTag = { sprite: ent.nameSprite, lastKey: '' }
+          updateSpriteText(fakeTag, `🩺 ${abbr}`, 'rgba(255,255,255,0.95)', '#0f766e')
+        } catch {}
+      }
+    }
+  }
+
+  function openInGameDoctorProfileCard1F8(doc) {
+    if (!doc) return
+    const ctxCard = document.getElementById('v261f3-ctx-card')
+    const titleEl = document.getElementById('v261f3-ctx-title')
+    const subEl = document.getElementById('v261f3-ctx-sub')
+    const bodyEl = document.getElementById('v261f3-ctx-body')
+    if (!ctxCard || !titleEl || !subEl || !bodyEl) return
+    const isVi = uiLang === 'vi'
+    // Close any other open card/pop first -> strictly 1 card!
+    ;['modal-canteen', 'modal-elevator', 'nurse-guide-card', 'player-pop-card', 'modal-player-auth', 'modal-doctor-brief-v261d3'].forEach((id) => {
+      document.getElementById(id)?.classList.add('hidden')
+    })
+
+    const abbrName = abbreviateDoctorName1F8(doc.name || doc.display_name, isVi)
+    const spec = isVi ? (doc.specialty_vi || doc.specialty_en || doc.specialty || 'Bác sĩ chuyên khoa') : (doc.specialty_en || doc.specialty || 'Specialist Physician')
+    const city = doc.city || ''
+    const exp = doc.exp ? String(doc.exp).trim() : ''
+    const bio = isVi ? (doc.bio_vi || doc.bio_en || '') : (doc.bio_en || doc.bio_vi || '')
+    const hi = isVi ? (doc.highlight_vi || doc.highlight_en || '') : (doc.highlight_en || doc.highlight_vi || '')
+    const hasConsent = Boolean(doc.permission_status === 'approved' && doc.external_url)
+
+    titleEl.textContent = `🩺 ${abbrName}`
+    subEl.textContent = spec
+
+    const chips = []
+    if (city) chips.push(`📍 ${escapeHtml(city)}`)
+    if (exp) chips.push(isVi ? `⭐ ${escapeHtml(exp)} năm kinh nghiệm` : `⭐ ${escapeHtml(exp)} yrs experience`)
+    chips.push(isVi ? '🏥 Hồ sơ trong game' : '🏥 In-Game Profile')
+
+    bodyEl.innerHTML = `
+      <div class="v261f8-doc-meta">${chips.map((c) => `<span class="v261f8-doc-chip">${c}</span>`).join('')}</div>
+      ${bio ? `<div class="v261f8-doc-bio">${escapeHtml(bio)}${hi ? `<div style="margin-top:5px;color:#0f766e;font-weight:700;">• ${escapeHtml(hi)}</div>` : ''}</div>` : ''}
+      <div class="v261f8-doc-note">${hasConsent ? (isVi ? 'Bác sĩ đã xác nhận liên kết hồ sơ bên ngoài.' : 'External profile link verified with doctor consent.') : (isVi ? 'Hồ sơ giới thiệu trong game · Chưa gắn liên kết, SĐT, giá hay đánh giá bên ngoài.' : 'In-game profile preview · No external links, phone, fees, or ratings shown.')}</div>
+      <div class="v261f3-ctx-actions">
+        <button id="v261f8-doc-checkin" type="button" class="v261f3-ctx-btn is-primary"><span>${isVi ? '🩺 Đăng Ký Khám Tại Lễ Tân' : '🩺 Check In at Reception'}</span><span>→</span></button>
+        ${hasConsent ? `<a href="${escapeHtml(doc.external_url)}" target="_blank" rel="noopener noreferrer" class="v261f3-ctx-btn" style="text-decoration:none;"><span>${isVi ? '🔗 Mở Hồ Sơ Bên Ngoài' : '🔗 View External Profile'}</span><span>↗</span></a>` : ''}
+      </div>
+    `
+    bodyEl.querySelector('#v261f8-doc-checkin')?.addEventListener('click', () => {
+      if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+      if (currentFloor !== 1) switchHospitalFloor(1)
+      if (typeof window.approachAndOpenCtxV261F3 === 'function') window.approachAndOpenCtxV261F3('checkin', { x: -7.5, z: -2.0 })
+    })
+    ctxCard.classList.remove('hidden')
+    document.body.classList.add('v261f5-ctx-open', 'v261f5-card-open')
+  }
+  window.openInGameDoctorProfileCard1F8 = openInGameDoctorProfileCard1F8
+
+  // Non-blocking bubble-phase click listener for real-doctor NPCs (NEVER blocks camCtrl pointerup!)
+  const _docRay1F8 = new THREE.Raycaster(), _docPtr1F8 = new THREE.Vector2(), _wrap1F8 = document.getElementById('canvas-wrap')
+  let _dDownX = 0, _dDownY = 0
+  if (_wrap1F8) {
+    _wrap1F8.addEventListener('pointerdown', (e) => { _dDownX = e.clientX; _dDownY = e.clientY }, false)
+    _wrap1F8.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - _dDownX, e.clientY - _dDownY) > 7 || !camera) return
+      const meshes = docMeshesByFloor1F8[currentFloor]
+      if (!meshes?.length) return
+      const rect = _wrap1F8.getBoundingClientRect()
+      _docPtr1F8.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
+      _docPtr1F8.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
+      _docRay1F8.setFromCamera(_docPtr1F8, camera)
+      const hits = _docRay1F8.intersectObjects(meshes, false)
+      if (hits.length) {
+        const doc = docMeshLookup1F8.get(hits[0].object)
+        if (doc) {
+          try { clickTarget = null } catch {}
+          openInGameDoctorProfileCard1F8(doc)
+        }
+      }
+    }, false)
+  }
+
+  setTimeout(registerRealDoctorAvatars1F8, 900)
+  setTimeout(registerRealDoctorAvatars1F8, 2400)
+
+  // Keep doctor nameplates reliably visible inside Surgery & Clinics!
+  setInterval(() => {
+    if (!camera || !docAvatarEntries1F8.length) return
+    for (const ent of docAvatarEntries1F8) {
+      if (ent.floor !== currentFloor || !ent.nameSprite) continue
+      const d = camera.position.distanceTo(ent.grp.position)
+      if (d < 26) {
+        ent.nameSprite.visible = true
+        ent.nameSprite.userData._v261dCulledDist = false
+      }
+    }
+  }, 600)
+
+  // -------------------------------------------------------------------------
+  // 3) SMOOTH ER-TO-CANTEEN DOORWAY WALK FOR SOUP HINT & CHEF CLICKS (Logan 21:00 CET!)
+  // -------------------------------------------------------------------------
+  function walkCleanlyToChefSunny1F8() {
+    if (!me?.group) return
+    if (currentFloor !== 1) switchHospitalFloor(1)
+    try { clickTarget = null } catch {}
+    const mx = me.group.position.x, mz = me.group.position.z
+    // Already inside Canteen -> open card immediately!
+    if (mz >= 29.0 && Math.abs(mx) <= 13.5) {
+      if (typeof window.openWorldCtxCardV261F3 === 'function') window.openWorldCtxCardV261F3('chef_sunny', 'layer1', {})
+      return
+    }
+    // Smooth 2-waypoint route via open Canteen center doorway (0, 28.0) -> (0, 37.4) so NEVER blocked by ER beds or glass!
+    const wps = [{ x: 0.0, z: 27.6 }, { x: 0.0, z: 37.4 }]
+    let idx = 0
+    function nextLeg() {
+      if (!me?.group || idx >= wps.length) {
+        if (typeof window.resetCameraStandardV261E === 'function') window.resetCameraStandardV261E()
+        if (typeof window.openWorldCtxCardV261F3 === 'function') window.openWorldCtxCardV261F3('chef_sunny', 'layer1', {})
+        return
+      }
+      const tgt = wps[idx++]
+      const sx = me.group.position.x, sz = me.group.position.z
+      const dist = Math.hypot(tgt.x - sx, tgt.z - sz)
+      const dur = Math.min(850, Math.max(260, dist * 55)), t0 = performance.now()
+      me.group.rotation.y = Math.atan2(tgt.x - sx, tgt.z - sz)
+      function step(now) {
+        const p = Math.min(1, (now - t0) / dur)
+        const ease = 1 - Math.pow(1 - p, 2)
+        me.group.position.set(sx + (tgt.x - sx) * ease, 0, sz + (tgt.z - sz) * ease)
+        if (p < 1) requestAnimationFrame(step)
+        else nextLeg()
+      }
+      requestAnimationFrame(step)
+    }
+    nextLeg()
+  }
+  window.walkCleanlyToChefSunny1F8 = walkCleanlyToChefSunny1F8
+
+  // Hook Hint Pill directly so clicking Golden Soup hint from ER Ward ALWAYS walks through open doorway into Canteen!
+  const hpEl1F8 = document.getElementById('v261f3-hint-pill')
+  if (hpEl1F8) {
+    hpEl1F8.onclick = () => {
+      if (hpEl1F8.dataset.hintTarget === 'chef_sunny') walkCleanlyToChefSunny1F8()
+      else if (typeof window.approachAndOpenCtxV261F3 === 'function') window.approachAndOpenCtxV261F3('checkin', { x: -7.5, z: -2.0 })
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 4) NEWBORN/MATERNITY CONTEXT GUARD + SUPPRESS "+0 XP / +0 Coins" TOASTS (Logan 21:01 CET)
+  // -------------------------------------------------------------------------
+  if (typeof handleInteract === 'function') {
+    const _prevHI1F8 = handleInteract
+    handleInteract = function (kind, deptId, extra) {
+      if (kind === 'chef_sunny' || kind === 'canteen') {
+        const mz = me?.group?.position?.z ?? 0
+        if (mz < 29.0) { walkCleanlyToChefSunny1F8(); return }
+      }
+      if (typeof kind === 'string' && /(maternity|newborn|deliver|birth|obstetric)/i.test(kind)) {
+        const ctxCard = document.getElementById('v261f3-ctx-card')
+        const titleEl = document.getElementById('v261f3-ctx-title')
+        const subEl = document.getElementById('v261f3-ctx-sub')
+        const bodyEl = document.getElementById('v261f3-ctx-body')
+        if (ctxCard && titleEl && subEl && bodyEl) {
+          ;['player-pop-card', 'modal-canteen', 'modal-elevator', 'nurse-guide-card'].forEach((id) => document.getElementById(id)?.classList.add('hidden'))
+          const isVi = uiLang === 'vi'
+          titleEl.textContent = isVi ? '👶 Phòng Hộ Sinh & Sơ Sinh' : '👶 Maternity & Newborn Room'
+          subEl.textContent = isVi ? 'Khu chăm sóc mẹ và bé tại SunnyCare' : 'SunnyCare mother & newborn care suite'
+          bodyEl.innerHTML = `<div class="v261f3-ctx-actions">
+            <button id="v261f8-mat-tour" type="button" class="v261f3-ctx-btn is-primary"><span>${isVi ? '👶 Tham quan phòng sơ sinh' : '👶 Look around newborn room'}</span><span>→</span></button>
+            <button id="v261f8-mat-lobby" type="button" class="v261f3-ctx-btn"><span>${isVi ? '🚶 Quay lại Sảnh Chính' : '🚶 Return to Main Lobby'}</span></button>
+          </div>`
+          bodyEl.querySelector('#v261f8-mat-tour').onclick = () => {
+            if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+            showToast(isVi ? '👶 Các bé sơ sinh đang ngủ ngoan dưới sự chăm sóc của đội ngũ sản khoa!' : '👶 The newborns are resting peacefully with the maternity team!', 3400)
+          }
+          bodyEl.querySelector('#v261f8-mat-lobby').onclick = () => {
+            if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+            warpPlayerTo(0.4, 5.5, Math.PI)
+          }
+          ctxCard.classList.remove('hidden')
+          document.body.classList.add('v261f5-ctx-open', 'v261f5-card-open')
+          return
+        }
+      }
+      return _prevHI1F8.apply(this, arguments)
+    }
+  }
+
+  // Suppress any bogus celebratory toast giving +0 XP and +0 Coins
+  const _prevToast1F8 = showToast
+  showToast = function (msg, ms = 3400) {
+    const s = String(msg || '')
+    if (/\+0\s*XP/i.test(s) && (/\+0\s*(?:🪙|Xu|Coin)/i.test(s) || /đỡ đẻ|deliver/i.test(s))) return
+    return _prevToast1F8(s, ms)
+  }
+
+  const _prevLang1F8 = applyUiLanguage
+  applyUiLanguage = function (newLang) {
+    _prevLang1F8(newLang)
+    setTimeout(refreshDoctorNameplates1F8, 60)
+  }
+})()
+
 
 
 

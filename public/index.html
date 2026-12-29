@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261f7" />
+  <link rel="stylesheet" href="/styles.css?v=261f8" />
   <script type="importmap">
   {
     "imports": {
@@ -438,6 +438,19 @@
       #v261f3-hint-pill { top: 86px !important; left: 8px !important; transform: none !important; max-width: calc(100vw - 96px) !important; font-size: 11px !important; }
       #v261f4-meal-pill { bottom: 146px !important; font-size: 12px !important; }
     }
+  </style>
+  <style id="v261f8-polish-css">
+    /* [V26_1F8_CSS] Strict 1-card discipline (hide Spa/bathhouse bar & overlapping pills when ctx card opens) */
+    body.v261f5-ctx-open #bath-action-bar,
+    body.v261f5-ctx-open #spa-action-bar,
+    body.v261f5-ctx-open .spa-action-row,
+    body.v261f5-ctx-open #interact-bar,
+    body.v261f5-ctx-open #v261f3-hint-pill,
+    body.v261f5-ctx-open #solo-spot-pill { display: none !important; }
+    .v261f8-doc-bio { font-size: 12.5px; line-height: 1.48; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 9px 10px; margin-bottom: 8px; }
+    .v261f8-doc-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+    .v261f8-doc-chip { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: #eef9f7; color: #0f766e; border: 1px solid #99f6e4; }
+    .v261f8-doc-note { font-size: 11px; color: #64748b; line-height: 1.35; margin: 4px 0 8px; }
   </style>
 </head>
 <body>
@@ -1350,7 +1363,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261f7"></script>
+  <script type="module" src="/game.js?v=261f8"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>
