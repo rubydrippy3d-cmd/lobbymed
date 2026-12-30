@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=26stg2b'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=26stg2b'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=26stg2c'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=26stg2c'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=26stg2b'
+} from '/i18n.js?v=26stg2c'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=26stg2b'
+} from '/world.js?v=26stg2c'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -14342,18 +14342,18 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     ctx.clearRect(0, 0, W, H)
     ctx.fillStyle = '#dff0d4'; ctx.fillRect(0, 0, W, H)
 
-    // World bounds: X in [-100, 140] (240m), Z in [-92, 122] (214m)
-    const toX = (wx) => ((wx + 100) / 240) * W
+    // [V26_STG2C_MINIMAP_SYNC] Expanded bounds X in [-128, 140] (268m) matching relocated Ranch Rd (-82), Park (-108) & School (-102)
+    const toX = (wx) => ((wx + 128) / 268) * W
     const toY = (wz) => ((wz + 92) / 214) * H
 
     // J.K. Sachse Park (Behind-Left across Ranch Rd)
     ctx.fillStyle = '#bbf7d0'
-    ctx.fillRect(toX(-96), toY(-60), toX(-64) - toX(-96), toY(-12) - toY(-60))
+    ctx.fillRect(toX(-124), toY(-60), toX(-92) - toX(-124), toY(-12) - toY(-60))
 
     // Bright concrete residential roads
     ctx.fillStyle = '#f3efe4'
     ctx.fillRect(toX(61.5), toY(-86), toX(71.5) - toX(61.5), toY(49) - toY(-86))     // Meadowview Ln
-    ctx.fillRect(toX(-56), toY(49), toX(118) - toX(-56), toY(59) - toY(49))          // Clearmeadow Ln (RIGHT/BOTTOM!)
+    ctx.fillRect(toX(-82), toY(49), toX(118) - toX(-82), toY(59) - toY(49))          // Clearmeadow Ln (RIGHT/BOTTOM!)
     ctx.fillRect(toX(71.5), toY(-29), toX(108) - toX(71.5), toY(-20) - toY(-29))     // Harvest Bend Ln (LEFT/TOP!)
     ctx.fillRect(toX(100), toY(-20), toX(108) - toX(100), toY(49) - toY(-20))        // Harvest Bend Curve
     ctx.fillRect(toX(71.5), toY(11), toX(100) - toX(71.5), toY(16.6) - toY(11))      // Side Alley
@@ -14363,16 +14363,17 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     // Cody Ln NE diagonal + Ranch Rd South diagonal
     ctx.strokeStyle = '#f3efe4'; ctx.lineWidth = isFull ? 5 : 2.5; ctx.lineCap = 'round'
     ctx.beginPath(); ctx.moveTo(toX(14), toY(88)); ctx.lineTo(toX(88), toY(120)); ctx.stroke()
+    // [V26_STG2C_MINIMAP_RANCH_HOSP] Ranch Rd at x = -82 + full 3-column Hospital footprint (-68..+15)
     ctx.strokeStyle = '#475569'; ctx.lineWidth = isFull ? 7 : 3.5
-    ctx.beginPath(); ctx.moveTo(toX(-56), toY(-90)); ctx.lineTo(toX(-56), toY(59)); ctx.lineTo(toX(-94), toY(120)); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(toX(-82), toY(-90)); ctx.lineTo(toX(-82), toY(59)); ctx.lineTo(toX(-118), toY(120)); ctx.stroke()
 
-    // Dark asphalt parking lot & straight connector drive to Meadowview
     ctx.fillStyle = '#64748b'
-    ctx.fillRect(toX(20), toY(5), toX(38) - toX(20), toY(39) - toY(5))               // Parking Lot
-    ctx.fillRect(toX(36), toY(28), toX(61.5) - toX(36), toY(35) - toY(28))           // Straight Drive to Meadowview
-    ctx.fillRect(toX(25.5), toY(38), toX(32.5) - toX(25.5), toY(49) - toY(38))       // Spur to Clearmeadow
+    ctx.fillRect(toX(20), toY(5), toX(38) - toX(20), toY(39) - toY(5))
+    ctx.fillRect(toX(36), toY(28), toX(61.5) - toX(36), toY(35) - toY(28))
+    ctx.fillRect(toX(25.5), toY(38), toX(32.5) - toX(25.5), toY(49) - toY(38))
 
-    // Hospital footprint (Backroom Sanctuary!)
+    ctx.fillStyle = '#0f766e'
+    ctx.fillRect(toX(-68), toY(-44), toX(-15) - toX(-68), toY(44) - toY(-44))
     ctx.fillStyle = '#0d9488'
     ctx.fillRect(toX(-15), toY(-44), toX(15) - toX(-15), toY(44) - toY(-44))
     ctx.fillStyle = '#38bdf8'
@@ -14389,7 +14390,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     // Landmarks: Red-Roof Church (East of Clearmeadow), Woodbridge Pool (NE), Montessori (South)
     ctx.fillStyle = '#dc2626'; ctx.fillRect(toX(9), toY(64), toX(23) - toX(9), toY(77) - toY(64))
     ctx.fillStyle = '#06b6d4'; ctx.fillRect(toX(96), toY(85), toX(112) - toX(96), toY(107) - toY(85))
-    ctx.fillStyle = '#f59e0b'; ctx.fillRect(toX(-84), toY(7), toX(-72) - toX(-84), toY(29) - toY(7))
+    // [V26_STG2C_MINIMAP_SCHOOL]
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(toX(-108), toY(7), toX(-96) - toX(-108), toY(29) - toY(7))
 
     // Compass N -> + Labels
     ctx.fillStyle = '#0f172a'

@@ -1,7 +1,7 @@
 // [V26_1E_UNLOCK_ALL_GATES_WORLD]
 // [V26_1D_WORLD_SPRITE_OCCLUSION]
 import * as THREE from 'three'
-import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=26stg2b'
+import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=26stg2c'
 
 // --- CRISP CANVAS-TEXTURE SPRITES ---
 function disposeAndSetMap(sprite, canvas) {
@@ -1218,7 +1218,8 @@ export function resolveHospitalMovement(prevX, prevZ, rawX, rawZ, {
     if (prevOut) {
       // [V26_STG2_FULL_WALK_BOUNDS] Full stroll bounds covering Meadowview, Clearmeadow, Canyon Crest, Pool, Montessori & J.K. Sachse Park
       // [V26_STG2B_ORIENTED_WALK_BOUNDS] Full stroll bounds covering Meadowview (+X), Clearmeadow (+Z), Harvest Bend (-Z), Pool, Montessori & Park
-      const nx = Math.max(-104.0, Math.min(142.0, x))
+      // [V26_STG2C_WALK_BOUNDS]
+      const nx = Math.max(-132.0, Math.min(142.0, x))
       const nz = Math.max(-96.0, Math.min(126.0, z))
       // Allow re-entering hospital smoothly via Main Gate (x=15, z in [0.4, 5.6])
       if (nx <= 15.0 && nz >= -44.5 && nz <= 44.5 && !inMainGate) {
@@ -5257,8 +5258,9 @@ export function buildHospitalWorld(rootScene) {
     // -------------------------------------------------------------------------
     // LAYER 0 (y = -0.16): Extended Lush Sachse Grass Base (never z-fights interior!)
     // -------------------------------------------------------------------------
-    const baseGrass = new THREE.Mesh(new THREE.PlaneGeometry(380, 340), mGrass)
-    baseGrass.rotation.x = -Math.PI / 2; baseGrass.position.set(22, -0.16, 8); baseGrass.frustumCulled = false
+    // [V26_STG2C_LOW_BASE_GRASS] Lower grass to y = -0.28 (safely below all 0.30m indoor floor slabs!) -> ZERO indoor floor Z-fighting
+    const baseGrass = new THREE.Mesh(new THREE.PlaneGeometry(440, 360), mGrass)
+    baseGrass.rotation.x = -Math.PI / 2; baseGrass.position.set(4, -0.28, 8); baseGrass.frustumCulled = false
     mvGrp.add(baseGrass)
 
     // -------------------------------------------------------------------------
@@ -5273,9 +5275,9 @@ export function buildHospitalWorld(rootScene) {
     const westCul = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 0.14, 18), mConcrete)
     westCul.position.set(66.5, -0.07, -86.0); mvGrp.add(westCul)
 
-    // 1B) CLEARMEADOW LN (T-junction to your RIGHT when walking out! z in [+49..+59], x in [-56..+118])
-    addSlab(174.0, 0.14, 10.0, 31.0, 0.00, 54.0, mConcrete)
-    for (let jx = -48; jx <= 110; jx += 8.0) addSlab(0.09, 0.01, 9.6, jx, 0.008, 54.0, mJoint)
+    // [V26_STG2C_CLEARMEADOW_EXT] Extend Clearmeadow Ln cleanly West to meet relocated Ranch Rd at x = -82!
+    addSlab(200.0, 0.14, 10.0, 18.0, 0.00, 54.0, mConcrete)
+    for (let jx = -76; jx <= 110; jx += 8.0) addSlab(0.09, 0.01, 9.6, jx, 0.008, 54.0, mJoint)
 
     // 1C) HARVEST BEND LN (Branching forward +X on your LEFT -Z! z in [-29..-20], x in [71.5..108], curving right toward Clearmeadow!)
     addSlab(36.5, 0.14, 9.0, 89.75, 0.00, -24.5, mConcrete)
@@ -5290,10 +5292,10 @@ export function buildHospitalWorld(rootScene) {
     addSlab(42.0, 0.14, 7.2, 92.5, 0.00, -56.0, mConcrete)       // Forest Ridge Trl (Real NW)
     addSlab(104.0, 0.14, 7.2, 66.0, 0.00, 88.0, mConcrete)       // Graystone Dr (Real NE, behind Clearmeadow East row)
     addAngledRoad(14.0, 88.0, 88.0, 120.0, 7.4, 0.00, mConcrete, false) // Cody Ln (Real NE diagonal)
-    // Ranch Rd (Major boulevard behind Hospital = Real South at x = -56, curving SE toward +Z!)
-    addSlab(10.0, 0.14, 152.0, -56.0, 0.00, -17.0, mRanchRd)
-    addSlab(0.24, 0.015, 148.0, -56.0, 0.010, -17.0, mYellow)
-    addAngledRoad(-56.0, 59.0, -96.0, 128.0, 10.0, 0.00, mRanchRd, true)
+    // [V26_STG2C_RANCH_RD_CLEAR] Relocate Ranch Rd behind full 3-column West Wing (x = -82 -> 10m+ clear buffer, ZERO hospital overlap!)
+    addSlab(10.0, 0.14, 152.0, -82.0, 0.00, -17.0, mRanchRd)
+    addSlab(0.24, 0.015, 148.0, -82.0, 0.010, -17.0, mYellow)
+    addAngledRoad(-82.0, 59.0, -118.0, 128.0, 10.0, 0.00, mRanchRd, true)
 
     // -------------------------------------------------------------------------
     // LAYER 2 (yTop = 0.025): DARK ASPHALT HOSPITAL PARKING LOT & STRAIGHT DRIVE TO MEADOWVIEW!
@@ -5555,16 +5557,15 @@ export function buildHospitalWorld(rootScene) {
     pSign.position.set(-7.6, 2.2, -2); pSign.rotation.y = -Math.PI * 0.5
     poolGrp.add(pPav, pRf, pSign); mvGrp.add(poolGrp)
 
-    // 2) WOODBRIDGE MONTESSORI ACADEMY OF SACHSE (Real South -> Behind Hospital across Ranch Rd: x = -78, z = 18)
-    const montGrp = new THREE.Group(); montGrp.position.set(-78, 0, 18)
+    // [V26_STG2C_LANDMARKS_CLEAR] Push Montessori (x = -102) & J.K. Sachse Park (x = -108) cleanly across Ranch Rd!
+    const montGrp = new THREE.Group(); montGrp.position.set(-102, 0, 18)
     const mBody = new THREE.Mesh(new THREE.BoxGeometry(12, 4.2, 21), new THREE.MeshStandardMaterial({ color: '#fef9c3', roughness: 0.78 })); mBody.position.y = 2.1
     const mRf = new THREE.Mesh(new THREE.BoxGeometry(12.8, 1.0, 21.8), mRoofAmber); mRf.position.y = 4.7
     const mSign = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.25, 0.18), new THREE.MeshBasicMaterial({ map: makeSignTexture('Woodbridge Montessori', 'Academy of Sachse', '#b45309', '#ffffff') }))
     mSign.position.set(7.2, 2.4, 0); mSign.rotation.y = Math.PI * 0.5
     montGrp.add(mBody, mRf, mSign); mvGrp.add(montGrp)
 
-    // 3) J.K. SACHSE PARK (Real SW -> Behind-Left across Ranch Rd: x = -80, z = -36)
-    const parkGrp = new THREE.Group(); parkGrp.position.set(-80, 0, -36)
+    const parkGrp = new THREE.Group(); parkGrp.position.set(-108, 0, -36)
     addSlab(32, 0.10, 48, 0, 0.03, 0, mParkGrass, parkGrp)
     const pRing = new THREE.Mesh(new THREE.RingGeometry(9.5, 11.4, 24), mTrail); pRing.rotation.x = -Math.PI / 2; pRing.position.y = 0.07
     const pGaz = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.4, 8), mWalk); pGaz.position.y = 0.2
@@ -5574,15 +5575,15 @@ export function buildHospitalWorld(rootScene) {
     parkGrp.add(pRing, pGaz, pGazRf, pkSign); mvGrp.add(parkGrp)
 
     // Outer Street Signs (0 block numbers!)
-    addBlueStreetSign(-50, 22, 'Ranch Rd', '', false, Math.PI * 0.5)
+    // [V26_STG2C_TREES_SIGN_CLEAR] Move Ranch Rd sign (-75) & back-edge trees (-73) completely outside West Wing!
+    addBlueStreetSign(-75, 22, 'Ranch Rd', '', false, Math.PI * 0.5)
     addBlueStreetSign(117, 2, 'Canyon Crest Dr', '', false, -Math.PI * 0.5)
     addBlueStreetSign(60, 82, 'Graystone Dr', '', false, 0)
 
-    // Street trees along Meadowview, Clearmeadow, Ranch Rd & Park
     ;[
       [55, -52], [55, -38], [36, 44], [12, 44], [-18, 44],
       [42, 62], [4, 62], [-20, 62], [72, 62],
-      [-46, -42], [-46, -12], [-46, 18], [-64, -54], [-90, -24], [88, 92],
+      [-73, -42], [-73, -12], [-73, 18], [-90, -54], [-116, -24], [88, 92],
     ].forEach(([tx, tz], k) => addCozyTree(tx, tz, 1.05 + (k % 3) * 0.14, false, k % 2 === 1))
 
     mvGrp.traverse((o) => { if (o && o.isMesh) o.frustumCulled = false })
