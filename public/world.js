@@ -1,7 +1,7 @@
 // [V26_1E_UNLOCK_ALL_GATES_WORLD]
 // [V26_1D_WORLD_SPRITE_OCCLUSION]
 import * as THREE from 'three'
-import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=26stg2'
+import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=26stg2b'
 
 // --- CRISP CANVAS-TEXTURE SPRITES ---
 function disposeAndSetMap(sprite, canvas) {
@@ -1217,8 +1217,9 @@ export function resolveHospitalMovement(prevX, prevZ, rawX, rawZ, {
     const prevOut = prevX > 15.0 || prevZ > 44.5 || prevZ < -44.5 || x > 15.0 || z > 44.5 || z < -44.5
     if (prevOut) {
       // [V26_STG2_FULL_WALK_BOUNDS] Full stroll bounds covering Meadowview, Clearmeadow, Canyon Crest, Pool, Montessori & J.K. Sachse Park
-      const nx = Math.max(-112.0, Math.min(132.0, x))
-      const nz = Math.max(-132.0, Math.min(116.0, z))
+      // [V26_STG2B_ORIENTED_WALK_BOUNDS] Full stroll bounds covering Meadowview (+X), Clearmeadow (+Z), Harvest Bend (-Z), Pool, Montessori & Park
+      const nx = Math.max(-104.0, Math.min(142.0, x))
+      const nz = Math.max(-96.0, Math.min(126.0, z))
       // Allow re-entering hospital smoothly via Main Gate (x=15, z in [0.4, 5.6])
       if (nx <= 15.0 && nz >= -44.5 && nz <= 44.5 && !inMainGate) {
         if (prevZ < -44.5) return { x: nx, z: -45.2 }
@@ -5084,17 +5085,20 @@ export function buildHospitalWorld(rootScene) {
   // Hide old 3 east horizon placeholder boxes that used to sit at x = 45.2 so Meadowview Ln flows cleanly!
   outdoorGroup.add(cityGroup)
 
-  // [V26_STG2_FULL_MEADOWVIEW_WORLD] Scope-isolated True North-Up Meadowview / Sachse Neighborhood
+  // [V26_STG2B_ORIENTED_MEADOWVIEW_WORLD] Scope-isolated Oriented Meadowview / Sachse Exterior
+  // Stepping STRAIGHT OUT of Main Gate (15, 3) -> Parking & Fountain -> Meadowview Ln (+X)
+  // Looking RIGHT (+Z) -> Meadowview x Clearmeadow T-junction (Blue sign + STOP on right corner!) & Red-Roof Church
+  // Looking LEFT (-Z) -> 2F White-Column Porch House -> Harvest Bend Ln T-junction (Hydrant + STOP + 3-Gable Corner House)
   // ZERO legacy overlap, ZERO Z-fighting, ZERO real house numbers or block numbers!
   {
-    // 1) Hide ALL legacy outdoor objects inside outdoorGroup (old cars, fountain, parking strips, cityGroup)
+    // 1) Hide ALL legacy outdoor clutter inside outdoorGroup (old cars, fountain, parking strips, cityGroup)
     outdoorGroup.children.forEach((child) => { if (child) child.visible = false })
     if (typeof cityGroup !== 'undefined' && cityGroup) cityGroup.visible = false
 
     const mvGrp = new THREE.Group()
-    mvGrp.name = 'meadowview-sachse-full-v26stg2'
+    mvGrp.name = 'meadowview-oriented-v26stg2b'
 
-    // Warm Cozy Texas Suburban PBR Palette (locked to approved Art Direction)
+    // Warm Cozy Texas Suburban PBR Palette
     const mGrass     = new THREE.MeshStandardMaterial({ color: '#86bc6b', roughness: 0.94, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
     const mParkGrass = new THREE.MeshStandardMaterial({ color: '#6ea854', roughness: 0.92 })
     const mConcrete  = new THREE.MeshStandardMaterial({ color: '#ebe6d8', roughness: 0.86 })
@@ -5134,7 +5138,7 @@ export function buildHospitalWorld(rootScene) {
     const mLeafB     = new THREE.MeshStandardMaterial({ color: '#4b8634', roughness: 0.86 })
     const mPole      = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.45, metalness: 0.45 })
 
-    // Strict Y-Top Slab Helper: guarantees ZERO Z-fighting across all horizontal surfaces!
+    // Strict Y-Top Slab Helper -> ZERO Z-fighting across all horizontal layers!
     function addSlab(w, h, d, x, yTop, z, mat, parent = mvGrp) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)
       m.position.set(x, yTop - h * 0.5, z)
@@ -5251,69 +5255,77 @@ export function buildHospitalWorld(rootScene) {
     }
 
     // -------------------------------------------------------------------------
-    // LAYER 0 (y = -0.16): Extended Lush Sachse Meadow Base (never z-fights interior!)
+    // LAYER 0 (y = -0.16): Extended Lush Sachse Grass Base (never z-fights interior!)
     // -------------------------------------------------------------------------
     const baseGrass = new THREE.Mesh(new THREE.PlaneGeometry(380, 340), mGrass)
-    baseGrass.rotation.x = -Math.PI / 2; baseGrass.position.set(16, -0.16, -4); baseGrass.frustumCulled = false
+    baseGrass.rotation.x = -Math.PI / 2; baseGrass.position.set(22, -0.16, 8); baseGrass.frustumCulled = false
     mvGrp.add(baseGrass)
 
     // -------------------------------------------------------------------------
-    // LAYER 1 (yTop = 0.00): TRUE NORTH-UP STREET SKELETON (Non-Overlapping Segments!)
+    // LAYER 1 (yTop = 0.00): ORIENTED MEADOWVIEW / SACHSE STREET SKELETON
+    // +X = Straight out of Hospital Main Gate (Real North)
+    // +Z = To your RIGHT when stepping out (Real East -> Clearmeadow Ln!)
+    // -Z = To your LEFT when stepping out (Real West -> Harvest Bend Ln!)
     // -------------------------------------------------------------------------
-    // 1A) MEADOWVIEW LN (TRUE East-West bright concrete street: x in [-86..+46], z in [-71..-61])
-    addSlab(132.0, 0.14, 10.0, -20.0, 0.00, -66.0, mConcrete)
-    for (let jx = -80; jx <= 40; jx += 7.5) addSlab(0.09, 0.01, 9.6, jx, 0.008, -66.0, mJoint)
+    // 1A) MEADOWVIEW LN (Directly straight ahead of Hospital & Parking: x in [61.5..71.5], z in [-86..+49])
+    addSlab(10.0, 0.14, 135.0, 66.5, 0.00, -18.5, mConcrete)
+    for (let jz = -80; jz <= 44; jz += 7.5) addSlab(9.6, 0.01, 0.09, 66.5, 0.008, jz, mJoint)
     const westCul = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 0.14, 18), mConcrete)
-    westCul.position.set(-86.0, -0.07, -66.0); mvGrp.add(westCul)
+    westCul.position.set(66.5, -0.07, -86.0); mvGrp.add(westCul)
 
-    // 1B) CLEARMEADOW LN (TRUE North-South concrete street immediately East of Hospital: x in [46..56], z in [-112..+61])
-    addSlab(10.0, 0.14, 173.0, 51.0, 0.00, -25.5, mConcrete)
-    for (let jz = -104; jz <= 54; jz += 8.0) addSlab(9.6, 0.01, 0.09, 51.0, 0.008, jz, mJoint)
+    // 1B) CLEARMEADOW LN (T-junction to your RIGHT when walking out! z in [+49..+59], x in [-56..+118])
+    addSlab(174.0, 0.14, 10.0, 31.0, 0.00, 54.0, mConcrete)
+    for (let jx = -48; jx <= 110; jx += 8.0) addSlab(0.09, 0.01, 9.6, jx, 0.008, 54.0, mJoint)
 
-    // 1C) HARVEST BEND LN (Branching North from Meadowview Ln: x in [-24..-15], z in [-106..-71], curving east toward Clearmeadow!)
-    addSlab(9.0, 0.14, 35.0, -19.5, 0.00, -88.5, mConcrete)
-    addSlab(61.0, 0.14, 7.6, 15.5, 0.00, -102.2, mConcrete)
+    // 1C) HARVEST BEND LN (Branching forward +X on your LEFT -Z! z in [-29..-20], x in [71.5..108], curving right toward Clearmeadow!)
+    addSlab(36.5, 0.14, 9.0, 89.75, 0.00, -24.5, mConcrete)
+    addSlab(7.6, 0.14, 70.0, 104.2, 0.00, 14.0, mConcrete)
 
-    // 1D) CONCRETE SIDE ALLEY (Small alley East of Opposite House turning North along cedar fence: x in [11.5..17.0], z in [-98..-71])
-    addSlab(5.5, 0.14, 27.0, 14.25, 0.00, -84.5, mConcrete)
+    // 1D) CONCRETE SIDE ALLEY (Branching forward +X immediately RIGHT of Opposite House: z in [+11..+16.6], x in [71.5..100])
+    addSlab(28.5, 0.14, 5.6, 85.75, 0.00, 13.8, mConcrete)
 
-    // 1E) OUTER SACHSE STREETS: Canyon Crest Dr (North), Forest Ridge Trl (NW), Graystone Dr & Cody Ln (NE), Ranch Rd (South Diagonal)
-    addSlab(190.0, 0.14, 8.2, 4.0, 0.00, -116.1, mConcrete)     // Canyon Crest Dr (North)
-    addSlab(58.0, 0.08, 2.2, 12.0, 0.012, -109.2, mTrail)       // Canyon Crest Trail
-    addSlab(7.2, 0.14, 41.0, -56.0, 0.00, -91.5, mConcrete)     // Forest Ridge Trl (NW)
-    addSlab(7.2, 0.14, 102.0, 86.0, 0.00, -61.0, mConcrete)     // Graystone Dr (NE, behind Clearmeadow row)
-    addAngledRoad(86.0, -10.0, 118.0, -84.0, 7.4, 0.00, mConcrete, false) // Cody Ln (NE diagonal)
-    // Ranch Rd (Major southern boulevard: E-W x in [-108..+56] at z = 66, then diagonal SE to (132, 104))
-    addSlab(164.0, 0.14, 10.0, -26.0, 0.00, 66.0, mRanchRd)
-    addSlab(160.0, 0.015, 0.24, -26.0, 0.010, 66.0, mYellow)
-    addAngledRoad(56.0, 66.0, 132.0, 104.0, 10.0, 0.00, mRanchRd, true)
+    // 1E) OUTER SACHSE STREETS (100% consistent rotation!)
+    addSlab(8.2, 0.14, 190.0, 122.0, 0.00, 4.0, mConcrete)       // Canyon Crest Dr (Real North = +X)
+    addSlab(2.2, 0.08, 58.0, 114.5, 0.012, 10.0, mTrail)         // Canyon Crest Trail
+    addSlab(42.0, 0.14, 7.2, 92.5, 0.00, -56.0, mConcrete)       // Forest Ridge Trl (Real NW)
+    addSlab(104.0, 0.14, 7.2, 66.0, 0.00, 88.0, mConcrete)       // Graystone Dr (Real NE, behind Clearmeadow East row)
+    addAngledRoad(14.0, 88.0, 88.0, 120.0, 7.4, 0.00, mConcrete, false) // Cody Ln (Real NE diagonal)
+    // Ranch Rd (Major boulevard behind Hospital = Real South at x = -56, curving SE toward +Z!)
+    addSlab(10.0, 0.14, 152.0, -56.0, 0.00, -17.0, mRanchRd)
+    addSlab(0.24, 0.015, 148.0, -56.0, 0.010, -17.0, mYellow)
+    addAngledRoad(-56.0, 59.0, -96.0, 128.0, 10.0, 0.00, mRanchRd, true)
 
     // -------------------------------------------------------------------------
-    // LAYER 2 (yTop = 0.025): DARK ASPHALT HOSPITAL BACKROOM PARKING & CONNECTOR DRIVE
-    // Connects Hospital Main Gate Fountain (25.0, 3) -> Parking Lot -> straight North to Meadowview curb (z = -61)!
+    // LAYER 2 (yTop = 0.025): DARK ASPHALT HOSPITAL PARKING LOT & STRAIGHT DRIVE TO MEADOWVIEW!
+    // Step straight out of Main Gate (15, 3) -> Fountain & Parking Lot -> Straight out to Meadowview Ln!
     // -------------------------------------------------------------------------
-    addSlab(18.0, 0.12, 30.0, 29.0, 0.025, -24.0, mAsphalt)     // Hospital Parking Lot (x=20..38, z=-39..-9)
-    for (let pz = -36; pz <= -12; pz += 3.5) {
+    addSlab(18.0, 0.12, 34.0, 29.0, 0.025, 22.0, mAsphalt)       // Main Parking Lot right beside Main Gate (x=20..38, z=5..39)
+    for (let pz = 8; pz <= 36; pz += 3.5) {
       addSlab(4.2, 0.012, 0.14, 22.8, 0.036, pz, mStripe)
       addSlab(4.2, 0.012, 0.14, 35.2, 0.036, pz, mStripe)
     }
-    addSlab(7.0, 0.12, 14.0, 25.0, 0.025, -3.5, mAsphalt)       // Fountain to Parking
-    addSlab(6.8, 0.12, 23.0, 33.0, 0.025, -49.5, mAsphalt)      // Parking straight North to Meadowview curb!
-    addSlab(17.0, 0.12, 6.8, 37.5, 0.025, 3.0, mAsphalt)        // Fountain East drop-off link to Clearmeadow curb!
+    // Straight Asphalt Drive going out from Parking Lot -> straight East (+X) to Meadowview Ln curb (x = 61.5, z = 31.5)!
+    addSlab(25.5, 0.12, 7.0, 48.75, 0.025, 31.5, mAsphalt)
+    // Short South Drop-off spur from Parking Lot straight onto Clearmeadow Ln curb (z = 49)!
+    addSlab(6.8, 0.12, 12.0, 29.0, 0.025, 43.0, mAsphalt)
 
     // -------------------------------------------------------------------------
     // LAYER 3 (yTop = 0.045): SEGMENTED SIDEWALKS & CURBS (Never pierce road intersections!)
     // -------------------------------------------------------------------------
-    addSlab(108.0, 0.10, 1.8, -24.6, 0.045, -59.0, mWalk)       // Meadowview South Sidewalk (West, Hero & East Houses)
-    addSlab(9.2, 0.10, 1.8, 41.2, 0.045, -59.0, mWalk)          // Short stretch to Clearmeadow corner
-    addSlab(108.0, 0.12, 0.32, -24.6, 0.048, -60.85, mCurb)
-    addSlab(56.0, 0.10, 1.8, -52.5, 0.045, -73.0, mWalk)        // Meadowview North Sidewalk (West of Harvest Bend)
-    addSlab(26.0, 0.10, 1.8, -1.8, 0.045, -73.0, mWalk)         // In front of Opposite AC-Side House
-    addSlab(28.5, 0.10, 1.8, 31.5, 0.045, -73.0, mWalk)         // Along long cedar fence to Clearmeadow
-    addSlab(26.0, 0.12, 0.32, -1.8, 0.048, -71.15, mCurb)
-    addSlab(28.5, 0.12, 0.32, 31.5, 0.048, -71.15, mCurb)
-    addSlab(1.8, 0.10, 160.0, 58.0, 0.045, -26.0, mWalk)        // Clearmeadow East Sidewalk
-    addSlab(0.32, 0.12, 160.0, 56.15, 0.048, -26.0, mCurb)
+    // Meadowview West/Hospital Sidewalk (x = 59.0, split cleanly around Asphalt Drive at z = 28..35)
+    addSlab(1.8, 0.10, 108.0, 59.0, 0.045, -26.0, mWalk)         // Front of 2F Porch House, Hero House & Rustic Stone House
+    addSlab(1.8, 0.10, 12.8, 59.0, 0.045, 41.6, mWalk)           // Leading right to Clearmeadow corner!
+    addSlab(0.32, 0.12, 108.0, 61.35, 0.048, -26.0, mCurb)
+    addSlab(0.32, 0.12, 12.8, 61.35, 0.048, 41.6, mCurb)
+    // Meadowview Opposite/East Sidewalk (x = 74.0, split cleanly around Harvest Bend z=-29..-20 & Side Alley z=11..16.6)
+    addSlab(1.8, 0.10, 54.0, 74.0, 0.045, -56.5, mWalk)          // Left of Harvest Bend
+    addSlab(1.8, 0.10, 30.0, 74.0, 0.045, -4.5, mWalk)           // Front of Opposite AC-Side House
+    addSlab(1.8, 0.10, 30.5, 74.0, 0.045, 32.5, mWalk)           // Along long cedar fence to Clearmeadow!
+    addSlab(0.32, 0.12, 30.0, 71.65, 0.048, -4.5, mCurb)
+    addSlab(0.32, 0.12, 30.5, 71.65, 0.048, 32.5, mCurb)
+    // Clearmeadow Far/East Sidewalk (z = 60.8, facing Red-Roof Church & residential row!)
+    addSlab(164.0, 0.10, 1.8, 31.0, 0.045, 60.8, mWalk)
+    addSlab(164.0, 0.12, 0.32, 31.0, 0.048, 59.15, mCurb)
 
     // -------------------------------------------------------------------------
     // LAYER 4 (yTop = 0.058): HOSPITAL MAIN GATE PLAZA & FOUNTAIN ROUNDABOUT (25.0, 3.0)
@@ -5330,138 +5342,156 @@ export function buildHospitalWorld(rootScene) {
     const rbtBowl = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.45, 0.34, 14), mWhiteTrim)
     rbtBowl.position.set(25.0, 1.25, 3.0); mvGrp.add(rbtBowl)
 
-    // Backroom Garden Walkway from Hero House backyard -> East along North Hospital wall -> Parking & Fountain!
-    addSlab(24.0, 0.09, 2.4, 10.5, 0.050, -45.8, mWalk)
-    addCozyTree(19.5, 13.0, 0.98, false, false)
-    addCozyTree(19.5, -7.2, 0.92, false, true)
-    addCozyTree(35.0, 14.0, 1.05, false, true)
-    addCozyTree(34.0, 32.0, 1.12, false, false)
+    // Backroom Garden Walkway straight from Fountain Plaza (28, 3) -> Hero House backyard -> Parking & Meadowview!
+    addSlab(12.0, 0.09, 2.4, 34.5, 0.050, 3.0, mWalk)
+    addCozyTree(19.5, -7.5, 0.98, false, false)
+    addCozyTree(33.5, -9.5, 1.02, false, true)
+    addCozyTree(19.5, 42.0, 1.05, false, true)
 
     // -------------------------------------------------------------------------
-    // SIGNATURE STREET VIEW ARCHITECTURE ALONG MEADOWVIEW LN (ZERO HOUSE NUMBERS!)
+    // HERO STREET VIEW FACADES ALONG MEADOWVIEW LN (ZERO HOUSE NUMBERS!)
+    // Exact order from LEFT (-Z, Harvest Bend) -> CENTER -> RIGHT (+Z, Clearmeadow)!
     // -------------------------------------------------------------------------
     const townHomeClickables = []
 
-    // A) CENTER HERO HOUSE (Backroom Sanctuary Gateway — x = 0.0, z = -52.0, facing NORTH -Z onto Meadowview Ln!)
-    const heroHouse = new THREE.Group(); heroHouse.position.set(0.0, 0, -52.0); heroHouse.rotation.y = Math.PI
-    const hhBody = new THREE.Mesh(new THREE.BoxGeometry(15.2, 3.6, 10.2), mBrickA); hhBody.position.set(0, 1.8, 0)
-    const hhBase = new THREE.Mesh(new THREE.BoxGeometry(15.32, 0.95, 0.25), mLimestone); hhBase.position.set(0, 0.48, 5.06)
-    const hhStoneBay = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.62, 0.34), mLimestone); hhStoneBay.position.set(-0.8, 1.81, 5.08)
-    const hhTrim = new THREE.Mesh(new THREE.BoxGeometry(7.32, 0.28, 0.40), mBrickB); hhTrim.position.set(-0.8, 3.48, 5.12)
-    const hhPorchBox = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.6, 1.4), mLimestone); hhPorchBox.position.set(0.9, 1.8, 5.6)
-    const hhPorchVoid = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.85, 1.1), mDarkWood); hhPorchVoid.position.set(0.9, 1.42, 5.82)
-    const hhPorchRoof = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.7, 4), mRoofGray); hhPorchRoof.position.set(0.9, 4.45, 5.6); hhPorchRoof.rotation.y = Math.PI / 4
+    // A) CENTER HERO HOUSE (Backroom Sanctuary Gateway — x = 46.5, z = -2.0, facing +X onto Meadowview Ln!)
+    const heroHouse = new THREE.Group(); heroHouse.position.set(46.5, 0, -2.0); heroHouse.rotation.y = Math.PI * 0.5
+    // Local +Z faces +X (Meadowview Ln); local +X faces -Z (Left/West toward 2F Porch House)!
+    const hhBody = new THREE.Mesh(new THREE.BoxGeometry(15.2, 3.6, 10.6), mBrickA); hhBody.position.set(0, 1.8, 0)
+    const hhBase = new THREE.Mesh(new THREE.BoxGeometry(15.32, 0.95, 0.25), mLimestone); hhBase.position.set(0, 0.48, 5.26)
+    const hhStoneBay = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.62, 0.34), mLimestone); hhStoneBay.position.set(-0.8, 1.81, 5.28)
+    const hhTrim = new THREE.Mesh(new THREE.BoxGeometry(7.32, 0.28, 0.40), mBrickB); hhTrim.position.set(-0.8, 3.48, 5.32)
+    const hhPorchBox = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.6, 1.4), mLimestone); hhPorchBox.position.set(0.9, 1.8, 5.8)
+    const hhPorchVoid = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.85, 1.1), mDarkWood); hhPorchVoid.position.set(0.9, 1.42, 6.02)
+    const hhPorchRoof = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.7, 4), mRoofGray); hhPorchRoof.position.set(0.9, 4.45, 5.8); hhPorchRoof.rotation.y = Math.PI / 4
     const hhRoofMain = new THREE.Mesh(new THREE.ConeGeometry(11.8, 3.3, 4), mRoofGray); hhRoofMain.position.set(0, 5.25, 0.1); hhRoofMain.rotation.y = Math.PI / 4
     const hhRoofRear = new THREE.Mesh(new THREE.ConeGeometry(7.0, 2.5, 4), mRoofWarm); hhRoofRear.position.set(2.5, 5.85, -2.0); hhRoofRear.rotation.y = Math.PI / 4
     ;[-2.45, 4.35, -5.65].forEach((wx) => {
-      const wFrm = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.25, 0.16), mDarkWood); wFrm.position.set(wx, 1.95, 5.24)
-      const wGls = new THREE.Mesh(new THREE.BoxGeometry(1.92, 2.02, 0.18), mWindow); wGls.position.set(wx, 1.95, 5.26)
+      const wFrm = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.25, 0.16), mDarkWood); wFrm.position.set(wx, 1.95, 5.44)
+      const wGls = new THREE.Mesh(new THREE.BoxGeometry(1.92, 2.02, 0.18), mWindow); wGls.position.set(wx, 1.95, 5.46)
       heroHouse.add(wFrm, wGls)
     })
-    const hhLamp = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.22), mShutter); hhLamp.position.set(2.25, 2.15, 6.35)
-    const hhBed = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.36, 1.4), mStoneRing); hhBed.position.set(0, 0.18, 5.95)
+    const hhLamp = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.22), mShutter); hhLamp.position.set(2.25, 2.15, 6.55)
+    const hhBed = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.36, 1.4), mStoneRing); hhBed.position.set(0, 0.18, 6.15)
     heroHouse.add(hhBody, hhBase, hhStoneBay, hhTrim, hhPorchBox, hhPorchVoid, hhPorchRoof, hhRoofMain, hhRoofRear, hhLamp, hhBed)
     hhBody.userData = { townHomeStub: true }; townHomeClickables.push(hhBody)
     mvGrp.add(heroHouse)
-    addSlab(1.8, 0.24, 1.4, -0.9, 0.24, -57.9, mWalk)
-    addSlab(1.8, 0.18, 1.4, -0.9, 0.16, -58.9, mWalk)
-    addSlab(1.8, 0.12, 1.4, -0.9, 0.09, -59.8, mWalk)
-    addSlab(1.8, 0.10, 2.2, -0.9, 0.048, -60.1, mWalk)
-    addCozyTree(4.6, -57.4, 1.04, true, false)
-    addCozyTree(-5.2, -57.4, 1.12, true, true)
-    ;[-2.8, 1.8, 6.2].forEach((sx) => addShrub(sx, -56.4, 0.52))
-    addCedarFence(-9.0, -46.2, -2.5, -46.2)
-    addCedarFence(2.5, -46.2, 9.5, -46.2)
+    // 3-Step Front Walkway straight across sidewalk to Meadowview curb (x = 61.5)
+    addSlab(1.8, 0.24, 1.7, 54.0, 0.24, -2.9, mWalk)
+    addSlab(1.8, 0.18, 1.7, 55.2, 0.16, -2.9, mWalk)
+    addSlab(1.8, 0.12, 1.7, 56.4, 0.09, -2.9, mWalk)
+    addSlab(4.6, 0.10, 1.7, 59.2, 0.048, -2.9, mWalk)
+    // Two signature front shade trees with white stone rings
+    addCozyTree(55.4, 2.8, 1.06, true, false)
+    addCozyTree(55.4, -7.2, 1.14, true, true)
+    ;[-5.2, -0.4, 4.2].forEach((sz) => addShrub(53.0, sz, 0.52))
+    // Cedar fence behind Hero House with open garden backroom entry to Fountain Plaza!
+    addCedarFence(40.0, -10.5, 40.0, 0.8)
+    addCedarFence(40.0, 5.2, 40.0, 8.0)
 
-    // B) WEST NEIGHBOR (2-Story Twin-Gable Brick + White Column Porch! x = -19.0, z = -52.0)
-    const westHouse = new THREE.Group(); westHouse.position.set(-19.0, 0, -52.0); westHouse.rotation.y = Math.PI
-    const wh1 = new THREE.Mesh(new THREE.BoxGeometry(14.8, 3.5, 10.4), mBrickB); wh1.position.set(0, 1.75, 0)
-    const wh2 = new THREE.Mesh(new THREE.BoxGeometry(13.8, 3.1, 9.4), mBrickB); wh2.position.set(0, 5.05, -0.3)
+    // B) LEFT NEIGHBOR (-Z = Real West — 2-Story Twin-Gable Brick + White Column Porch! x = 46.5, z = -22.0)
+    const westHouse = new THREE.Group(); westHouse.position.set(46.5, 0, -22.0); westHouse.rotation.y = Math.PI * 0.5
+    const wh1 = new THREE.Mesh(new THREE.BoxGeometry(14.8, 3.5, 10.6), mBrickB); wh1.position.set(0, 1.75, 0)
+    const wh2 = new THREE.Mesh(new THREE.BoxGeometry(13.8, 3.1, 9.6), mBrickB); wh2.position.set(0, 5.05, -0.3)
     const whRoof = new THREE.Mesh(new THREE.ConeGeometry(11.4, 3.1, 4), mRoofWarm); whRoof.position.set(0, 8.15, -0.3); whRoof.rotation.y = Math.PI / 4
     ;[-3.6, 3.6].forEach((gx) => {
-      const gb = new THREE.Mesh(new THREE.ConeGeometry(3.4, 2.3, 4), mBrickB); gb.position.set(gx, 7.6, 4.1); gb.rotation.y = Math.PI / 4
-      const vent = new THREE.Mesh(new THREE.CircleGeometry(0.42, 10, 0, Math.PI), mWhiteTrim); vent.position.set(gx, 7.35, 5.85)
-      const w2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.65, 0.18), mWindow); w2.position.set(gx, 5.15, 4.48)
-      const shL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.68, 0.16), mShutter); shL.position.set(gx - 1.38, 5.15, 4.48)
-      const shR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.68, 0.16), mShutter); shR.position.set(gx + 1.38, 5.15, 4.48)
+      const gb = new THREE.Mesh(new THREE.ConeGeometry(3.4, 2.3, 4), mBrickB); gb.position.set(gx, 7.6, 4.2); gb.rotation.y = Math.PI / 4
+      const vent = new THREE.Mesh(new THREE.CircleGeometry(0.42, 10, 0, Math.PI), mWhiteTrim); vent.position.set(gx, 7.35, 5.95)
+      const w2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.65, 0.18), mWindow); w2.position.set(gx, 5.15, 4.58)
+      const shL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.68, 0.16), mShutter); shL.position.set(gx - 1.38, 5.15, 4.58)
+      const shR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.68, 0.16), mShutter); shR.position.set(gx + 1.38, 5.15, 4.58)
       westHouse.add(gb, vent, w2, shL, shR)
     })
-    const whPorchRoof = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.42, 3.0), mWhiteTrim); whPorchRoof.position.set(0.6, 3.45, 6.2)
-    const whPorchDeck = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.35, 2.9), mWalk); whPorchDeck.position.set(0.6, 0.18, 6.2)
+    const whPorchRoof = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.42, 3.0), mWhiteTrim); whPorchRoof.position.set(0.6, 3.45, 6.4)
+    const whPorchDeck = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.35, 2.9), mWalk); whPorchDeck.position.set(0.6, 0.18, 6.4)
     ;[-4.1, -1.0, 2.1, 5.2].forEach((cx) => {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.1, 0.32), mWhiteTrim); col.position.set(cx, 1.8, 7.45); westHouse.add(col)
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.1, 0.32), mWhiteTrim); col.position.set(cx, 1.8, 7.65); westHouse.add(col)
     })
-    const whRail = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.72, 0.16), mWhiteTrim); whRail.position.set(2.2, 0.72, 7.45)
-    const whDoor = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.55, 0.2), mDarkWood); whDoor.position.set(-1.2, 1.45, 5.26)
+    const whRail = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.72, 0.16), mWhiteTrim); whRail.position.set(2.2, 0.72, 7.65)
+    const whDoor = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.55, 0.2), mDarkWood); whDoor.position.set(-1.2, 1.45, 5.36)
     westHouse.add(wh1, wh2, whRoof, whPorchRoof, whPorchDeck, whRail, whDoor)
     wh1.userData = { townHomeStub: true }; townHomeClickables.push(wh1)
     mvGrp.add(westHouse)
-    addSlab(1.6, 0.10, 4.2, -17.8, 0.048, -58.5, mWalk)
-    addCozyTree(-27.8, -57.2, 1.12, false, false)
-    addParkedCar(-22.5, -62.4, Math.PI * 0.5, '#1e293b', true)
-    addParkedCar(-8.5, -62.4, Math.PI * 0.5, '#cbd5e1', false)
+    addSlab(5.8, 0.10, 1.6, 56.4, 0.048, -20.8, mWalk)
+    addCozyTree(55.2, -30.5, 1.12, false, false)
+    // Parked Black SUV & Silver Sedan along Meadowview West Curb!
+    addParkedCar(62.8, -24.5, 0, '#1e293b', true)
+    addParkedCar(62.8, -9.5, 0, '#cbd5e1', false)
 
-    // C) EAST NEIGHBOR (1-Story Brick & Rustic Tan Stone! x = +19.0, z = -52.0) + SHARED DOUBLE MAILBOX
-    const eastHouse = new THREE.Group(); eastHouse.position.set(19.0, 0, -52.0); eastHouse.rotation.y = Math.PI
-    const ehBody = new THREE.Mesh(new THREE.BoxGeometry(14.0, 3.6, 10.2), mBrickC); ehBody.position.set(0, 1.8, 0)
-    const ehStone = new THREE.Mesh(new THREE.BoxGeometry(8.2, 3.62, 0.32), mRusticStn); ehStone.position.set(-0.4, 1.81, 5.06)
+    // C) RIGHT NEIGHBOR (+Z = Real East toward Clearmeadow! 1-Story Brick & Rustic Stone + Double Mailbox! x = 46.5, z = +17.5)
+    const eastHouse = new THREE.Group(); eastHouse.position.set(46.5, 0, 17.5); eastHouse.rotation.y = Math.PI * 0.5
+    const ehBody = new THREE.Mesh(new THREE.BoxGeometry(14.0, 3.6, 10.6), mBrickC); ehBody.position.set(0, 1.8, 0)
+    const ehStone = new THREE.Mesh(new THREE.BoxGeometry(8.2, 3.62, 0.32), mRusticStn); ehStone.position.set(-0.4, 1.81, 5.26)
     const ehRoof = new THREE.Mesh(new THREE.ConeGeometry(11.2, 3.1, 4), mRoofGray); ehRoof.position.set(0, 5.15, 0); ehRoof.rotation.y = Math.PI / 4
-    const ehDoor = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.7, 0.3), mDarkWood); ehDoor.position.set(-1.6, 1.35, 5.16)
-    const ehWin = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.1, 0.18), mWindow); ehWin.position.set(2.2, 1.9, 5.22)
+    const ehDoor = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.7, 0.3), mDarkWood); ehDoor.position.set(-1.6, 1.35, 5.36)
+    const ehWin = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.1, 0.18), mWindow); ehWin.position.set(2.2, 1.9, 5.42)
     eastHouse.add(ehBody, ehStone, ehRoof, ehDoor, ehWin)
     ehBody.userData = { townHomeStub: true }; townHomeClickables.push(ehBody)
     mvGrp.add(eastHouse)
-    addSlab(1.5, 0.10, 4.4, 20.6, 0.048, -58.6, mWalk)
-    addCozyTree(14.8, -57.2, 1.04, true, true)
-    addDoubleMailbox(9.4, -60.3, Math.PI)
-    addCedarFence(27.2, -57.5, 27.2, -44.0)
+    addSlab(6.0, 0.10, 1.5, 56.2, 0.048, 19.0, mWalk)
+    addCozyTree(55.2, 13.5, 1.04, true, true)
+    // Shared Brick-Arch Limestone Double Mailbox right on curb between Hero House & Right Neighbor!
+    addDoubleMailbox(60.4, 7.6, Math.PI * 0.5)
+    addCedarFence(39.8, 9.5, 39.8, 25.8)
+    addCedarFence(39.8, 25.8, 54.0, 25.8)
 
-    // D) DIRECT OPPOSITE HOUSE (Long Brick Side Wall + Cream Siding + 2 AC Units! x = 0.0, z = -83.5)
-    const oppHouse = new THREE.Group(); oppHouse.position.set(0.0, 0, -83.5)
-    const ohBody = new THREE.Mesh(new THREE.BoxGeometry(16.5, 3.8, 11.4), mBrickA); ohBody.position.set(0, 1.9, 0)
-    const ohUp = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.4, 10.2), mCreamSid); ohUp.position.set(-2.2, 5.0, 0.2)
-    const ohRoof = new THREE.Mesh(new THREE.ConeGeometry(12.0, 3.2, 4), mRoofGray); ohRoof.position.set(-1.0, 7.6, 0); ohRoof.rotation.y = Math.PI / 4
-    ;[-2.4, 2.2].forEach((wx) => {
-      const sw = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.45, 0.16), mWindow); sw.position.set(wx, 2.15, 5.74); oppHouse.add(sw)
+    // -------------------------------------------------------------------------
+    // OPPOSITE SIDE OF MEADOWVIEW LN (x = 85..89, facing -X toward Hospital!)
+    // -------------------------------------------------------------------------
+    // D) DIRECT OPPOSITE HOUSE (Long Brick Side Wall + Upper Cream Siding + 2 Gray AC Units! x = 86.5, z = -2.0)
+    const oppHouse = new THREE.Group(); oppHouse.position.set(86.5, 0, -2.0)
+    const ohBody = new THREE.Mesh(new THREE.BoxGeometry(11.6, 3.8, 16.5), mBrickA); ohBody.position.set(0, 1.9, 0)
+    const ohUp = new THREE.Mesh(new THREE.BoxGeometry(10.2, 2.4, 9.6), mCreamSid); ohUp.position.set(0.2, 5.0, -2.2)
+    const ohRoof = new THREE.Mesh(new THREE.ConeGeometry(12.0, 3.2, 4), mRoofGray); ohRoof.position.set(0, 7.6, -1.0); ohRoof.rotation.y = Math.PI / 4
+    ;[-2.4, 2.2].forEach((wz) => {
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.45, 0.95), mWindow); sw.position.set(-5.84, 2.15, wz); oppHouse.add(sw)
     })
-    const ac1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.12, 0.95), mAcMetal); ac1.position.set(-0.5, 0.56, 6.25)
-    const ac2 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.88, 0.76), mAcMetal); ac2.position.set(0.65, 0.44, 6.20)
+    const ac1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.12, 0.95), mAcMetal); ac1.position.set(-6.35, 0.56, -0.5)
+    const ac2 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.88, 0.76), mAcMetal); ac2.position.set(-6.30, 0.44, 0.65)
     oppHouse.add(ohBody, ohUp, ohRoof, ac1, ac2)
     ohBody.userData = { townHomeStub: true }; townHomeClickables.push(ohBody)
     mvGrp.add(oppHouse)
-    addCedarFence(10.6, -96.0, 10.6, -77.5)
-    addCedarFence(18.2, -96.0, 18.2, -75.5)
-    addCedarFence(18.2, -75.5, 44.5, -75.5)
-    addCozyTree(26.0, -82.0, 1.12, false, false)
-    addCozyTree(36.0, -84.0, 1.05, false, true)
-    addCozyTree(-10.5, -80.5, 1.16, false, false)
+    // Concrete Side Alley (+Z = 13.8) bordered by LONG BROWN CEDAR FENCE running RIGHT (+Z) all the way to Clearmeadow Ln!
+    addCedarFence(80.0, 10.2, 100.0, 10.2)
+    addCedarFence(77.2, 17.5, 100.0, 17.5)
+    addCedarFence(77.2, 17.5, 77.2, 46.0)
+    addCozyTree(83.5, 26.0, 1.12, false, false)
+    addCozyTree(85.0, 37.5, 1.05, false, true)
+    addCozyTree(82.0, -12.5, 1.16, false, false)
 
-    // E) HARVEST BEND LN T-INTERSECTION (NW Corner: Blue Signs + STOP + 3-Gable Corner House; NE Corner: Fire Hydrant!)
-    addFireHydrant(-13.8, -72.2)
-    addBlueStreetSign(-26.0, -72.6, 'Harvest Bend Ln', 'Meadowview Ln', true, 0)
+    // E) HARVEST BEND LN T-INTERSECTION (TO YOUR LEFT -Z! Hydrant on near-left corner, Blue Signs + STOP + 3-Gable Corner House on far-left!)
+    addFireHydrant(72.6, -18.8)
+    addBlueStreetSign(73.2, -31.0, 'Harvest Bend Ln', 'Meadowview Ln', true, 0)
     const hbPole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.2, 8), mPole)
-    hbPole.position.set(-27.6, 3.1, -74.0); mvGrp.add(hbPole)
+    hbPole.position.set(74.8, 3.1, -32.6); mvGrp.add(hbPole)
 
-    const cornerHouse = new THREE.Group(); cornerHouse.position.set(-35.5, 0, -84.5)
+    const cornerHouse = new THREE.Group(); cornerHouse.position.set(89.0, 0, -40.5); cornerHouse.rotation.y = -Math.PI * 0.5
     const ch1 = new THREE.Mesh(new THREE.BoxGeometry(15.0, 3.6, 11.2), mBrickC); ch1.position.set(0, 1.8, 0)
-    const chStone = new THREE.Mesh(new THREE.BoxGeometry(9.6, 3.64, 0.34), mRusticStn); chStone.position.set(0.5, 1.82, 5.56)
-    const ch2 = new THREE.Mesh(new THREE.BoxGeometry(9.4, 3.0, 8.6), mBrickC); ch2.position.set(-0.5, 5.0, -0.4)
+    const chStone = new THREE.Mesh(new THREE.BoxGeometry(9.6, 3.64, 0.34), mRusticStn); chStone.position.set(-0.5, 1.82, 5.56)
+    const ch2 = new THREE.Mesh(new THREE.BoxGeometry(9.4, 3.0, 8.6), mBrickC); ch2.position.set(0.5, 5.0, -0.4)
     const chRoofMain = new THREE.Mesh(new THREE.ConeGeometry(10.6, 3.2, 4), mRoofGray); chRoofMain.position.set(0, 8.0, -0.4); chRoofMain.rotation.y = Math.PI / 4
-    ;[[-5.2, 4.4, 4.0, 2.9], [0.2, 7.2, 4.0, 2.8], [5.4, 4.3, 3.8, 2.7]].forEach(([gx, gy, gz, rad]) => {
+    ;[[-5.2, 4.4, 4.0, 2.9], [-0.2, 7.2, 4.0, 2.8], [5.4, 4.3, 3.8, 2.7]].forEach(([gx, gy, gz, rad]) => {
       const gbl = new THREE.Mesh(new THREE.ConeGeometry(rad, 2.2, 4), mBrickC); gbl.position.set(gx, gy, gz); gbl.rotation.y = Math.PI / 4
       cornerHouse.add(gbl)
     })
-    const chEntry = new THREE.Mesh(new THREE.BoxGeometry(1.85, 2.75, 0.36), mDarkWood); chEntry.position.set(0.5, 1.38, 5.66)
-    const chUpWin = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.45, 0.2), mWindow); chUpWin.position.set(0.5, 5.3, 3.98)
+    const chEntry = new THREE.Mesh(new THREE.BoxGeometry(1.85, 2.75, 0.36), mDarkWood); chEntry.position.set(-0.5, 1.38, 5.66)
+    const chUpWin = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.45, 0.2), mWindow); chUpWin.position.set(-0.5, 5.3, 3.98)
     cornerHouse.add(ch1, chStone, ch2, chRoofMain, chEntry, chUpWin)
     ch1.userData = { townHomeStub: true }; townHomeClickables.push(ch1)
     mvGrp.add(cornerHouse)
-    addCedarFence(-25.8, -98.0, -25.8, -79.0)
-    addCozyTree(-29.2, -77.5, 1.15, true, false)
+    addCedarFence(81.5, -31.8, 102.0, -31.8)
+    addCozyTree(79.5, -34.5, 1.15, true, false)
 
-    // F) CLEARMEADOW LN T-INTERSECTION & RED-ROOF COMMUNITY CHURCH IN EAST RESIDENTIAL ROW (facing WEST -X, ZERO house #!)
-    addBlueStreetSign(44.6, -59.5, 'Meadowview Ln', 'Clearmeadow Ln', true, Math.PI * 0.5)
-    const chapelGrp = new THREE.Group(); chapelGrp.position.set(66.5, 0, -10.0); chapelGrp.rotation.y = -Math.PI * 0.5
+    // F) CLEARMEADOW LN T-INTERSECTION (TO YOUR RIGHT +Z!) — EXACT MATCH TO STREET VIEW PHOTO!
+    // Blue "Meadowview Ln / Clearmeadow Ln" + Red STOP sign sits right on the NEAR-RIGHT corner (60.2, 48.0)!
+    addBlueStreetSign(60.2, 47.8, 'Meadowview Ln', 'Clearmeadow Ln', true, Math.PI)
+    addCozyTree(55.5, 44.5, 1.15, false, false)
+    addCozyTree(48.0, 44.8, 1.05, false, true)
+    // Passing silver SUV on Clearmeadow Ln (seen in Street View photo)
+    addParkedCar(67.5, 54.5, Math.PI * 0.5, '#94a3b8', true)
+
+    // RED-ROOF COMMUNITY CHURCH ON EAST SIDE OF CLEARMEADOW LN (z = +70.5, facing -Z = Real West onto Clearmeadow Ln, between N & S brick houses!)
+    const chapelGrp = new THREE.Group(); chapelGrp.position.set(16.0, 0, 70.5); chapelGrp.rotation.y = Math.PI
     const cpHall = new THREE.Mesh(new THREE.BoxGeometry(11.6, 4.6, 13.6), mCreamSid); cpHall.position.y = 2.3
     const cpRoof = new THREE.Mesh(new THREE.ConeGeometry(9.8, 3.6, 4), mRoofRed); cpRoof.position.y = 6.4; cpRoof.rotation.y = Math.PI / 4
     const cpSteep = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.4, 2.2), mCreamSid); cpSteep.position.set(0, 7.6, 4.2)
@@ -5471,8 +5501,8 @@ export function buildHospitalWorld(rootScene) {
     cpSign.position.set(-3.4, 1.2, 8.6)
     chapelGrp.add(cpHall, cpRoof, cpSteep, cpSpire, cpDoor, cpSign)
     mvGrp.add(chapelGrp)
-    addSlab(8.5, 0.09, 3.0, 62.2, 0.048, -10.0, mWalk)
-    addSlab(8.5, 0.08, 4.2, 62.2, 0.042, -14.2, mWalk)
+    addSlab(3.0, 0.09, 8.5, 16.0, 0.048, 65.5, mWalk)  // Front walk straight to Clearmeadow sidewalk
+    addSlab(4.2, 0.08, 8.5, 20.2, 0.042, 65.5, mWalk)  // Driveway to Clearmeadow curb
 
     // -------------------------------------------------------------------------
     // VARIED WOODBRIDGE NEIGHBORHOOD HOMES (Outer Blocks — ZERO HOUSE NUMBERS!)
@@ -5501,56 +5531,58 @@ export function buildHospitalWorld(rootScene) {
       mvGrp.add(hg)
     }
     ;[
-      [-40, -52, Math.PI, 1], [-62, -52, Math.PI, 2], [-72, -82, 0, 3], [-42, -104, 0, 4],
-      [-6, -126, 0, 5], [18, -126, 0, 6], [38, -126, 0, 7], [30, -88, 0, 8],
-      [66.5, -48, -Math.PI * 0.5, 9], [66.5, -30, -Math.PI * 0.5, 10],
-      [66.5, 10, -Math.PI * 0.5, 11], [66.5, 28, -Math.PI * 0.5, 12], [66.5, 46, -Math.PI * 0.5, 13],
-      [70, -76, -Math.PI * 0.5, 14], [70, -96, -Math.PI * 0.5, 15], [98, -56, -Math.PI * 0.5, 16],
+      // Meadowview Left (-Z) extension
+      [46.5, -44, Math.PI * 0.5, 1], [46.5, -64, Math.PI * 0.5, 2], [86, -68, -Math.PI * 0.5, 3],
+      // Forward (+X) blocks along Harvest Bend & Canyon Crest
+      [134, -22, -Math.PI * 0.5, 4], [134, 4, -Math.PI * 0.5, 5], [134, 30, -Math.PI * 0.5, 6], [92, 32, -Math.PI * 0.5, 7],
+      // East (+Z) side of Clearmeadow Ln — flanking the Red-Roof Church on BOTH sides + visible straight ahead at T-junction!
+      [-28, 70.5, Math.PI, 8], [-6, 70.5, Math.PI, 9],
+      [38, 70.5, Math.PI, 10], [64, 70.5, Math.PI, 11], [86, 70.5, Math.PI, 12],
+      // Graystone Dr NE blocks
+      [56, 102, Math.PI, 13], [80, 102, Math.PI, 14],
     ].forEach(([hx, hz, ry, sd]) => addWoodbridgeHome(hx, hz, ry, sd))
 
     // -------------------------------------------------------------------------
-    // OUTER SACHSE LANDMARKS (Exact Google Map Quadrants!)
+    // OUTER SACHSE LANDMARKS (100% Consistent Orientation!)
     // -------------------------------------------------------------------------
-    // 1) WOODBRIDGE POOL / BULLETIN BOARD 1 (North-East: x = 98, z = -94)
-    const poolGrp = new THREE.Group(); poolGrp.position.set(98, 0, -94)
-    addSlab(22, 0.14, 16, 0, 0.06, 0, mWalk, poolGrp)
-    addSlab(15, 0.16, 9.2, -1.2, 0.08, 0, mPoolWater, poolGrp)
-    const pPav = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.2, 5.2), mCreamSid); pPav.position.set(7.6, 1.6, -4.0)
-    const pRf = new THREE.Mesh(new THREE.ConeGeometry(4.2, 1.8, 4), new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.6 })); pRf.position.set(7.6, 4.1, -4.0); pRf.rotation.y = Math.PI / 4
+    // 1) WOODBRIDGE POOL / BULLETIN BOARD 1 (Real NE -> Forward-Right: x = 104, z = 96)
+    const poolGrp = new THREE.Group(); poolGrp.position.set(104, 0, 96)
+    addSlab(16, 0.14, 22, 0, 0.06, 0, mWalk, poolGrp)
+    addSlab(9.2, 0.16, 15, 0, 0.08, -1.2, mPoolWater, poolGrp)
+    const pPav = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.2, 5.2), mCreamSid); pPav.position.set(-4.0, 1.6, 7.6)
+    const pRf = new THREE.Mesh(new THREE.ConeGeometry(4.2, 1.8, 4), new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.6 })); pRf.position.set(-4.0, 4.1, 7.6); pRf.rotation.y = Math.PI / 4
     const pSign = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.1, 0.16), new THREE.MeshBasicMaterial({ map: makeSignTexture('Woodbridge Pool', 'Bulletin Board 1', '#0369a1', '#ffffff') }))
-    pSign.position.set(-2, 2.2, 7.6)
+    pSign.position.set(-7.6, 2.2, -2); pSign.rotation.y = -Math.PI * 0.5
     poolGrp.add(pPav, pRf, pSign); mvGrp.add(poolGrp)
 
-    // 2) WOODBRIDGE MONTESSORI ACADEMY OF SACHSE (South across Ranch Rd: x = 16, z = 86)
-    const montGrp = new THREE.Group(); montGrp.position.set(16, 0, 86)
-    const mBody = new THREE.Mesh(new THREE.BoxGeometry(21, 4.2, 12), new THREE.MeshStandardMaterial({ color: '#fef9c3', roughness: 0.78 })); mBody.position.y = 2.1
-    const mRf = new THREE.Mesh(new THREE.BoxGeometry(21.8, 1.0, 12.8), mRoofAmber); mRf.position.y = 4.7
-    addSlab(10, 0.10, 7, 16, 0.05, 1, mParkGrass, montGrp)
+    // 2) WOODBRIDGE MONTESSORI ACADEMY OF SACHSE (Real South -> Behind Hospital across Ranch Rd: x = -78, z = 18)
+    const montGrp = new THREE.Group(); montGrp.position.set(-78, 0, 18)
+    const mBody = new THREE.Mesh(new THREE.BoxGeometry(12, 4.2, 21), new THREE.MeshStandardMaterial({ color: '#fef9c3', roughness: 0.78 })); mBody.position.y = 2.1
+    const mRf = new THREE.Mesh(new THREE.BoxGeometry(12.8, 1.0, 21.8), mRoofAmber); mRf.position.y = 4.7
     const mSign = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.25, 0.18), new THREE.MeshBasicMaterial({ map: makeSignTexture('Woodbridge Montessori', 'Academy of Sachse', '#b45309', '#ffffff') }))
-    mSign.position.set(0, 2.4, -7.2); mSign.rotation.y = Math.PI
+    mSign.position.set(7.2, 2.4, 0); mSign.rotation.y = Math.PI * 0.5
     montGrp.add(mBody, mRf, mSign); mvGrp.add(montGrp)
 
-    // 3) J.K. SACHSE PARK (South-West across Ranch Rd: x = -42, z = 90)
-    const parkGrp = new THREE.Group(); parkGrp.position.set(-42, 0, 90)
-    addSlab(48, 0.10, 32, 0, 0.03, 0, mParkGrass, parkGrp)
+    // 3) J.K. SACHSE PARK (Real SW -> Behind-Left across Ranch Rd: x = -80, z = -36)
+    const parkGrp = new THREE.Group(); parkGrp.position.set(-80, 0, -36)
+    addSlab(32, 0.10, 48, 0, 0.03, 0, mParkGrass, parkGrp)
     const pRing = new THREE.Mesh(new THREE.RingGeometry(9.5, 11.4, 24), mTrail); pRing.rotation.x = -Math.PI / 2; pRing.position.y = 0.07
     const pGaz = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.4, 8), mWalk); pGaz.position.y = 0.2
     const pGazRf = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.0, 8), new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.7 })); pGazRf.position.y = 3.4
-    addSlab(11, 0.09, 6.5, 14, 0.06, 6, new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.75 }), parkGrp)
     const pkSign = new THREE.Mesh(new THREE.BoxGeometry(7.0, 1.2, 0.18), new THREE.MeshBasicMaterial({ map: makeSignTexture('J.K. Sachse Park', 'Community Green & Trail', '#166534', '#fef08a') }))
-    pkSign.position.set(0, 2.3, -14.5); pkSign.rotation.y = Math.PI
+    pkSign.position.set(14.5, 2.3, 0); pkSign.rotation.y = Math.PI * 0.5
     parkGrp.add(pRing, pGaz, pGazRf, pkSign); mvGrp.add(parkGrp)
 
-    // Outer Street Name Signs (Ranch Rd, Canyon Crest Dr, Graystone Dr — ZERO block numbers!)
-    addBlueStreetSign(20, 60, 'Ranch Rd', '', false, 0)
-    addBlueStreetSign(0, -111, 'Canyon Crest Dr', '', false, 0)
-    addBlueStreetSign(80, -48, 'Graystone Dr', '', false, Math.PI * 0.5)
+    // Outer Street Signs (0 block numbers!)
+    addBlueStreetSign(-50, 22, 'Ranch Rd', '', false, Math.PI * 0.5)
+    addBlueStreetSign(117, 2, 'Canyon Crest Dr', '', false, -Math.PI * 0.5)
+    addBlueStreetSign(60, 82, 'Graystone Dr', '', false, 0)
 
     // Street trees along Meadowview, Clearmeadow, Ranch Rd & Park
     ;[
-      [-48, -58], [-32, -58], [41, -34], [41, -14], [41, 22], [41, 46],
-      [60, -38], [60, 2], [60, 20], [60, 38], [-58, 56], [-18, 56], [12, 56],
-      [74, 68], [-58, 82], [-24, 98], [-56, 98], [82, -96], [112, -84],
+      [55, -52], [55, -38], [36, 44], [12, 44], [-18, 44],
+      [42, 62], [4, 62], [-20, 62], [72, 62],
+      [-46, -42], [-46, -12], [-46, 18], [-64, -54], [-90, -24], [88, 92],
     ].forEach(([tx, tz], k) => addCozyTree(tx, tz, 1.05 + (k % 3) * 0.14, false, k % 2 === 1))
 
     mvGrp.traverse((o) => { if (o && o.isMesh) o.frustumCulled = false })
