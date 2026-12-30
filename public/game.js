@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f13'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f13'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f14'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f14'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f13'
+} from '/i18n.js?v=261f14'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f13'
+} from '/world.js?v=261f14'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -13171,6 +13171,112 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     try { if (typeof refreshQueueTv3D === 'function') refreshQueueTv3D() } catch {}
   }, 450)
 })()
+
+// [V26_1F14_DIRECT_QUEUE_BOARD_RETURN]
+;(function initV261F14DirectQueueBoardReturn() {
+  let cachedQueueTvPose1F14 = null
+  let capturedSpawnPose1F14 = null
+
+  // Capture verified initial spawn pose on 1F as guaranteed fallback
+  setTimeout(() => {
+    if (currentFloor === 1 && me?.group && camCtrl?.state) {
+      capturedSpawnPose1F14 = {
+        ax: Number(me.group.position.x || 0),
+        az: Number(me.group.position.z || 4.5),
+        rotY: Number(me.group.rotation.y || Math.PI),
+        yaw: Number(camCtrl.state.yaw || 0),
+        pitch: Math.min(0.28, Math.max(0.22, Number(camCtrl.state.pitch || 0.24))),
+        dist: Math.min(6.2, Math.max(4.8, Number(camCtrl.state.distance || 5.4))),
+      }
+    }
+  }, 260)
+
+  function detectQueueBoardDirectPose1F14() {
+    if (cachedQueueTvPose1F14) return cachedQueueTvPose1F14
+    const f1 = world?.floor1Group || scene?.children?.[0]
+    if (!f1 || typeof refreshQueueTv3D !== 'function') return null
+    const readMats = (o) => (Array.isArray(o.material) ? o.material : [o.material]).filter(Boolean)
+    const snap = new Map()
+    f1.traverse((o) => {
+      if (!o?.isMesh) return
+      readMats(o).forEach((m, i) => {
+        if (m.map) snap.set(`${o.uuid}:${i}`, { map: m.map, ver: m.map.version })
+      })
+    })
+    window.__sunnyLang1F13 = uiLang
+    try { refreshQueueTv3D() } catch {}
+    let tvMesh = null
+    f1.traverse((o) => {
+      if (!o?.isMesh || tvMesh) return
+      readMats(o).forEach((m, i) => {
+        if (!m.map || tvMesh) return
+        const prev = snap.get(`${o.uuid}:${i}`)
+        if (!prev || prev.map !== m.map || prev.ver !== m.map.version) tvMesh = o
+      })
+    })
+    if (!tvMesh) return null
+
+    f1.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(tvMesh)
+    if (box.isEmpty()) return null
+    const center = new THREE.Vector3(), size = new THREE.Vector3()
+    box.getCenter(center); box.getSize(size)
+
+    // Determine horizontal front normal of Queue Board pointing INTO open Main Lobby (0, 2)
+    const q = new THREE.Quaternion()
+    tvMesh.getWorldQuaternion(q)
+    const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(q)
+    normal.y = 0
+    if (size.x < size.z && Math.abs(normal.x) < 0.5) normal.set(1, 0, 0)
+    else if (normal.lengthSq() < 0.01) normal.set(0, 0, 1)
+    else normal.normalize()
+    // Orient normal toward Lobby center (0, 2.0)
+    if (normal.x * (0 - center.x) + normal.z * (2.0 - center.z) < 0) normal.multiplyScalar(-1)
+
+    // Trigonometry for FOV 50deg & pitch 0.22 (top edge rises +10.2deg from camY 2.44m) so full elevated board fits cleanly in upper frame!
+    const pitch = 0.22, dist = 5.0
+    const horiz = Math.cos(pitch) * dist // ~4.88m
+    const neededStandOff = (box.max.y - 1.99) / 0.18 - horiz
+    let standOff = Math.max(2.8, Math.min(6.4, neededStandOff))
+    let ax = center.x + normal.x * standOff
+    let az = center.z + normal.z * standOff
+    // Keep both avatar and camera strictly inside Main Lobby open space (x in [-10.5, 10.5], z in [-5.2, 8.8])
+    for (let k = 0; k < 10; k++) {
+      const camX = ax + normal.x * horiz, camZ = az + normal.z * horiz
+      if (Math.abs(ax) <= 9.5 && az >= -4.8 && az <= 6.2 && Math.abs(camX) <= 11.5 && camZ >= -5.5 && camZ <= 9.0) break
+      standOff = Math.max(2.2, standOff - 0.5)
+      ax = center.x + normal.x * standOff
+      az = center.z + normal.z * standOff
+    }
+    const rotY = Math.atan2(center.x - ax, center.z - az)
+    const yaw = Math.atan2(normal.x, normal.z)
+    cachedQueueTvPose1F14 = { ax, az, rotY, yaw, pitch, dist }
+    return cachedQueueTvPose1F14
+  }
+
+  setTimeout(() => { try { detectQueueBoardDirectPose1F14() } catch {} }, 600)
+
+  // Upgrade Floor 1 branch of applyCleanFloorSpawn1F13 ONLY (Floors 2, 3 & 4 remain 100% untouched!)
+  if (typeof window.applyCleanFloorSpawn1F13 === 'function') {
+    const _prevApply1F13 = window.applyCleanFloorSpawn1F13
+    window.applyCleanFloorSpawn1F13 = function (floorNum) {
+      const f = Number(floorNum || currentFloor || 1)
+      if (f === 1 && me?.group && camera) {
+        window.__sunnyLang1F13 = uiLang
+        try { if (typeof refreshQueueTv3D === 'function') refreshQueueTv3D() } catch {}
+        const pose = detectQueueBoardDirectPose1F14() || capturedSpawnPose1F14 || { ax: 0.0, az: 1.6, rotY: Math.PI, yaw: 0.0, pitch: 0.22, dist: 5.2 }
+        me.group.position.set(pose.ax, 0, pose.az)
+        me.group.rotation.y = pose.rotY
+        if (typeof camCtrl?.snapCamera === 'function') {
+          camCtrl.snapCamera(pose.ax, 0, pose.az, pose.yaw, pose.pitch, pose.dist, camera)
+        }
+        return
+      }
+      return _prevApply1F13(floorNum)
+    }
+  }
+})()
+
 
 
 
