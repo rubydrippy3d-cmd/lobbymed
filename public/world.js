@@ -1,7 +1,7 @@
 // [V26_1E_UNLOCK_ALL_GATES_WORLD]
 // [V26_1D_WORLD_SPRITE_OCCLUSION]
 import * as THREE from 'three'
-import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=261f15'
+import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=261f16'
 
 // --- CRISP CANVAS-TEXTURE SPRITES ---
 function disposeAndSetMap(sprite, canvas) {
@@ -733,8 +733,10 @@ export function createOrbitCameraController(domElement, { initialYaw = 0, initia
       : ((!isOutdoors && col.clipped) ? Math.min(0.24, (1 - col.tMin) * 0.32) : 0)
     autoLiftPitch += (targetLift - autoLiftPitch) * Math.min(1, dt * 6.5)
 
+    // [V26_1F16_PITCH_FLOOR_BOOST] Allow gentle 0.10 pitch when framing elevated 1F Queue Board (lookYBoost > 0)
     const maxPitch = isAerial ? 1.24 : 0.78
-    const effPitch = Math.min(maxPitch, Math.max(0.22, state.pitch + autoLiftPitch))
+    const minPitch1F16 = Number(state.lookYBoost || 0) > 0.01 ? 0.10 : 0.22
+    const effPitch = Math.min(maxPitch, Math.max(minPitch1F16, state.pitch + autoLiftPitch))
     const effDist = (!isOutdoors && col.clipped) ? Math.max(4.4, state.distance * Math.max(0.55, col.tMin)) : state.distance
     const horiz = Math.cos(effPitch) * effDist
     const vert = Math.sin(effPitch) * effDist + 1.35
@@ -764,13 +766,18 @@ export function createOrbitCameraController(domElement, { initialYaw = 0, initia
     camera.position.x += (desiredX - camera.position.x) * kPos
     camera.position.y += (desiredY - camera.position.y) * kPos
     camera.position.z += (desiredZ - camera.position.z) * kPos
-    camera.lookAt(state.lookX, state.lookY, state.lookZ)
+    // [V26_1F16_FOLLOW_LOOKY_BOOST] Apply optional gaze lift for uncut 1F Queue Board title
+    const _lyBoost1F16 = Math.max(0, Math.min(2.2, Number(state.lookYBoost || 0)))
+    camera.lookAt(state.lookX, state.lookY + _lyBoost1F16, state.lookZ)
   }
 
   function snapCamera(targetX, targetY, targetZ, yaw = null, pitch = null, dist = null, camObj = null) {
     const cam = camObj || lastCam
     if (yaw !== null) state.yaw = yaw
-    if (pitch !== null) state.pitch = Math.max(0.22, Math.min(0.72, pitch))
+    // [V26_1F16_SNAP_LOOKY_BOOST] Respect lookYBoost in snapCamera (auto-clears on movement/drag/floor switch)
+    const _snapBoost1F16 = Math.max(0, Math.min(2.2, Number(state.lookYBoost || 0)))
+    const _snapMinPitch1F16 = _snapBoost1F16 > 0.01 ? 0.10 : 0.22
+    if (pitch !== null) state.pitch = Math.max(_snapMinPitch1F16, Math.min(0.72, pitch))
     if (dist !== null) state.distance = Math.max(4.5, Math.min(state.maxDistance, dist))
     autoLiftPitch = 0
     state.lookX = targetX
@@ -782,7 +789,7 @@ export function createOrbitCameraController(domElement, { initialYaw = 0, initia
     const desiredX = targetX + Math.sin(state.yaw) * horiz
     const desiredZ = targetZ + Math.cos(state.yaw) * horiz
     cam.position.set(desiredX, Math.max(2.0, targetY + vert), desiredZ)
-    cam.lookAt(state.lookX, state.lookY, state.lookZ)
+    cam.lookAt(state.lookX, state.lookY + _snapBoost1F16, state.lookZ)
   }
   return { state, setPovMode, getCameraRelativeDir, applyFollowCamera, snapCamera }
 }

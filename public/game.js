@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f15'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f15'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f16'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f16'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f15'
+} from '/i18n.js?v=261f16'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f15'
+} from '/world.js?v=261f16'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -13233,28 +13233,52 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     // Orient normal toward Lobby center (0, 2.0)
     if (normal.x * (0 - center.x) + normal.z * (2.0 - center.z) < 0) normal.multiplyScalar(-1)
 
-    // [V26_1F15_FULL_TITLE_HEADROOM] Pull back to dist=8.0, pitch=0.22 (+1.15m extra headroom below top HUD bar so full Queue Board title is NEVER clipped!)
-    const pitch = 0.22
-    let dist = 8.0
-    let horiz = Math.cos(pitch) * dist
-    const camY = Math.max(2.0, Math.sin(pitch) * dist + 1.35)
-    const neededStandOff = (box.max.y + 0.35 - camY) / 0.105 - horiz
-    let standOff = Math.max(3.2, Math.min(6.4, neededStandOff))
-    let ax = center.x + normal.x * standOff
-    let az = center.z + normal.z * standOff
-    // Keep avatar & camera cleanly inside Main Lobby open space (step standOff first, then dist >= 6.8)
-    for (let k = 0; k < 14; k++) {
-      horiz = Math.cos(pitch) * dist
-      const camX = ax + normal.x * horiz, camZ = az + normal.z * horiz
-      if (Math.abs(ax) <= 9.5 && az >= -4.8 && az <= 6.8 && Math.abs(camX) <= 11.8 && camZ >= -5.5 && camZ <= 9.4) break
-      if (standOff > 2.4) standOff = Math.max(2.4, standOff - 0.5)
-      else dist = Math.max(6.8, dist - 0.3)
-      ax = center.x + normal.x * standOff
-      az = center.z + normal.z * standOff
+    // [V26_1F16_EXACT_NDC_SOLVER] Solve exact (standOff, dist, pitch, lookYBoost) so Queue Board top edge projects to ndcY ~ +0.50 (well below top HUD bar!)
+    const fovRad = ((Number(camera?.fov || 50) * Math.PI) / 180) * 0.5
+    const tanHalfFov = Math.tan(fovRad)
+    const evalNdcY = (camY, camDistToBoard, lookY, lookDistToBoard, ptY) => {
+      const fy = lookY - camY, fz = lookDistToBoard - camDistToBoard
+      const fl = Math.hypot(fy, fz) || 1
+      const nfy = fy / fl, nfz = fz / fl
+      const uy = -nfz, uz = nfy
+      const dy = ptY - camY, dz = 0 - camDistToBoard
+      const zv = dy * nfy + dz * nfz
+      const yv = dy * uy + dz * uz
+      return zv > 0.1 ? (yv / (zv * tanHalfFov)) : 99
     }
+    let bestPose = null
+    for (const candDist of [6.8, 7.6, 8.2]) {
+      for (const candPitch of [0.12, 0.16, 0.22]) {
+        const horiz = Math.cos(candPitch) * candDist
+        const camY = Math.max(2.0, Math.sin(candPitch) * candDist + 1.35)
+        for (const candStand of [2.6, 3.4, 4.2, 5.0]) {
+          const axC = center.x + normal.x * candStand, azC = center.z + normal.z * candStand
+          const camX = axC + normal.x * horiz, camZ = azC + normal.z * horiz
+          if (!(Math.abs(axC) <= 9.5 && azC >= -4.8 && azC <= 6.5 && Math.abs(camX) <= 11.5 && camZ >= -5.5 && camZ <= 9.0)) continue
+          const camDistBoard = candStand + horiz
+          for (const candBoost of [0.6, 0.95, 1.25, 1.55, 1.85]) {
+            const lookY = 1.15 + candBoost
+            const topN = evalNdcY(camY, camDistBoard, lookY, candStand, box.max.y)
+            const botN = evalNdcY(camY, camDistBoard, lookY, candStand, box.min.y)
+            if (botN >= -0.15 && topN <= 0.60) {
+              const err = Math.abs(topN - 0.48) + 0.04 * Math.abs(candBoost - 1.1)
+              if (!bestPose || err < bestPose.err) {
+                bestPose = { err, ax: axC, az: azC, pitch: candPitch, dist: candDist, lookYBoost: candBoost }
+              }
+            }
+          }
+        }
+      }
+    }
+    const ax = bestPose ? bestPose.ax : (center.x + normal.x * 3.4)
+    const az = bestPose ? bestPose.az : (center.z + normal.z * 3.4)
+    const pitch = bestPose ? bestPose.pitch : 0.14
+    const dist = bestPose ? bestPose.dist : 7.6
+    const lookYBoost = bestPose ? bestPose.lookYBoost : 1.35
     const rotY = Math.atan2(center.x - ax, center.z - az)
     const yaw = Math.atan2(normal.x, normal.z)
-    cachedQueueTvPose1F14 = { ax, az, rotY, yaw, pitch, dist }
+    // [V26_1F16_SAVE_LOOKY_BOOST]
+    cachedQueueTvPose1F14 = { ax, az, rotY, yaw, pitch, dist, lookYBoost }
     return cachedQueueTvPose1F14
   }
 
@@ -13268,18 +13292,47 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       if (f === 1 && me?.group && camera) {
         window.__sunnyLang1F13 = uiLang
         try { if (typeof refreshQueueTv3D === 'function') refreshQueueTv3D() } catch {}
-        // [V26_1F15_FALLBACK_DIST]
-        const pose = detectQueueBoardDirectPose1F14() || capturedSpawnPose1F14 || { ax: 0.0, az: 1.2, rotY: Math.PI, yaw: 0.0, pitch: 0.22, dist: 7.8 }
+        // [V26_1F16_APPLY_AND_AUTOCLEAR_BOOST] Apply solved lookYBoost on 1F return & auto-clear when moving/dragging/changing floor!
+        const pose = detectQueueBoardDirectPose1F14() || { ax: 0.0, az: 1.4, rotY: Math.PI, yaw: 0.0, pitch: 0.14, dist: 7.6, lookYBoost: 1.35 }
+        const boostVal = Number.isFinite(Number(pose.lookYBoost)) ? Number(pose.lookYBoost) : 1.35
         me.group.position.set(pose.ax, 0, pose.az)
         me.group.rotation.y = pose.rotY
+        if (camCtrl?.state) camCtrl.state.lookYBoost = boostVal
+        window.__v261f16BoostOrigin = { x: pose.ax, z: pose.az }
         if (typeof camCtrl?.snapCamera === 'function') {
           camCtrl.snapCamera(pose.ax, 0, pose.az, pose.yaw, pose.pitch, pose.dist, camera)
         }
         return
       }
+      if (camCtrl?.state) camCtrl.state.lookYBoost = 0
+      window.__v261f16BoostOrigin = null
       return _prevApply1F13(floorNum)
     }
   }
+  // [V26_1F16_CLEAR_ON_MOVE_OR_DRAG] Clear temporary Queue Board gaze lift as soon as player walks or drags camera!
+  setInterval(() => {
+    const origPt = window.__v261f16BoostOrigin
+    if (!origPt || !camCtrl?.state || !Number(camCtrl.state.lookYBoost || 0)) return
+    if (currentFloor !== 1 || !me?.group || Math.hypot(me.group.position.x - origPt.x, me.group.position.z - origPt.z) > 0.75) {
+      camCtrl.state.lookYBoost = 0
+      window.__v261f16BoostOrigin = null
+    }
+  }, 220)
+  const _cv1F16 = document.getElementById('canvas-wrap')
+  let _pDown1F16 = null
+  if (_cv1F16) {
+    _cv1F16.addEventListener('pointerdown', (e) => { _pDown1F16 = { x: e.clientX, y: e.clientY } }, { passive: true })
+    _cv1F16.addEventListener('pointermove', (e) => {
+      if (_pDown1F16 && e.buttons > 0 && Math.hypot(e.clientX - _pDown1F16.x, e.clientY - _pDown1F16.y) > 10 && camCtrl?.state?.lookYBoost) {
+        camCtrl.state.lookYBoost = 0
+        window.__v261f16BoostOrigin = null
+      }
+    }, { passive: true })
+  }
+  document.getElementById('btn-reset-cam-v261e')?.addEventListener('click', () => {
+    if (camCtrl?.state) camCtrl.state.lookYBoost = 0
+    window.__v261f16BoostOrigin = null
+  }, true)
 })()
 
 
