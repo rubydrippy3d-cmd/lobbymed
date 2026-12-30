@@ -1,7 +1,7 @@
 // [V26_1E_UNLOCK_ALL_GATES_WORLD]
 // [V26_1D_WORLD_SPRITE_OCCLUSION]
 import * as THREE from 'three'
-import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=261f12'
+import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=261f13'
 
 // --- CRISP CANVAS-TEXTURE SPRITES ---
 function disposeAndSetMap(sprite, canvas) {
@@ -1491,9 +1491,9 @@ function makeTvTexture({ header = '☀️ SUNNYCARE HOSPITAL', callingCode = 'Q1
   ctx.fillText(sub, 239, 212)
   ctx.fillStyle = '#1b262c'; ctx.beginPath(); ctx.roundRect(474, 72, 270, 160, 16); ctx.fill()
   ctx.fillStyle = '#90e0ef'; ctx.font = 'bold 20px -apple-system, sans-serif'; ctx.textAlign = 'left'
-  // [V26_1F12_QUEUE_TV_VI] Localize 3D Queue Board canvas header in VI
-  const _isViQ1F12 = (typeof localStorage !== 'undefined' && (localStorage.getItem('sunnycare_v26_lang') || localStorage.getItem('sunnycare_lang_v1')) === 'vi')
-  ctx.fillText(_isViQ1F12 ? 'SẮP TỚI LƯỢT:' : 'NEXT IN QUEUE:', 494, 104)
+  // [V26_1F13_QUEUE_TV_SYNC] Read live window.__sunnyLang1F13 first (works in clean profiles too!)
+  const _langQ1F13 = (typeof window !== 'undefined' && window.__sunnyLang1F13) || (typeof localStorage !== 'undefined' && (localStorage.getItem('sunnycare_v26_lang') || localStorage.getItem('sunnycare_lang_v1'))) || 'en'
+  ctx.fillText(_langQ1F13 === 'vi' ? 'SẮP TỚI LƯỢT:' : 'NEXT IN QUEUE:', 494, 104, 240)
   ctx.fillStyle = '#ffffff'; ctx.font = '700 28px ui-monospace, monospace'
   ;(nextList || []).slice(0, 3).forEach((code, idx) => ctx.fillText(`• #${code}`, 498, 144 + idx * 36))
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace

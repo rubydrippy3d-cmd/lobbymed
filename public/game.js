@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f12'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f12'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f13'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f13'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f12'
+} from '/i18n.js?v=261f13'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f12'
+} from '/world.js?v=261f13'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -12463,12 +12463,9 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     switchHospitalFloor = function (tf) {
       if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
       const r = _prevFl1F9(tf)
-      // [V26_1F10_SPACIOUS_ELEVATOR_CAM] Keep spacious 9.2m angle after elevator switch (never squeezed into wall!)
+      // [V26_1F13_STOP_1F10_CAM_OVERWRITE] Refresh signs only (no longer overwrites floor-specific clean camera into south wall!)
       setTimeout(() => {
         scanAllOverheadSigns1F9()
-        if (me?.group && typeof camCtrl?.snapCamera === 'function' && camera) {
-          camCtrl.snapCamera(me.group.position.x, 0, me.group.position.z, 0.38, 0.52, 9.2, camera)
-        }
         applyOverheadSignFadeNow1F9()
       }, 90)
       return r
@@ -12859,13 +12856,10 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     switchHospitalFloor = function (tf) {
       const res = _prevSwitch1F11(tf)
       const f = Number(currentFloor || tf || 1)
-      // [V26_1F12_INWARD_UPPER_FLOOR_SPAWN] Place avatar cleanly in open interior (-6.8, 4.2) with camera in open center (yaw 2.35 rad)!
-      if (f >= 2 && me?.group) {
-        me.group.position.set(-6.8, 0, 4.2)
-        me.group.rotation.y = Math.PI * 0.72
-        _floorCamTarget1F11 = { yaw: 2.35, pitch: 0.50, dist: 8.6 }
-        _floorCamLockUntil1F11 = 0
-        if (typeof camCtrl?.snapCamera === 'function' && camera) camCtrl.snapCamera(-6.8, 0, 4.2, 2.35, 0.50, 8.6, camera)
+      // [V26_1F13_UNIFIED_FLOOR_SPAWN] Unified wall-free spawn & camera for ALL 4 floors (runs after legacy 40ms/90ms timers!)
+      if (typeof window.applyCleanFloorSpawn1F13 === 'function') {
+        window.applyCleanFloorSpawn1F13(f)
+        setTimeout(() => { if (Number(currentFloor) === f) window.applyCleanFloorSpawn1F13(f) }, 120)
       }
       return res
     }
@@ -13033,6 +13027,151 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     }, 20)
   }
 })()
+
+// [V26_1F13_FLOOR_CAMERA_AND_QUEUE_SYNC]
+;(function initV261F13FloorCamAndQueue() {
+  window.__sunnyLang1F13 = uiLang
+
+  // -------------------------------------------------------------------------
+  // 1) FLOOR 2 PARTITION WALL CACHE + 8-DIR CLEAR CAMERA PICKER + 10Hz WALL AUTO-FADE
+  // -------------------------------------------------------------------------
+  let f2WallEntries1F13 = [] // [{ mesh, box, center }]
+  const _f2Ray1F13 = new THREE.Raycaster(), _f2Head1F13 = new THREE.Vector3(), _f2Dir1F13 = new THREE.Vector3()
+  const _f2ExpBox1F13 = new THREE.Box3()
+
+  function scanFloor2Walls1F13() {
+    const f2 = world?.floor2Group || scene?.children?.[1]
+    if (!f2) return
+    f2.updateMatrixWorld(true)
+    const list = []
+    const tb = new THREE.Box3(), ts = new THREE.Vector3(), tc = new THREE.Vector3()
+    f2.traverse((o) => {
+      if (!o?.isMesh || !o.geometry || o.userData?.isCharacterRoot || o.name?.startsWith('walkable-')) return
+      tb.setFromObject(o)
+      if (tb.isEmpty()) return
+      tb.getSize(ts); tb.getCenter(tc)
+      // Any wall / tall divider on Floor 2 (height >= 1.7m, not floor slab)
+      if (ts.y >= 1.7 && tb.max.y <= 9.0 && Math.max(ts.x, ts.z) >= 1.2) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material]
+        mats.forEach((m) => {
+          if (m && !m.userData?._v261f13WallTracked) {
+            m.userData = { ...(m.userData || {}), _v261f13WallTracked: true, origOp: m.opacity ?? 1, origTr: Boolean(m.transparent) }
+          }
+        })
+        list.push({ mesh: o, box: tb.clone(), center: tc.clone() })
+      }
+    })
+    f2WallEntries1F13 = list
+  }
+
+  function applyFloor2WallFadeNow1F13() {
+    if (currentFloor !== 2 || !camera || !me?.group || !f2WallEntries1F13.length) return
+    _f2Head1F13.set(me.group.position.x, 1.45, me.group.position.z)
+    _f2Dir1F13.subVectors(camera.position, _f2Head1F13)
+    const camDist = _f2Dir1F13.length()
+    const hasRay = camDist > 0.4
+    if (hasRay) { _f2Dir1F13.normalize(); _f2Ray1F13.set(_f2Head1F13, _f2Dir1F13); _f2Ray1F13.far = camDist }
+    for (let i = 0; i < f2WallEntries1F13.length; i++) {
+      const w = f2WallEntries1F13[i]
+      if (!w.mesh) continue
+      _f2ExpBox1F13.copy(w.box).expandByScalar(0.35)
+      const camInsideOrNear = _f2ExpBox1F13.containsPoint(camera.position) || camera.position.distanceTo(w.center) < 2.2
+      const blocksAvatar = hasRay && _f2Ray1F13.ray.intersectsBox(_f2ExpBox1F13)
+      const shouldFade = camInsideOrNear || blocksAvatar
+      const mats = Array.isArray(w.mesh.material) ? w.mesh.material : [w.mesh.material]
+      for (let j = 0; j < mats.length; j++) {
+        const m = mats[j]; if (!m) continue
+        const tgt = shouldFade ? 0.10 : (m.userData?.origOp ?? 1)
+        if (Math.abs((m.opacity ?? 1) - tgt) > 0.02) {
+          m.transparent = shouldFade ? true : Boolean(m.userData?.origTr)
+          m.opacity = tgt
+          m.needsUpdate = true
+        }
+      }
+    }
+  }
+
+  function pickClearFloor2Angle1F13(px, pz) {
+    if (!f2WallEntries1F13.length) scanFloor2Walls1F13()
+    const wallMeshes = f2WallEntries1F13.map((w) => w.mesh)
+    const pitch = 0.52
+    const candidates = [0, Math.PI, Math.PI * 0.5, -Math.PI * 0.5, Math.PI * 0.25, -Math.PI * 0.25, Math.PI * 0.75, -Math.PI * 0.75]
+    let bestYaw = 0, bestDist = 8.2, bestClear = -1
+    _f2Head1F13.set(px, 1.55, pz)
+    for (const yaw of candidates) {
+      const horiz = Math.cos(pitch), dy = Math.sin(pitch)
+      _f2Dir1F13.set(Math.sin(yaw) * horiz, dy, Math.cos(yaw) * horiz).normalize()
+      let clearance = 9.2
+      if (wallMeshes.length) {
+        _f2Ray1F13.set(_f2Head1F13, _f2Dir1F13)
+        _f2Ray1F13.far = 9.2
+        const hits = _f2Ray1F13.intersectObjects(wallMeshes, false)
+        if (hits.length > 0) clearance = hits[0].distance - 0.5
+      }
+      if (clearance > bestClear) {
+        bestClear = clearance
+        bestYaw = yaw
+        bestDist = Math.min(8.6, Math.max(6.8, clearance))
+      }
+    }
+    return { yaw: bestYaw, pitch, dist: bestDist }
+  }
+
+  // Unified clean camera placement for EVERY floor (1F, 2F, 3F, 4F) — runs AFTER legacy 40ms/90ms timers!
+  window.applyCleanFloorSpawn1F13 = function (floorNum) {
+    const f = Number(floorNum || currentFloor || 1)
+    if (!me?.group || !camera) return
+    if (f === 1) {
+      // Wide-open Main Lobby center facing North straight at the 3D Queue Board TV (0 walls!)
+      me.group.position.set(0.0, 0, 3.2)
+      me.group.rotation.y = Math.PI
+      if (typeof camCtrl?.snapCamera === 'function') camCtrl.snapCamera(0.0, 0, 3.2, 0.0, 0.46, 6.4, camera)
+    } else if (f === 2) {
+      // Open Floor 2 central hall + 8-direction raycast clear angle + wall auto-fade!
+      scanFloor2Walls1F13()
+      me.group.position.set(0.0, 0, 2.5)
+      me.group.rotation.y = Math.PI
+      const pick = pickClearFloor2Angle1F13(0.0, 2.5)
+      if (typeof camCtrl?.snapCamera === 'function') camCtrl.snapCamera(0.0, 0, 2.5, pick.yaw, pick.pitch, pick.dist, camera)
+      setTimeout(applyFloor2WallFadeNow1F13, 30)
+    } else {
+      // Proven clear Floor 3 (Chapel) & Floor 4 (Rooftop Pets) open interior view!
+      me.group.position.set(-6.8, 0, 4.2)
+      me.group.rotation.y = Math.PI * 0.72
+      if (typeof camCtrl?.snapCamera === 'function') camCtrl.snapCamera(-6.8, 0, 4.2, 2.35, 0.50, 8.6, camera)
+    }
+  }
+
+  setInterval(applyFloor2WallFadeNow1F13, 95)
+
+  // Override Reset View on Floor 2 to also use 8-direction clear angle + immediate wall fade
+  if (typeof window.resetCameraStandardV261E === 'function') {
+    const _prevReset1F13 = window.resetCameraStandardV261E
+    window.resetCameraStandardV261E = function () {
+      if (currentFloor === 2 && me?.group && typeof camCtrl?.snapCamera === 'function' && camera) {
+        const px = Number(me.group.position.x || 0), pz = Number(me.group.position.z || 0)
+        const pick = pickClearFloor2Angle1F13(px, pz)
+        camCtrl.snapCamera(px, 0, pz, pick.yaw, pick.pitch, pick.dist, camera)
+        setTimeout(applyFloor2WallFadeNow1F13, 30)
+        return
+      }
+      return _prevReset1F13()
+    }
+  }
+
+  // Keep window.__sunnyLang1F13 & 3D Queue Board texture 100% synced at boot & on language change!
+  const _prevLang1F13 = applyUiLanguage
+  applyUiLanguage = function (newLang) {
+    window.__sunnyLang1F13 = newLang === 'vi' ? 'vi' : 'en'
+    _prevLang1F13(newLang)
+    setTimeout(() => { try { if (typeof refreshQueueTv3D === 'function') refreshQueueTv3D() } catch {} }, 40)
+  }
+  setTimeout(() => {
+    window.__sunnyLang1F13 = uiLang
+    try { if (typeof refreshQueueTv3D === 'function') refreshQueueTv3D() } catch {}
+  }, 450)
+})()
+
 
 
 
