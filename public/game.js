@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f14'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f14'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f15'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f15'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f14'
+} from '/i18n.js?v=261f15'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f14'
+} from '/world.js?v=261f15'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -13233,18 +13233,22 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     // Orient normal toward Lobby center (0, 2.0)
     if (normal.x * (0 - center.x) + normal.z * (2.0 - center.z) < 0) normal.multiplyScalar(-1)
 
-    // Trigonometry for FOV 50deg & pitch 0.22 (top edge rises +10.2deg from camY 2.44m) so full elevated board fits cleanly in upper frame!
-    const pitch = 0.22, dist = 5.0
-    const horiz = Math.cos(pitch) * dist // ~4.88m
-    const neededStandOff = (box.max.y - 1.99) / 0.18 - horiz
-    let standOff = Math.max(2.8, Math.min(6.4, neededStandOff))
+    // [V26_1F15_FULL_TITLE_HEADROOM] Pull back to dist=8.0, pitch=0.22 (+1.15m extra headroom below top HUD bar so full Queue Board title is NEVER clipped!)
+    const pitch = 0.22
+    let dist = 8.0
+    let horiz = Math.cos(pitch) * dist
+    const camY = Math.max(2.0, Math.sin(pitch) * dist + 1.35)
+    const neededStandOff = (box.max.y + 0.35 - camY) / 0.105 - horiz
+    let standOff = Math.max(3.2, Math.min(6.4, neededStandOff))
     let ax = center.x + normal.x * standOff
     let az = center.z + normal.z * standOff
-    // Keep both avatar and camera strictly inside Main Lobby open space (x in [-10.5, 10.5], z in [-5.2, 8.8])
-    for (let k = 0; k < 10; k++) {
+    // Keep avatar & camera cleanly inside Main Lobby open space (step standOff first, then dist >= 6.8)
+    for (let k = 0; k < 14; k++) {
+      horiz = Math.cos(pitch) * dist
       const camX = ax + normal.x * horiz, camZ = az + normal.z * horiz
-      if (Math.abs(ax) <= 9.5 && az >= -4.8 && az <= 6.2 && Math.abs(camX) <= 11.5 && camZ >= -5.5 && camZ <= 9.0) break
-      standOff = Math.max(2.2, standOff - 0.5)
+      if (Math.abs(ax) <= 9.5 && az >= -4.8 && az <= 6.8 && Math.abs(camX) <= 11.8 && camZ >= -5.5 && camZ <= 9.4) break
+      if (standOff > 2.4) standOff = Math.max(2.4, standOff - 0.5)
+      else dist = Math.max(6.8, dist - 0.3)
       ax = center.x + normal.x * standOff
       az = center.z + normal.z * standOff
     }
@@ -13264,7 +13268,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       if (f === 1 && me?.group && camera) {
         window.__sunnyLang1F13 = uiLang
         try { if (typeof refreshQueueTv3D === 'function') refreshQueueTv3D() } catch {}
-        const pose = detectQueueBoardDirectPose1F14() || capturedSpawnPose1F14 || { ax: 0.0, az: 1.6, rotY: Math.PI, yaw: 0.0, pitch: 0.22, dist: 5.2 }
+        // [V26_1F15_FALLBACK_DIST]
+        const pose = detectQueueBoardDirectPose1F14() || capturedSpawnPose1F14 || { ax: 0.0, az: 1.2, rotY: Math.PI, yaw: 0.0, pitch: 0.22, dist: 7.8 }
         me.group.position.set(pose.ax, 0, pose.az)
         me.group.rotation.y = pose.rotY
         if (typeof camCtrl?.snapCamera === 'function') {
