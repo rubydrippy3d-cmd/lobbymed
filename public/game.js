@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=26stg1'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=26stg1'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=26stg1b'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=26stg1b'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=26stg1'
+} from '/i18n.js?v=26stg1b'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=26stg1'
+} from '/world.js?v=26stg1b'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -14173,13 +14173,16 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     }
   }
 
-  if (typeof renderFloorPlanOnCanvasV19 === 'function') {
-    const _prevMapRenderStg1 = renderFloorPlanOnCanvasV19
-    renderFloorPlanOnCanvasV19 = function (canvas, fl, isFull) {
-      if (Number(fl || 1) === 1) { drawSachseNorthUpMapStg1(canvas, Boolean(isFull)); return }
-      return _prevMapRenderStg1(canvas, fl, isFull)
+  // [V26_STG1B_SAFE_MAP_OVERRIDE] Safe try/catch wrapper so minimap override can NEVER crash boot
+  try {
+    if (typeof renderFloorPlanOnCanvasV19 === 'function') {
+      const _prevMapRenderStg1 = renderFloorPlanOnCanvasV19
+      renderFloorPlanOnCanvasV19 = function (canvas, fl, isFull) {
+        if (Number(fl || 1) === 1) { drawSachseNorthUpMapStg1(canvas, Boolean(isFull)); return }
+        return _prevMapRenderStg1(canvas, fl, isFull)
+      }
     }
-  }
+  } catch (err) { console.warn('[STG1B] map override skipped:', err) }
 
   // Add 1-tap "Stroll Sachse Town / Back to Lobby" button inside Full Map modal
   const fullMapLeg = document.getElementById('full-map-legend')

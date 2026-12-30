@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=26stg1" />
+  <link rel="stylesheet" href="/styles.css?v=26stg1b" />
   <script type="importmap">
   {
     "imports": {
@@ -663,6 +663,31 @@
       padding: 4px 8px; font-size: 11px; font-weight: 800; cursor: pointer;
     }
   </style>
+  <!-- [V26_STG1B_BOOT_WATCHDOG] Surfaces fatal boot/parse errors cleanly instead of silent blank white screen -->
+  <script id="v26-boot-watchdog">
+    (function () {
+      var shown = false;
+      function showBootErr(msg) {
+        if (shown) return;
+        shown = true;
+        var box = document.createElement('div');
+        box.id = 'v26-boot-err-box';
+        box.style.cssText = 'position:fixed;bottom:76px;left:50%;transform:translateX(-50%);z-index:9999;max-width:92vw;background:#fff1f2;color:#991b1b;border:2px solid #fca5a5;border-radius:14px;padding:10px 14px;font:600 12px/1.4 -apple-system,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,0.18);';
+        box.innerHTML = '<div>⚠️ <strong>SunnyCare Boot Error:</strong> ' + String(msg || 'Unknown error').replace(/</g, '&lt;') + '</div><button onclick="location.reload()" style="margin-top:6px;padding:4px 10px;border-radius:8px;border:none;background:#dc2626;color:#fff;font-weight:800;cursor:pointer;">Reload</button>';
+        (document.body || document.documentElement).appendChild(box);
+      }
+      window.addEventListener('error', function (e) {
+        var c = document.querySelector('#canvas-wrap canvas');
+        if (!c || (e && /SyntaxError|ReferenceError|TypeError|Failed to fetch dynamically imported module/i.test(String(e.message || '')))) {
+          showBootErr((e.message || 'Script error') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
+        }
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        var c = document.querySelector('#canvas-wrap canvas');
+        if (!c) showBootErr(e && e.reason ? (e.reason.message || e.reason) : 'Unhandled module rejection');
+      });
+    })();
+  </script>
 </head>
 <body>
   <!-- [V26_1D_LOADING_SCREEN] Instant Bilingual Loading Overlay + Pre-3D Chat/Ticket Prefetch -->
@@ -1574,7 +1599,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=26stg1"></script>
+  <script type="module" src="/game.js?v=26stg1b"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>

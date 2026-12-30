@@ -1,7 +1,7 @@
 // [V26_1E_UNLOCK_ALL_GATES_WORLD]
 // [V26_1D_WORLD_SPRITE_OCCLUSION]
 import * as THREE from 'three'
-import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=26stg1'
+import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=26stg1b'
 
 // --- CRISP CANVAS-TEXTURE SPRITES ---
 function disposeAndSetMap(sprite, canvas) {
@@ -1213,7 +1213,8 @@ export function resolveHospitalMovement(prevX, prevZ, rawX, rawZ, {
     else if (prevX > 15.0 && x < 15.65 && !inMainGate && z <= 44.5 && z >= -44.5) x = 15.65
 
     // [V26_STG1_SACHSE_WALK_BOUNDS] Free Lv.1 strolling across full North-Up Sachse / Meadowview town (Meadowview, Clearmeadow, Church, Pool, Park, Montessori)
-    const prevOut = prevX > 15.0 || prevZ > 44.5 || prevZ < -44.5
+    // [V26_STG1B_OUTDOOR_GATE_FIX] Handle both already-outside AND stepping out through Main Gate (x > 15.0)
+    const prevOut = prevX > 15.0 || prevZ > 44.5 || prevZ < -44.5 || x > 15.0 || z > 44.5 || z < -44.5
     if (prevOut) {
       const nx = Math.max(-108.0, Math.min(126.0, x))
       const nz = Math.max(-108.0, Math.min(108.0, z))
@@ -5082,6 +5083,8 @@ export function buildHospitalWorld(rootScene) {
   // Hide old 3 east horizon placeholder boxes that used to sit at x = 45.2 so Meadowview Ln flows cleanly!
   outdoorGroup.add(cityGroup)
 
+  // [V26_STG1B_ISOLATED_SACHSE_SCOPE] Isolated block scope prevents ANY const collision (fixes duplicate chRoof SyntaxError!)
+  {
   // =========================================================================
   // [V26_STG1_SACHSE_NORTH_UP_TOWN] FAITHFUL NORTH-UP SACHSE / MEADOWVIEW TOWN
   // Method A: North = -Z, South = +Z, West = -X, East = +X.
@@ -5266,7 +5269,7 @@ export function buildHospitalWorld(rootScene) {
   const chWallMat = new THREE.MeshStandardMaterial({ color: '#f8f5ee', roughness: 0.72 })
   const chRedRoofMat = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.55 })
   const chHall = new THREE.Mesh(new THREE.BoxGeometry(11.4, 4.6, 13.6), chWallMat); chHall.position.set(0, 2.3, 0)
-  const chRoof = new THREE.Mesh(new THREE.ConeGeometry(9.6, 3.6, 4), chRedRoofMat); chRoof.position.set(0, 6.4, 0); chRoof.rotation.y = Math.PI / 4
+  const stChRoof = new THREE.Mesh(new THREE.ConeGeometry(9.6, 3.6, 4), chRedRoofMat); stChRoof.position.set(0, 6.4, 0); stChRoof.rotation.y = Math.PI / 4
   const chSteeple = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.4, 2.2), chWallMat); chSteeple.position.set(0, 7.6, 4.2)
   const chSpire = new THREE.Mesh(new THREE.ConeGeometry(1.6, 2.6, 4), chRedRoofMat); chSpire.position.set(0, 10.6, 4.2); chSpire.rotation.y = Math.PI / 4
   const chDoor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.8, 0.2), new THREE.MeshStandardMaterial({ color: '#5c2d16' })); chDoor.position.set(0, 1.4, 6.86)
@@ -5274,7 +5277,7 @@ export function buildHospitalWorld(rootScene) {
   const chDrive = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.07, 7.0), stWalkMat); chDrive.position.set(4.0, 0.02, 9.6)
   const chLawnSign = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.1, 0.16), new THREE.MeshBasicMaterial({ map: makeSignTexture('Clearmeadow Chapel', 'Community Church', '#7f1d1d', '#fef3c7') }))
   chLawnSign.position.set(-3.6, 1.2, 8.6)
-  realChurchGrp.add(chHall, chRoof, chSteeple, chSpire, chDoor, chWalk, chDrive, chLawnSign)
+  realChurchGrp.add(chHall, stChRoof, chSteeple, chSpire, chDoor, chWalk, chDrive, chLawnSign)
   sachseTownGroup.add(realChurchGrp)
 
   // 5) LANDMARK 1 — WOODBRIDGE POOL / BULLETIN BOARD 1 (North-East: x = 86, z = -88)
@@ -5319,7 +5322,7 @@ export function buildHospitalWorld(rootScene) {
   ].forEach(([tx, tz], i) => addTownTree(tx, tz, 1.05 + (i % 3) * 0.18, i % 2 === 0))
 
   outdoorGroup.add(sachseTownGroup)
-  window.__sachseTownHomeMeshesStg1 = townHomeClickables
+  if (typeof window !== 'undefined') window.__sachseTownHomeMeshesStg1 = townHomeClickables
 
   // =========================================================================
   // [V26_STG1_STORY_WOODEN_BARRIERS] Lv.1 Wooden Story Signs & Rails (Zero geometry removal!)
@@ -5378,7 +5381,7 @@ export function buildHospitalWorld(rootScene) {
   kevinGroup.add(kvShadow, kvLegs, kvCoat, kvShirt, kvHead, kvHair, kvEyeL, kvEyeR, kvArmL, kvArmR, kvHit, kvTagSprite)
   kevinGroup.traverse((o) => { if (o) o.userData = { ...(o.userData || {}), isKevinNpcStg1: true } })
   floor1Group.add(kevinGroup)
-  window.__kevinNpcStg1 = {
+  if (typeof window !== 'undefined') window.__kevinNpcStg1 = {
     group: kevinGroup,
     nameTag: { sprite: kvTagSprite },
     setLang(lang) {
@@ -5388,7 +5391,7 @@ export function buildHospitalWorld(rootScene) {
     },
   }
 
-  window.__syncStoryBarriersStg1 = function (lvl, lang) {
+  if (typeof window !== 'undefined') window.__syncStoryBarriersStg1 = function (lvl, lang) {
     const L = Math.max(1, Number(lvl || 1))
     const isVi = lang === 'vi'
     storyBarrierNodes.forEach((n) => {
@@ -5404,6 +5407,7 @@ export function buildHospitalWorld(rootScene) {
     })
   }
 
+  }
   floor1Group.add(outdoorGroup)
 
   function addElevatorAt(parentGroup, floorNum) {
