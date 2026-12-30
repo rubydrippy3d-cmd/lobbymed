@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261f17" />
+  <link rel="stylesheet" href="/styles.css?v=26stg1" />
   <script type="importmap">
   {
     "imports": {
@@ -579,6 +579,88 @@
       /* Hide redundant mobile bottom interact/red pill when cards are open */
       body.v261f5-ctx-open #v261f3-hint-pill,
       body.v261f5-card-open #v261f3-hint-pill { display: none !important; }
+    }
+  </style>
+  <style id="v26stg1-staging-css">
+    /* [V26_STG1_CSS] 1) Dedicated high-z-index Real-Doctor Profile Card (NEVER covered by chat or scrubbed in VI!) */
+    #v26-doc-profile-card {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      width: min(94vw, 390px); background: #ffffff; border: 2px solid #99f6e4;
+      border-radius: 20px; padding: 14px 16px; z-index: 140;
+      box-shadow: 0 18px 46px rgba(15,23,42,0.28); font-family: inherit;
+    }
+    #v26-doc-profile-card.hidden { display: none !important; }
+    .v26-doc-badge {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px;
+      border-radius: 999px; font-size: 11px; font-weight: 800; background: #f0fdfa; color: #0f766e;
+    }
+
+    /* 2) Dr. Kevin 7-Beat 60s Intro Dialogue Card (Mobile 390px & Desktop crisp) */
+    #v26-kevin-intro-card {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      width: min(94vw, 440px); background: #fffdf9; border: 2.5px solid #14b8a6;
+      border-radius: 22px; padding: 14px 16px; z-index: 150;
+      box-shadow: 0 18px 50px rgba(15,23,42,0.32);
+    }
+    #v26-kevin-intro-card.hidden { display: none !important; }
+    .v26-kevin-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .v26-kevin-who { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 14.5px; color: #0f766e; }
+    .v26-kevin-step { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #ccfbf1; color: #115e59; }
+    .v26-kevin-skip { background: transparent; border: none; color: #64748b; font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 6px; }
+    .v26-kevin-text { font-size: 14.5px; line-height: 1.5; color: #1e293b; margin: 4px 0 12px; min-height: 52px; }
+    .v26-kevin-actions { display: flex; flex-direction: column; gap: 7px; }
+    .v26-kevin-btn {
+      width: 100%; border-radius: 13px; padding: 10px 13px; font-size: 13.5px; font-weight: 800;
+      cursor: pointer; border: 1.5px solid #cbd5e1; background: #ffffff; color: #0f172a; text-align: left;
+    }
+    .v26-kevin-btn.is-primary {
+      background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%); color: #ffffff; border: none;
+      text-align: center; box-shadow: 0 5px 14px rgba(13,148,136,0.28);
+    }
+
+    /* 3) 1-Line Role & Main Mission Pill (Clear Why/Where/Who/Step, auto-hides when any card/chat opens!) */
+    #v26-role-mission-pill {
+      position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%);
+      max-width: min(92vw, 430px); z-index: 44; cursor: pointer;
+      display: flex; align-items: center; gap: 8px; padding: 7px 13px;
+      border-radius: 999px; background: rgba(255,253,249,0.96);
+      border: 1.5px solid #14b8a6; color: #0f172a; font-size: 12px; font-weight: 800;
+      box-shadow: 0 6px 18px rgba(15,23,42,0.16); white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    #v26-role-mission-pill.hidden,
+    body.v261f5-ctx-open #v26-role-mission-pill,
+    body.v261f5-card-open #v26-role-mission-pill,
+    body.v261f17-chat-open #v26-role-mission-pill,
+    body.v26stg1-modal-open #v26-role-mission-pill { display: none !important; }
+    /* Suppress old competing 1F3 hint pill & join toast stack when role-mission pill or Kevin card is active */
+    #v261f3-hint-pill { display: none !important; }
+    body.v26stg1-modal-open #v261f3-ctx-card,
+    body.v26stg1-modal-open #join-toast-stack,
+    body.v26stg1-modal-open #mobile-controls,
+    body.v26stg1-modal-open #joystick-zone,
+    body.v26stg1-modal-open #joy-zone,
+    body.v26stg1-modal-open #btn-jump-mobile,
+    body.v26stg1-modal-open #btn-chat-mobile,
+    body.v26stg1-modal-open #btn-interact-mobile { display: none !important; }
+
+    /* Lv.1 clean HUD: hide floor selector & clutter on Lv.1 mobile */
+    body.v26stg1-lv1 #btn-hud-floors,
+    body.v26stg1-lv1 [data-hud-floor],
+    body.v26stg1-lv1 #btn-open-market,
+    body.v26stg1-lv1 #btn-toggle-pov { display: none !important; }
+
+    /* Localhost-only QA Sim Bar (hidden unless ?qa_sim=1 on localhost/LAN!) */
+    #v26-qa-sim-bar {
+      position: fixed; bottom: 8px; left: 8px; z-index: 160;
+      display: flex; flex-wrap: wrap; gap: 4px; max-width: 94vw;
+      background: rgba(15,23,42,0.88); padding: 5px 7px; border-radius: 12px;
+      border: 1px solid #38bdf8;
+    }
+    #v26-qa-sim-bar.hidden { display: none !important; }
+    #v26-qa-sim-bar button {
+      background: #0284c7; color: #fff; border: none; border-radius: 8px;
+      padding: 4px 8px; font-size: 11px; font-weight: 800; cursor: pointer;
     }
   </style>
 </head>
@@ -1492,7 +1574,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261f17"></script>
+  <script type="module" src="/game.js?v=26stg1"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>
@@ -1791,5 +1873,10 @@
   <button id="btn-mobile-map-toggle-1f6" type="button" aria-label="Toggle Map">🗺️ Map</button>
   <!-- [V26_1F17_DOC_REPLY_ALERT] Clickable Doctor Reply Notification Banner -->
   <button id="v261f17-doc-reply-alert" type="button" class="hidden"></button>
+  <!-- [V26_STG1_DOM] Kevin 7-Beat Intro, 1-Line Role/Mission Pill, Dedicated Doc Profile Card & Local QA Bar -->
+  <div id="v26-kevin-intro-card" class="hidden" role="dialog" aria-live="polite"></div>
+  <button id="v26-role-mission-pill" type="button" class="hidden"></button>
+  <div id="v26-doc-profile-card" class="hidden" role="dialog"></div>
+  <div id="v26-qa-sim-bar" class="hidden"></div>
 </body>
 </html>

@@ -856,6 +856,9 @@ function ensurePlayerProfile(store, playerId, nickname = 'Visitor') {
       checkinCooldownUntil: 0,
       adoptedPetId: '',
       completedEbmIds: [],
+      // [V26_STG1_PROFILE_FIELDS]
+      kevinIntroSeen: false,
+      meiDailyCare: { lastDate: '', streak: 0, lastSymptom: '', lastMood: '' },
       storyChapterSeen: 0,
       storyLv3Seen: false,
       hasCheckedIn: false,
@@ -918,6 +921,10 @@ function summarizeProfile(p) {
     gateLocked: Boolean(lvl.gateLocked),
     gateReasonEn: lvl.gateReasonEn || '',
     gateReasonVi: lvl.gateReasonVi || '',
+    // [V26_STG1_SUMMARIZE_FIELDS]
+    kevinIntroSeen: Boolean(p.kevinIntroSeen),
+    meiDailyCare: p.meiDailyCare || { lastDate: '', streak: 0, lastSymptom: '', lastMood: '' },
+    storyChapterSeen: Number(p.storyChapterSeen || 0),
     hasCheckedIn: Boolean(p.hasCheckedIn),
     totalLabTasksCount: Number(p.totalLabTasksCount || 0),
     friends: p.friends || [],
@@ -991,7 +998,8 @@ function awardPlayerXp(store, playerId, delta, nickname = '', deltaCoins = null)
   const prevLevel = computePlayerLevel(p).level
   // [V26_1F5_AWARD_XP_NAN_GUARD] Protect p.xp & p.coins against NaN/null corruption forever
   const addXp = Number.isFinite(Number(delta)) ? Math.max(0, Number(delta)) : 0
-  const addCoins = deltaCoins !== null && Number.isFinite(Number(deltaCoins)) ? Number(deltaCoins) : Math.max(0, Math.round(addXp * 1.25))
+  // [V26_STG1_NO_125X_COIN_INFLATION] Disabled automatic 1.25x XP->Coin minting (explicit coin rewards only!)
+  const addCoins = deltaCoins !== null && Number.isFinite(Number(deltaCoins)) ? Number(deltaCoins) : 0
   const baseXp = Number.isFinite(Number(p.xp)) ? Number(p.xp) : Math.max(0, Number(p.careerXp || 0))
   p.xp = Math.max(0, baseXp + addXp)
   p.careerXp = Math.max(Number(p.careerXp || 0), p.xp)
@@ -2548,6 +2556,64 @@ const server = createServer(async (req, res) => {
       store.hospitalXp = Number(store.hospitalXp || 0) + 5
       writeStore(store)
       return sendJson(res, 200, { ok: true, kind, xpAdded, coinsAdded, lootDrop, alreadyClaimed: false, ...r })
+    }
+
+
+    // [V26_STG1_SERVER_ROUTES] Kevin Lv.1 Intro, Nurse Mei Daily Care (0 XP farm) & Localhost-Only QA Sim
+    if (path === '/api/kevin/intro-complete' && req.method === 'POST') {
+      const body = await readBody(req)
+      const pid = String(body.playerId || '').trim()
+      if (!pid) return sendJson(res, 400, { error: 'playerId required' })
+      const store = readStore()
+      const p = ensurePlayerProfile(store, pid, body.nickname)
+      p.kevinIntroSeen = true
+      p.storyChapterSeen = Math.max(Number(p.storyChapterSeen || 0), 1)
+      writeStore(store)
+      return sendJson(res, 200, { ok: true, profile: summarizeProfile(p) })
+    }
+
+    if (path === '/api/mei/daily-care' && req.method === 'POST') {
+      const body = await readBody(req)
+      const pid = String(body.playerId || '').trim()
+      if (!pid) return sendJson(res, 400, { error: 'playerId required' })
+      const store = readStore()
+      const p = ensurePlayerProfile(store, pid, body.nickname)
+      const today = String(body.simDate || new Date().toISOString().slice(0, 10)).slice(0, 10)
+      const mood = String(body.mood || 'better').slice(0, 32)
+      const symptom = String(body.symptom || '').slice(0, 120)
+      if (!p.meiDailyCare || typeof p.meiDailyCare !== 'object') p.meiDailyCare = { lastDate: '', streak: 0, lastSymptom: '', lastMood: '' }
+      const alreadyDone = p.meiDailyCare.lastDate === today
+      if (!alreadyDone) {
+        p.meiDailyCare.lastDate = today
+        p.meiDailyCare.streak = Number(p.meiDailyCare.streak || 0) + 1
+      }
+      if (symptom) p.meiDailyCare.lastSymptom = symptom
+      p.meiDailyCare.lastMood = mood
+      p.storyChapterSeen = Math.max(Number(p.storyChapterSeen || 0), 3)
+      writeStore(store)
+      // Strict Lv.1 economy rule: Mei Daily Care does NOT farm XP/Coins (care + chapter progression only!)
+      return sendJson(res, 200, { ok: true, alreadyDone, xpAdded: 0, coinsAdded: 0, meiDailyCare: p.meiDailyCare, profile: summarizeProfile(p) })
+    }
+
+    if (path === '/api/qa/sim-doctor-reply' && req.method === 'POST') {
+      const host = String(req.headers.host || '')
+      const isLocalHost = !process.env.RENDER && /^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.)/i.test(host)
+      if (!isLocalHost) return sendJson(res, 403, { error: 'Staging localhost/LAN only' })
+      const body = await readBody(req)
+      const tid = String(body.ticketId || '').trim()
+      const lang = body.lang === 'vi' ? 'vi' : 'en'
+      const store = readStore()
+      const ticket = (store.tickets || []).find((x) => x.id === tid || x.ticketCode === tid)
+      if (!ticket) return sendJson(res, 404, { error: 'Active ticket not found' })
+      if (!Array.isArray(ticket.messages)) ticket.messages = []
+      const text = lang === 'vi'
+        ? 'Chào bạn, bác sĩ đã xem thông tin đăng ký của bạn. Triệu chứng này bắt đầu từ hôm nào và bạn có thấy sốt hay mệt kèm theo không?'
+        : 'Hello! Your doctor has reviewed your check-in. When did these symptoms start, and have you noticed any fever or fatigue?'
+      ticket.status = 'in_consult'
+      ticket.messages.push({ id: `qa_${Date.now()}`, role: 'doctor', text, createdAt: Date.now() })
+      ticket.updatedAt = Date.now()
+      writeStore(store)
+      return sendJson(res, 200, { ok: true, ticket })
     }
 
     if (path === '/api/wings/activity' && req.method === 'POST') {

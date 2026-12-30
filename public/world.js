@@ -1,7 +1,7 @@
 // [V26_1E_UNLOCK_ALL_GATES_WORLD]
 // [V26_1D_WORLD_SPRITE_OCCLUSION]
 import * as THREE from 'three'
-import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=261f17'
+import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=26stg1'
 
 // --- CRISP CANVAS-TEXTURE SPRITES ---
 function disposeAndSetMap(sprite, canvas) {
@@ -814,17 +814,18 @@ export const MARKET_POS = { x: -5.6, z: -1.4 }
 export const MATERNITY_POS = { x: -85.0, z: 23.0 }
 export const KARAOKE_POS = { x: -53.0, z: 31.0 }
 export const BATHHOUSE_POS = { x: -85.0, z: -23.0 }
+// [V26_STG1_NO_HOUSE_NUMBERS] Privacy: ZERO real house numbers rendered anywhere in-game!
 export const MEADOWVIEW_HOUSES = [
-  { id: 'lot_4146', addr: '4146 Meadowview Ln', x: 50.0, z: -48.0, rotY: Math.PI / 2, brick: '#9a4c38', stone: '#e5dac3', price: 2200, style: '2-Story Brick & Stone' },
-  { id: 'lot_4148', addr: '4148 Meadowview Ln', x: 50.0, z: -26.0, rotY: Math.PI / 2, brick: '#8c4433', stone: '#dfd3bc', price: 2500, style: 'Classic Texas Arch' },
-  { id: 'lot_4150', addr: '4150 Meadowview Ln', x: 50.0, z: -4.0, rotY: Math.PI / 2, brick: '#a3523d', stone: '#ede3ce', price: 2800, style: 'Flagship Corner Home' },
-  { id: 'lot_4152', addr: '4152 Meadowview Ln', x: 50.0, z: 18.0, rotY: Math.PI / 2, brick: '#7e3f32', stone: '#e3d8c1', price: 2600, style: 'Oak Shade Residence' },
-  { id: 'lot_4154', addr: '4154 Meadowview Ln', x: 50.0, z: 40.0, rotY: Math.PI / 2, brick: '#9b4f3a', stone: '#e6dcc7', price: 2400, style: 'Corner Lawn Bungalow' },
-  { id: 'lot_4147', addr: '4147 Meadowview Ln', x: 82.0, z: -48.0, rotY: -Math.PI / 2, brick: '#874231', stone: '#e6dbc5', price: 2300, style: 'Sunny Siding Villa' },
-  { id: 'lot_4149', addr: '4149 Meadowview Ln', x: 82.0, z: -26.0, rotY: -Math.PI / 2, brick: '#9d513b', stone: '#ece2cd', price: 2650, style: 'Garden Porch Estate' },
-  { id: 'lot_4151', addr: '4151 Meadowview Ln', x: 82.0, z: -4.0, rotY: -Math.PI / 2, brick: '#7c3d2f', stone: '#dfd4be', price: 2900, style: 'Two-Story Oak Manor' },
-  { id: 'lot_4153', addr: '4153 Meadowview Ln', x: 82.0, z: 18.0, rotY: -Math.PI / 2, brick: '#964935', stone: '#e5dac4', price: 2550, style: 'Warm Brick Retreat' },
-  { id: 'lot_4155', addr: '4155 Meadowview Ln', x: 82.0, z: 40.0, rotY: -Math.PI / 2, brick: '#8f4736', stone: '#e8dec9', price: 2700, style: 'Ranch Corner Residence' },
+  { id: 'lot_1', addr: 'Meadowview Oak Home', x: -34.0, z: -70.0, rotY: 0, brick: '#9a4c38', stone: '#e5dac3', price: 2200, style: '2-Story Brick & Stone' },
+  { id: 'lot_2', addr: 'Meadowview Arch Home', x: -6.0, z: -70.0, rotY: 0, brick: '#8c4433', stone: '#dfd3bc', price: 2500, style: 'Classic Texas Arch' },
+  { id: 'lot_3', addr: 'Meadowview Corner Home', x: 12.0, z: -70.0, rotY: 0, brick: '#a3523d', stone: '#ede3ce', price: 2800, style: 'Flagship Corner Home' },
+  { id: 'lot_4', addr: 'Clearmeadow Shade Home', x: 56.0, z: -40.0, rotY: -Math.PI / 2, brick: '#7e3f32', stone: '#e3d8c1', price: 2600, style: 'Oak Shade Residence' },
+  { id: 'lot_5', addr: 'Clearmeadow Garden Home', x: 56.0, z: -22.0, rotY: -Math.PI / 2, brick: '#9b4f3a', stone: '#e6dcc7', price: 2400, style: 'Corner Lawn Bungalow' },
+  { id: 'lot_6', addr: 'Clearmeadow Sunny Villa', x: 56.0, z: -4.0, rotY: -Math.PI / 2, brick: '#874231', stone: '#e6dbc5', price: 2300, style: 'Sunny Siding Villa' },
+  { id: 'lot_7', addr: 'Clearmeadow South Porch', x: 56.0, z: 32.0, rotY: -Math.PI / 2, brick: '#9d513b', stone: '#ece2cd', price: 2650, style: 'Garden Porch Estate' },
+  { id: 'lot_8', addr: 'Harvest Bend Manor', x: -6.0, z: -90.0, rotY: Math.PI, brick: '#7c3d2f', stone: '#dfd4be', price: 2900, style: 'Two-Story Oak Manor' },
+  { id: 'lot_9', addr: 'Graystone Brick Retreat', x: 88.0, z: -62.0, rotY: -Math.PI / 2, brick: '#964935', stone: '#e5dac4', price: 2550, style: 'Warm Brick Retreat' },
+  { id: 'lot_10', addr: 'Graystone Parkview Home', x: 88.0, z: -44.0, rotY: -Math.PI / 2, brick: '#8f4736', stone: '#e8dec9', price: 2700, style: 'Ranch Corner Residence' },
 ]
 export const MEDSNACK_TV_POSITIONS = [
   { id: 'tv-lobby', floor: 1, x: 9.2, z: -5.2, label: '📺 Med Snack TV (Lobby)' },
@@ -1211,30 +1212,38 @@ export function resolveHospitalMovement(prevX, prevZ, rawX, rawZ, {
     if (prevX <= 15.0 && prevZ <= 44.5 && x > 14.25 && !inMainGate) x = 14.25
     else if (prevX > 15.0 && x < 15.65 && !inMainGate && z <= 44.5 && z >= -44.5) x = 15.65
 
-    if (prevZ > 44.5 || (x > 15.0 && z > 44.5)) {
-      // Strolling along Ranch Rd South Boulevard (z in [45.0, 82.0], x in [-74, 124])
-      if (prevZ > 44.5 && z < 45.0 && x <= 15.0) z = 45.0
-      return { x, z }
-    }
-    if (x > 15.0) {
-      // Strolling freely across SunnyCare Park, Parking Lot, 4510 Meadowview Ln & Ranch Rd!
-      return { x: Math.min(124.0, x), z: Math.max(-72.0, Math.min(82.0, z)) }
+    // [V26_STG1_SACHSE_WALK_BOUNDS] Free Lv.1 strolling across full North-Up Sachse / Meadowview town (Meadowview, Clearmeadow, Church, Pool, Park, Montessori)
+    const prevOut = prevX > 15.0 || prevZ > 44.5 || prevZ < -44.5
+    if (prevOut) {
+      const nx = Math.max(-108.0, Math.min(126.0, x))
+      const nz = Math.max(-108.0, Math.min(108.0, z))
+      // Allow re-entering hospital smoothly via Main Gate (x=15, z in [0.4, 5.6])
+      if (nx <= 15.0 && nz >= -44.5 && nz <= 44.5 && !inMainGate) {
+        if (prevZ < -44.5) return { x: nx, z: -45.2 }
+        if (prevZ > 44.5) return { x: nx, z: 45.2 }
+        return { x: 15.65, z: nz }
+      }
+      return { x: nx, z: nz }
     }
 
     // B. V25.4 4-COLUMN WEST COMPLEX ARCHWAYS AT x = -15.0 (SMOOTH 2-WAY WALK IN & OUT!)
     const inLobbyKidsArch = z >= 0.5 && z <= 7.2
     const inWardNurseryArch = z >= 14.8 && z <= 21.2
     const inCanteenConnArch = z >= 34.5 && z <= 41.5
-    // V26 Step 1: 100% zones open to Lv.1 (zero locked-door bounce-back!)
-    const effLvl = 99
-    const canCanteen = effLvl >= 3
-    const canWard = effLvl >= 2
+    // [V26_STG1_STORY_LEVEL_GATES] Story-driven level locks (Canteen & Lobby/2 Clinics/Town ALWAYS open at Lv.1!)
+    const effLvl = (typeof window !== 'undefined' && Number(window.__v26StagingEffLvl)) ? Number(window.__v26StagingEffLvl) : 1
+    const canCanteen = true
+    const canWard = true
     const canNursery = effLvl >= 2
     const canSurgery = effLvl >= 3
     const canKaraoke = effLvl >= 3
     const canSpa = effLvl >= 3
-    const canMaternity = effLvl >= 2
-    const canCinema = Boolean(cinemaUnlocked) || effLvl >= 4
+    const canMaternity = effLvl >= 3
+    const canCinema = Boolean(cinemaUnlocked) || effLvl >= 2
+    if (effLvl < 2 && prevZ >= -27.2 && z < -27.2 && x >= -15.0 && x <= 15.0) {
+      z = -27.2
+      if (typeof window !== 'undefined' && typeof window.__notifyStoryGateStaging === 'function') window.__notifyStoryGateStaging('gym', 2)
+    }
     const fireLock = (reqLvl) => {
       if (typeof onLockedZone === 'function') onLockedZone(reqLvl)
       else if (reqLvl === 4 && typeof onLockedCinema === 'function') onLockedCinema()
@@ -5072,6 +5081,328 @@ export function buildHospitalWorld(rootScene) {
 
   // Hide old 3 east horizon placeholder boxes that used to sit at x = 45.2 so Meadowview Ln flows cleanly!
   outdoorGroup.add(cityGroup)
+
+  // =========================================================================
+  // [V26_STG1_SACHSE_NORTH_UP_TOWN] FAITHFUL NORTH-UP SACHSE / MEADOWVIEW TOWN
+  // Method A: North = -Z, South = +Z, West = -X, East = +X.
+  // Privacy: ZERO house numbers, ZERO real addresses, ZERO marker on Logan's home.
+  // =========================================================================
+  cityGroup.visible = false
+  const sachseTownGroup = new THREE.Group()
+  sachseTownGroup.name = 'sachse-meadowview-town-north-up'
+
+  const stGrassMat = new THREE.MeshStandardMaterial({ color: '#84b86a', roughness: 0.94 })
+  const stRoadMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.88 })
+  const stWalkMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.84 })
+  const stCurbMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.85 })
+  const stLineMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' })
+  const stYellowMat = new THREE.MeshBasicMaterial({ color: '#fde047' })
+  const stTrailMat = new THREE.MeshStandardMaterial({ color: '#d6c7a9', roughness: 0.9 })
+  const stParkMat = new THREE.MeshStandardMaterial({ color: '#65a34e', roughness: 0.92 })
+
+  // Extended lush Sachse terrain surrounding hospital (avoiding interior floor z-fight at y = -0.08)
+  const townGround = new THREE.Mesh(new THREE.PlaneGeometry(290, 260), stGrassMat)
+  townGround.rotation.x = -Math.PI / 2; townGround.position.set(10, -0.08, 0)
+  sachseTownGroup.add(townGround)
+
+  function addRoadStrip(x1, z1, x2, z2, width, hasYellowCenter = false, addSidewalks = true) {
+    const dx = x2 - x1, dz = z2 - z1
+    const len = Math.hypot(dx, dz)
+    if (len < 0.5) return
+    const ang = Math.atan2(dx, dz)
+    const g = new THREE.Group()
+    g.position.set((x1 + x2) * 0.5, 0.01, (z1 + z2) * 0.5)
+    g.rotation.y = ang
+    const road = new THREE.Mesh(new THREE.BoxGeometry(width, 0.05, len), stRoadMat)
+    g.add(road)
+    if (addSidewalks) {
+      const swL = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, len), stWalkMat); swL.position.set(-(width * 0.5 + 0.95), 0.02, 0)
+      const swR = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, len), stWalkMat); swR.position.set(width * 0.5 + 0.95, 0.02, 0)
+      g.add(swL, swR)
+    }
+    if (hasYellowCenter) {
+      const yc = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, len - 1), stYellowMat); yc.position.y = 0.015
+      g.add(yc)
+    }
+    sachseTownGroup.add(g)
+  }
+
+  function addStreetPost(x, z, label, bg = '#0f766e', fg = '#ffffff') {
+    const g = new THREE.Group(); g.position.set(x, 0, z)
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 3.1, 6), new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.4 }))
+    pole.position.y = 1.55
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.72, 0.14), new THREE.MeshBasicMaterial({ map: makeSignTexture(label, '', bg, fg) }))
+    sign.position.y = 3.0
+    g.add(pole, sign); sachseTownGroup.add(g)
+  }
+
+  function addTownTree(x, z, sc = 1.0, dark = false) {
+    const tg = new THREE.Group(); tg.position.set(x, 0, z)
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * sc, 0.30 * sc, 1.8 * sc, 6), new THREE.MeshStandardMaterial({ color: '#6b3e1b', roughness: 0.9 }))
+    tr.position.y = 0.9 * sc
+    const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35 * sc), new THREE.MeshStandardMaterial({ color: dark ? '#3f6212' : '#4d7c0f', roughness: 0.85 }))
+    cr.position.y = 2.45 * sc
+    tg.add(tr, cr); sachseTownGroup.add(tg)
+  }
+
+  // 1) STREET SKELETON (Exact Google Map Topology: North-Up)
+  // Meadowview Ln: E-W directly north/in front of Hospital (-64..42, z = -58)
+  addRoadStrip(-64, -58, 42, -58, 7.2, false, true)
+  // Clearmeadow Ln: N-S immediately east of Hospital (x = 42, z = -102..58)
+  addRoadStrip(42, -102, 42, 58, 7.2, false, true)
+  // Ranch Rd: Major southern boulevard (E-W -104..44 at z = 58, then diagonal SE to (122, 96))
+  addRoadStrip(-104, 58, 45, 58, 9.6, true, true)
+  addRoadStrip(44, 58, 122, 96, 9.6, true, true)
+  // Canyon Crest Dr: Across the north (E-W -80..80 at z = -102) + Canyon Crest Trail green path
+  addRoadStrip(-80, -102, 82, -102, 7.0, false, true)
+  const ccTrail = new THREE.Mesh(new THREE.BoxGeometry(62, 0.06, 2.2), stTrailMat); ccTrail.position.set(4, 0.02, -94)
+  sachseTownGroup.add(ccTrail)
+  // Harvest Bend Ln: Curving through northern housing blocks
+  addRoadStrip(-20, -80, 14, -82, 6.2, false, true)
+  addRoadStrip(13, -82, 42, -76, 6.2, false, true)
+  // Forest Ridge Trail & Fairmeadow Trail (N-S residential streets on west/north)
+  addRoadStrip(-48, -102, -48, -58, 6.2, false, true)
+  addRoadStrip(-18, -80, -18, -58, 6.2, false, true)
+  // Graystone Dr (NE N-S street behind Clearmeadow row) & Cody Ln (NE diagonal)
+  addRoadStrip(74, -102, 74, -8, 6.2, false, true)
+  addRoadStrip(74, -10, 96, -34, 6.2, false, true)
+  addRoadStrip(96, -34, 120, -92, 6.6, false, true)
+  // Cul-de-sac bulb on Clearview pocket west of Forest Ridge
+  const cul = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 0.06, 16), stRoadMat); cul.position.set(-64, 0.01, -58)
+  sachseTownGroup.add(cul)
+
+  // Street Name Signs (unchanged real street names in EN & VI!)
+  addStreetPost(10, -53, 'Meadowview Ln')
+  addStreetPost(37, 6, 'Clearmeadow Ln')
+  addStreetPost(18, 52, 'Ranch Rd', '#1e3a8a')
+  addStreetPost(-2, -97, 'Canyon Crest Dr')
+  addStreetPost(6, -77, 'Harvest Bend Ln')
+  addStreetPost(-43, -72, 'Forest Ridge Trl')
+  addStreetPost(-13, -68, 'Fairmeadow Trl')
+  addStreetPost(69, -46, 'Graystone Dr')
+  addStreetPost(102, -52, 'Cody Ln')
+
+  // 2) HOSPITAL PARKING LOT & DROP-OFF PLAZA (Between Meadowview Ln & Hospital Frontage + East Gate Courtyard)
+  const northParkLot = new THREE.Mesh(new THREE.BoxGeometry(44, 0.07, 10.5), new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.85 }))
+  northParkLot.position.set(12, 0.015, -49.2)
+  sachseTownGroup.add(northParkLot)
+  for (let px = -6; px <= 28; px += 4.2) {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 4.4), stLineMat)
+    stripe.position.set(px, 0.025, -51.4)
+    sachseTownGroup.add(stripe)
+  }
+  // Drop-off drive linking Main Gate (15, 3) to Meadowview Ln (north) & Clearmeadow Ln (east)
+  const eastPlaza = new THREE.Mesh(new THREE.BoxGeometry(20, 0.07, 88), stWalkMat)
+  eastPlaza.position.set(26, 0.01, -2)
+  sachseTownGroup.add(eastPlaza)
+  const dropDrive = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.075, 58), stRoadMat)
+  dropDrive.position.set(29, 0.02, -26)
+  sachseTownGroup.add(dropDrive)
+  const dropCircle = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 0.08, 20), stCurbMat)
+  dropCircle.position.set(24, 0.025, 3)
+  sachseTownGroup.add(dropCircle)
+  const dropPlanter = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.45, 16), stParkMat)
+  dropPlanter.position.set(24, 0.24, 3)
+  sachseTownGroup.add(dropPlanter)
+  addTownTree(24, 3, 1.05)
+  addStreetPost(19.5, -2.5, 'SunnyCare Hospital', '#0f766e', '#fef08a')
+
+  // 3) VARIED WOODBRIDGE-STYLE SINGLE-FAMILY HOMES (ZERO HOUSE NUMBERS! ZERO MARKER ON USER HOME!)
+  const brickPal = ['#9a4c38', '#8c4433', '#b07d56', '#7c4a3a', '#a6634b', '#6d5d53', '#c29b70']
+  const sidingPal = ['#f5efe6', '#e7dfd3', '#dbe4ee', '#ece7da', '#e5e7eb']
+  const roofPal = ['#3f3f46', '#57534e', '#44403c', '#5c4033', '#334155']
+  const townHomeClickables = []
+
+  function addWoodbridgeHome(x, z, rotY, seed) {
+    const hg = new THREE.Group(); hg.position.set(x, 0, z); hg.rotation.y = rotY
+    const w = 9.0 + (seed % 3) * 1.4
+    const d = 9.4 + ((seed + 1) % 3) * 1.2
+    const twoStory = seed % 3 !== 0
+    const bMat = new THREE.MeshStandardMaterial({ color: brickPal[seed % brickPal.length], roughness: 0.85 })
+    const sMat = new THREE.MeshStandardMaterial({ color: sidingPal[seed % sidingPal.length], roughness: 0.82 })
+    const rMat = new THREE.MeshStandardMaterial({ color: roofPal[seed % roofPal.length], roughness: 0.88 })
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 3.6, d), bMat); base.position.y = 1.8
+    hg.add(base)
+    if (twoStory) {
+      const up = new THREE.Mesh(new THREE.BoxGeometry(w * 0.78, 2.5, d * 0.76), sMat); up.position.set(0, 4.85, -0.4)
+      const rf = new THREE.Mesh(new THREE.ConeGeometry(w * 0.74, 2.7, 4), rMat); rf.position.set(0, 7.4, -0.3); rf.rotation.y = Math.PI / 4
+      hg.add(up, rf)
+    } else {
+      const rf = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 2.4, 4), rMat); rf.position.set(0, 4.8, 0); rf.rotation.y = Math.PI / 4
+      hg.add(rf)
+    }
+    // Front door, garage & concrete driveway toward street (+Z local)
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.3, 0.18), new THREE.MeshStandardMaterial({ color: '#451a03' }))
+    door.position.set(-w * 0.22, 1.2, d * 0.5 + 0.08)
+    const gar = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.2, 0.16), new THREE.MeshStandardMaterial({ color: '#f1f5f9' }))
+    gar.position.set(w * 0.22, 1.15, d * 0.5 + 0.08)
+    const drv = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.06, 5.2), stWalkMat)
+    drv.position.set(w * 0.22, 0.02, d * 0.5 + 2.6)
+    const winM = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.25, metalness: 0.4 })
+    const win1 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.3, 0.12), winM); win1.position.set(-w * 0.22, 2.1, d * 0.5 + 0.08)
+    hg.add(door, gar, drv, win1)
+    base.userData = { townHomeStub: true }
+    townHomeClickables.push(base)
+    sachseTownGroup.add(hg)
+  }
+
+  // Northern blocks (Meadowview North, Harvest Bend, Fairmeadow, Forest Ridge, Canyon Crest)
+  ;[
+    [-58, -70, 0, 1], [-34, -70, 0, 2], [-6, -70, 0, 3], [12, -70, 0, 4], [28, -70, 0, 5],
+    [-60, -90, 0, 6], [-34, -90, 0, 7], [-6, -90, Math.PI, 8], [16, -90, Math.PI, 9], [30, -90, Math.PI, 10],
+    [-66, -46, Math.PI * 0.5, 11], [-34, -46, Math.PI, 12],
+    // East side of Clearmeadow Ln (North of Church) + West side of Graystone Dr (back-to-back row!)
+    [56, -40, -Math.PI * 0.5, 13], [56, -22, -Math.PI * 0.5, 14], [56, -4, -Math.PI * 0.5, 15],
+    // East side of Clearmeadow Ln (South of Church — neighbouring lot!)
+    [56, 32, -Math.PI * 0.5, 16], [56, 46, -Math.PI * 0.5, 17],
+    // Graystone & Cody NE residential lots
+    [88, -62, -Math.PI * 0.5, 18], [88, -44, -Math.PI * 0.5, 19], [60, -68, -Math.PI * 0.5, 20], [60, -86, -Math.PI * 0.5, 21],
+  ].forEach(([hx, hz, ry, sd]) => addWoodbridgeHome(hx, hz, ry, sd))
+
+  // 4) RED-ROOF CHURCH ON EXACT CLEARMEADOW LOT (East side of Clearmeadow Ln, facing West, between N & S houses, ZERO house number!)
+  const realChurchGrp = new THREE.Group()
+  realChurchGrp.position.set(56.5, 0, 14.0)
+  realChurchGrp.rotation.y = -Math.PI * 0.5 // Frontage facing WEST (-X) directly onto Clearmeadow Ln!
+  const chWallMat = new THREE.MeshStandardMaterial({ color: '#f8f5ee', roughness: 0.72 })
+  const chRedRoofMat = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.55 })
+  const chHall = new THREE.Mesh(new THREE.BoxGeometry(11.4, 4.6, 13.6), chWallMat); chHall.position.set(0, 2.3, 0)
+  const chRoof = new THREE.Mesh(new THREE.ConeGeometry(9.6, 3.6, 4), chRedRoofMat); chRoof.position.set(0, 6.4, 0); chRoof.rotation.y = Math.PI / 4
+  const chSteeple = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.4, 2.2), chWallMat); chSteeple.position.set(0, 7.6, 4.2)
+  const chSpire = new THREE.Mesh(new THREE.ConeGeometry(1.6, 2.6, 4), chRedRoofMat); chSpire.position.set(0, 10.6, 4.2); chSpire.rotation.y = Math.PI / 4
+  const chDoor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.8, 0.2), new THREE.MeshStandardMaterial({ color: '#5c2d16' })); chDoor.position.set(0, 1.4, 6.86)
+  const chWalk = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 6.4), stWalkMat); chWalk.position.set(0, 0.02, 9.8)
+  const chDrive = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.07, 7.0), stWalkMat); chDrive.position.set(4.0, 0.02, 9.6)
+  const chLawnSign = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.1, 0.16), new THREE.MeshBasicMaterial({ map: makeSignTexture('Clearmeadow Chapel', 'Community Church', '#7f1d1d', '#fef3c7') }))
+  chLawnSign.position.set(-3.6, 1.2, 8.6)
+  realChurchGrp.add(chHall, chRoof, chSteeple, chSpire, chDoor, chWalk, chDrive, chLawnSign)
+  sachseTownGroup.add(realChurchGrp)
+
+  // 5) LANDMARK 1 — WOODBRIDGE POOL / BULLETIN BOARD 1 (North-East: x = 86, z = -88)
+  const poolGrp = new THREE.Group(); poolGrp.position.set(88, 0, -86)
+  const poolDeck = new THREE.Mesh(new THREE.BoxGeometry(22, 0.12, 16), stWalkMat); poolDeck.position.y = 0.04
+  const poolWater = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.16, 9.5), new THREE.MeshStandardMaterial({ color: '#06b6d4', roughness: 0.18, metalness: 0.15 }))
+  poolWater.position.set(-1, 0.06, 0)
+  const poolPav = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.2, 5.2), new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.8 })); poolPav.position.set(7.6, 1.6, -4.2)
+  const poolRoof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 1.8, 4), new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.6 })); poolRoof.position.set(7.6, 4.1, -4.2); poolRoof.rotation.y = Math.PI / 4
+  const poolSign = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.1, 0.16), new THREE.MeshBasicMaterial({ map: makeSignTexture('Woodbridge Pool', 'Bulletin Board 1', '#0369a1', '#ffffff') }))
+  poolSign.position.set(-2, 2.2, 7.6)
+  poolGrp.add(poolDeck, poolWater, poolPav, poolRoof, poolSign)
+  sachseTownGroup.add(poolGrp)
+
+  // 6) LANDMARK 2 — WOODBRIDGE MONTESSORI ACADEMY OF SACHSE (South across Ranch Rd: x = 14, z = 78)
+  const montGrp = new THREE.Group(); montGrp.position.set(14, 0, 78)
+  const montBody = new THREE.Mesh(new THREE.BoxGeometry(20, 4.2, 12), new THREE.MeshStandardMaterial({ color: '#fef9c3', roughness: 0.78 })); montBody.position.y = 2.1
+  const montRoof = new THREE.Mesh(new THREE.BoxGeometry(20.8, 1.0, 12.8), new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.65 })); montRoof.position.y = 4.7
+  const montPlay = new THREE.Mesh(new THREE.BoxGeometry(10, 0.1, 7), new THREE.MeshStandardMaterial({ color: '#86efac', roughness: 0.9 })); montPlay.position.set(15.5, 0.04, 1)
+  const montSign = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.25, 0.18), new THREE.MeshBasicMaterial({ map: makeSignTexture('Woodbridge Montessori', 'Academy of Sachse', '#b45309', '#ffffff') }))
+  montSign.position.set(0, 2.4, -7.2); montSign.rotation.y = Math.PI
+  montGrp.add(montBody, montRoof, montPlay, montSign)
+  sachseTownGroup.add(montGrp)
+
+  // 7) LANDMARK 3 — J.K. SACHSE PARK (South-West across Ranch Rd: x = -38, z = 82)
+  const parkGrp = new THREE.Group(); parkGrp.position.set(-38, 0, 82)
+  const parkLawn = new THREE.Mesh(new THREE.BoxGeometry(46, 0.08, 30), stParkMat); parkLawn.position.y = 0.02
+  const parkRing = new THREE.Mesh(new THREE.RingGeometry(9.5, 11.4, 24), stTrailMat); parkRing.rotation.x = -Math.PI / 2; parkRing.position.y = 0.08
+  const parkGazebo = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.4, 8), stWalkMat); parkGazebo.position.set(0, 0.2, 0)
+  const parkRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.0, 8), new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.7 })); parkRoof.position.set(0, 3.4, 0)
+  const parkCourt = new THREE.Mesh(new THREE.BoxGeometry(11, 0.09, 6.5), new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.75 })); parkCourt.position.set(14, 0.05, 6)
+  const parkSign = new THREE.Mesh(new THREE.BoxGeometry(7.0, 1.2, 0.18), new THREE.MeshBasicMaterial({ map: makeSignTexture('J.K. Sachse Park', 'Community Green & Trail', '#166534', '#fef08a') }))
+  parkSign.position.set(0, 2.3, -13.5); parkSign.rotation.y = Math.PI
+  parkGrp.add(parkLawn, parkRing, parkGazebo, parkRoof, parkCourt, parkSign)
+  sachseTownGroup.add(parkGrp)
+
+  // Street trees along Meadowview, Clearmeadow, Ranch Rd & Park
+  ;[
+    [-54, -52], [-30, -52], [-8, -52], [35, -46], [35, -24], [35, 18], [35, 42],
+    [49, -50], [49, 2], [49, 24], [-60, 50], [-20, 50], [10, 50], [66, 60], [92, 74],
+    [-54, 72], [-22, 92], [-52, 92], [72, -88], [102, -78],
+  ].forEach(([tx, tz], i) => addTownTree(tx, tz, 1.05 + (i % 3) * 0.18, i % 2 === 0))
+
+  outdoorGroup.add(sachseTownGroup)
+  window.__sachseTownHomeMeshesStg1 = townHomeClickables
+
+  // =========================================================================
+  // [V26_STG1_STORY_WOODEN_BARRIERS] Lv.1 Wooden Story Signs & Rails (Zero geometry removal!)
+  // =========================================================================
+  const storyBarriersGroup = new THREE.Group()
+  storyBarriersGroup.name = 'kevin-story-barriers-stg1'
+  const woodRailMat = new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.78 })
+  const woodPostMat = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.85 })
+  const storyBarrierSpecs = [
+    { id: 'gym', reqLvl: 2, x: 0, z: -27.2, w: 6.4, rotY: 0, vi1: 'Khu Mở Rộng Cấp 2', vi2: 'Kevin chờ vốn đầu tư (120 XP)', en1: 'Lv.2 Expansion Wing', en2: 'Kevin awaits funding (120 XP)' },
+    { id: 'west_kids', reqLvl: 2, x: -14.6, z: 3.8, w: 5.4, rotY: Math.PI * 0.5, vi1: 'Khu Tiện Ích Cấp 2', vi2: 'Mở cùng vốn đầu tư (120 XP)', en1: 'Lv.2 Community Wing', en2: 'Opens with Lv.2 funding' },
+    { id: 'west_er', reqLvl: 2, x: -14.6, z: 18.0, w: 5.4, rotY: Math.PI * 0.5, vi1: 'Khu Hỗ Trợ Cấp 2', vi2: 'Giúp việc nhỏ từ Cấp 2', en1: 'Lv.2 Helper Wing', en2: 'Unlocks at Lv.2 (120 XP)' },
+    { id: 'west_surg', reqLvl: 3, x: -14.6, z: 38.0, w: 5.4, rotY: Math.PI * 0.5, vi1: 'Khu Chuyên Khoa Cấp 3', vi2: 'Đồng nghiệp Kevin tới tiếp sức', en1: 'Lv.3 Specialty Wing', en2: 'Colleagues join at Lv.3' },
+  ]
+  const storyBarrierNodes = []
+  storyBarrierSpecs.forEach((b) => {
+    const bg = new THREE.Group(); bg.position.set(b.x, 0, b.z); bg.rotation.y = b.rotY
+    const pL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.35, 0.24), woodPostMat); pL.position.set(-b.w * 0.45, 0.68, 0)
+    const pR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.35, 0.24), woodPostMat); pR.position.set(b.w * 0.45, 0.68, 0)
+    const bar1 = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.16, 0.14), woodRailMat); bar1.position.set(0, 0.95, 0)
+    const bar2 = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.14, 0.12), woodRailMat); bar2.position.set(0, 0.48, 0)
+    const signMesh = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.05, 0.14), new THREE.MeshBasicMaterial({ map: makeSignTexture(b.vi1, b.vi2, '#78350f', '#fef3c7') }))
+    signMesh.position.set(0, 1.55, 0)
+    bg.add(pL, pR, bar1, bar2, signMesh)
+    storyBarriersGroup.add(bg)
+    storyBarrierNodes.push({ ...b, group: bg, signMesh })
+  })
+  floor1Group.add(storyBarriersGroup)
+  // =========================================================================
+  // [V26_STG1_DR_KEVIN_3D] Self-contained 3D Dr. Kevin Avatar in Main Lobby (-4.2, -1.6)
+  // =========================================================================
+  const kevinGroup = new THREE.Group()
+  kevinGroup.position.set(-4.2, 0, -1.6)
+  kevinGroup.rotation.y = 0.28
+  const kvCoatMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.65 })
+  const kvTealMat = new THREE.MeshStandardMaterial({ color: '#0f766e', roughness: 0.6 })
+  const kvSkinMat = new THREE.MeshStandardMaterial({ color: '#f3d2b3', roughness: 0.7 })
+  const kvHairMat = new THREE.MeshStandardMaterial({ color: '#3b2f2f', roughness: 0.85 })
+  const kvPantsMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.75 })
+  const kvDarkMat = new THREE.MeshBasicMaterial({ color: '#1e293b' })
+  const kvShadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 16), new THREE.MeshBasicMaterial({ color: '#0f172a', transparent: true, opacity: 0.18, depthWrite: false }))
+  kvShadow.rotation.x = -Math.PI / 2; kvShadow.position.y = 0.02
+  const kvLegs = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.68, 10), kvPantsMat); kvLegs.position.y = 0.34
+  const kvCoat = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 0.82, 12), kvCoatMat); kvCoat.position.y = 1.04
+  const kvShirt = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.08), kvTealMat); kvShirt.position.set(0, 1.08, 0.24)
+  const kvHead = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), kvSkinMat); kvHead.position.y = 1.66
+  const kvHair = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), kvHairMat); kvHair.position.y = 1.70
+  const kvEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), kvDarkMat); kvEyeL.position.set(-0.08, 1.68, 0.23)
+  const kvEyeR = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), kvDarkMat); kvEyeR.position.set(0.08, 1.68, 0.23)
+  const kvArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.065, 0.58, 8), kvCoatMat); kvArmL.position.set(-0.34, 1.08, 0); kvArmL.rotation.z = 0.14
+  const kvArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.065, 0.58, 8), kvCoatMat); kvArmR.position.set(0.36, 1.24, 0.08); kvArmR.rotation.z = -0.68
+  const kvHit = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.2, 10), new THREE.MeshBasicMaterial({ visible: false }))
+  kvHit.position.y = 1.1
+  const kvTagMat = new THREE.SpriteMaterial({ map: makeSignTexture('🩺 BS. Kevin', '', '#f0fdfa', '#0f766e'), transparent: true, depthWrite: false, alphaTest: 0.06 })
+  const kvTagSprite = new THREE.Sprite(kvTagMat); kvTagSprite.position.set(0, 2.28, 0); kvTagSprite.scale.set(2.2, 0.52, 1)
+  kevinGroup.add(kvShadow, kvLegs, kvCoat, kvShirt, kvHead, kvHair, kvEyeL, kvEyeR, kvArmL, kvArmR, kvHit, kvTagSprite)
+  kevinGroup.traverse((o) => { if (o) o.userData = { ...(o.userData || {}), isKevinNpcStg1: true } })
+  floor1Group.add(kevinGroup)
+  window.__kevinNpcStg1 = {
+    group: kevinGroup,
+    nameTag: { sprite: kvTagSprite },
+    setLang(lang) {
+      const label = lang === 'vi' ? '🩺 BS. Kevin' : '🩺 Dr. Kevin'
+      kvTagMat.map = makeSignTexture(label, '', '#f0fdfa', '#0f766e')
+      kvTagMat.needsUpdate = true
+    },
+  }
+
+  window.__syncStoryBarriersStg1 = function (lvl, lang) {
+    const L = Math.max(1, Number(lvl || 1))
+    const isVi = lang === 'vi'
+    storyBarrierNodes.forEach((n) => {
+      n.group.visible = L < n.reqLvl
+      if (n.signMesh?.material) {
+        const key = isVi ? n.vi1 : n.en1
+        if (n._lastLangKey !== key) {
+          n._lastLangKey = key
+          n.signMesh.material.map = makeSignTexture(isVi ? n.vi1 : n.en1, isVi ? n.vi2 : n.en2, '#78350f', '#fef3c7')
+          n.signMesh.material.needsUpdate = true
+        }
+      }
+    })
+  }
 
   floor1Group.add(outdoorGroup)
 

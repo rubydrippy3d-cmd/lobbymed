@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f17'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f17'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=26stg1'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=26stg1'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f17'
+} from '/i18n.js?v=26stg1'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f17'
+} from '/world.js?v=26stg1'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -578,6 +578,8 @@ document.getElementById('btn-welcome-go').onclick = () => {
   document.getElementById('modal-welcome').classList.add('hidden')
   startReceptionQueueTvTimer()
   updateMissionHud()
+  // [V26_STG1_TRIGGER_KEVIN_INTRO] Launch Dr. Kevin 7-beat 60s intro on first visit!
+  setTimeout(() => { if (typeof window.startKevinIntroDialogueStg1 === 'function') window.startKevinIntroDialogueStg1(false) }, 320)
 }
 document.getElementById('wel-nick').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') document.getElementById('btn-welcome-go').click()
@@ -12354,12 +12356,15 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   if (_wrap1F9) {
     _wrap1F9.addEventListener('pointerdown', (e) => { _d1F9DownX = e.clientX; _d1F9DownY = e.clientY }, false)
     _wrap1F9.addEventListener('pointerup', (e) => {
-      // [V26_1F17_FIX_DOC_CLICK_RESTORE] Reliable desktop & mobile doctor click (16px tap drift, all child meshes + sprite, strict Canteen exclusion!)
+      // [V26_STG1_CLEAN_DOC_CLICK] Block 3D doctor clicks while Chat or Kevin Intro is open (fixes EN profile behind chat!) + ignore hidden higher-level doctors
       if (Math.hypot(e.clientX - _d1F9DownX, e.clientY - _d1F9DownY) > 16 || !camera) return
+      if (!document.getElementById('consult-panel')?.classList.contains('hidden')) return
+      if (document.body.classList.contains('v26stg1-modal-open')) return
       if (performance.now() - Number(window.__lastNonDocInteractMs1F11 || 0) < 280) return
       // Never open a doctor profile while player is inside Canteen interacting with Chef Sunny!
       if (currentFloor === 1 && me?.group && me.group.position.z > 27.2 && Math.abs(me.group.position.x) < 14.5) return
-      const meshes = window.__realDocMeshesByFloor1F9?.[currentFloor] || []
+      // [V26_STG1_VISIBLE_DOC_FILTER] Raycast ONLY currently visible doctors on active floor
+      const meshes = (window.__realDocMeshesByFloor1F9?.[currentFloor] || []).filter((m) => { let p = m; while (p) { if (p.visible === false) return false; p = p.parent } return true })
       if (!meshes.length) return
       const rect = _wrap1F9.getBoundingClientRect()
       _docPtr1F9.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
@@ -12428,12 +12433,14 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     for (let i = 0; i < allOverheadSigns1F9.length; i++) {
       const s = allOverheadSigns1F9[i]
       if (!s.mesh?.visible) continue
-      // [V26_1F17_SIGN_HYSTERESIS] 1.8m deadband hysteresis (fade < 4.6m, restore > 6.4m) eliminates border sign glitching!
+      // [V26_STG1_SIGN_HUD_EXCLUSION] 1.8m distance deadband + 2D top-HUD-band exclusion (ndcY > 0.60 fade / < 0.48 restore -> ZERO signs cut HUD!)
       const dCamSign = camera.position.distanceTo(s.center)
       _sExpBox1F9.copy(s.box).expandByScalar(0.35)
       const blocksView = hasRay && _sRay1F9.ray.intersectsBox(_sExpBox1F9)
+      const _pSign = s.center.clone().project(camera)
+      const inTopHud = _pSign.z < 1 && _pSign.z > -1 && Math.abs(_pSign.x) < 1.05 && _pSign.y > (s._faded1F17 ? 0.48 : 0.60)
       const prevFaded = Boolean(s._faded1F17)
-      const fade = prevFaded ? (dCamSign < 6.4 || blocksView) : (dCamSign < 4.6 || blocksView)
+      const fade = prevFaded ? (dCamSign < 6.4 || blocksView || inTopHud) : (dCamSign < 4.6 || blocksView || inTopHud)
       s._faded1F17 = fade
       const mats = Array.isArray(s.mesh.material) ? s.mesh.material : [s.mesh.material]
       for (let j = 0; j < mats.length; j++) {
@@ -13594,6 +13601,695 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     setTimeout(() => { syncChatLabels1F17(); applyQuickAnswersStepper1F17() }, 40)
   }
 })()
+
+// [V26_STG1_BIG_BUILD_CONTROLLER]
+;(function initV26StagingBigBuild() {
+  const isLocalHostStg = /^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.)/i.test(window.location.hostname || '')
+  const qaSimEnabled = isLocalHostStg && new URLSearchParams(window.location.search).get('qa_sim') === '1'
+  let qaUnlockOverride = false
+  let qaSimDateOffsetDays = 0
+
+  function getEffectiveLevelStg1() {
+    if (qaUnlockOverride) return 4
+    return Math.max(1, Number(playerProfile?.level || 1))
+  }
+  function syncLevelAndGatesStg1() {
+    const eff = getEffectiveLevelStg1()
+    window.__v26StagingEffLvl = eff
+    document.body.classList.toggle('v26stg1-lv1', eff < 2)
+    if (typeof window.__syncStoryBarriersStg1 === 'function') {
+      try { window.__syncStoryBarriersStg1(eff, uiLang) } catch {}
+    }
+    syncLv1VisibleDoctorsStg1()
+    refreshRoleMissionPillStg1()
+  }
+
+  let _lastGateToastStg1 = 0
+  window.__notifyStoryGateStaging = function (zoneId, reqLvl) {
+    const now = Date.now()
+    if (now - _lastGateToastStg1 < 2200) return
+    _lastGateToastStg1 = now
+    const isVi = uiLang === 'vi'
+    const msg = reqLvl >= 3
+      ? (isVi ? '🏗️ Khu mở rộng Cấp 3 — Đồng nghiệp cũ của Kevin sẽ tới tiếp sức ở 350 XP!' : '🏗️ Lv.3 Expansion — Kevin’s old colleagues join to help at 350 XP!')
+      : (isVi ? '🏗️ Khu mở rộng Cấp 2 — Kevin đang chờ vốn đầu tư (120 XP)!' : '🏗️ Lv.2 Expansion — Kevin is waiting for Lv.2 funding (120 XP)!')
+    showToast(msg, 2600)
+  }
+
+  // -------------------------------------------------------------------------
+  // 1) DEDICATED REAL-DOCTOR PROFILE CARD (EN & VI, DESKTOP & MOBILE — NEVER BEHIND CHAT!)
+  // -------------------------------------------------------------------------
+  const docCardEl = document.getElementById('v26-doc-profile-card')
+  function closeDedicatedDocCardStg1() {
+    if (!docCardEl) return
+    docCardEl.classList.add('hidden')
+    document.body.classList.remove('v26stg1-modal-open')
+  }
+
+  function openDedicatedDocProfileStg1(doc) {
+    if (!doc || !docCardEl) return
+    // Never open behind an active Doctor Chat panel!
+    const chatOpen = !document.getElementById('consult-panel')?.classList.contains('hidden')
+    if (chatOpen) return
+    if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+    const isVi = uiLang === 'vi'
+    const abbr = typeof window.abbreviateDoctorName1F8 === 'function'
+      ? window.abbreviateDoctorName1F8(doc.name || doc.display_name || 'Doctor', isVi)
+      : (doc.name || 'Doctor')
+    const spec = isVi ? (doc.specVi || doc.specEn || 'Bác sĩ chuyên khoa') : (doc.specEn || doc.specVi || 'Specialist Physician')
+    const bio = isVi
+      ? (doc.bioVi || doc.bioEn || 'Bác sĩ đồng hành cùng BS. Kevin tại cộng đồng SunnyCare.')
+      : (doc.bioEn || doc.bioVi || 'Partner physician practicing alongside Dr. Kevin at SunnyCare.')
+    const city = doc.city || 'Sachse'
+    const verifiedExpIds = new Set(['doc_linh_phan', 'doc_minh_nguyen', 'doc_sarah_chen'])
+    const showExp = (doc.verifiedExp || verifiedExpIds.has(String(doc.id))) && doc.exp
+    const expBadge = showExp
+      ? `<span class="v26-doc-badge">⭐ ${isVi ? `${doc.exp} năm kinh nghiệm` : `${doc.exp} yrs experience`}</span>`
+      : ''
+
+    docCardEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
+        <div>
+          <div style="font-size:16px;font-weight:900;color:#0f172a;">🩺 ${abbr}</div>
+          <div style="font-size:12.5px;font-weight:700;color:#0f766e;margin-top:2px;">${spec}</div>
+        </div>
+        <button id="v26-doc-close-btn" type="button" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:999px;width:30px;height:30px;font-weight:900;cursor:pointer;">✕</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
+        <span class="v26-doc-badge">📍 ${city}</span>
+        <span class="v26-doc-badge">🏥 ${isVi ? 'Hồ sơ trong game' : 'In-game profile'}</span>
+        ${expBadge}
+      </div>
+      <p style="font-size:13px;line-height:1.48;color:#334155;margin:0 0 8px;">${bio}</p>
+      <div style="font-size:11px;color:#64748b;margin-bottom:10px;">
+        ${isVi ? 'Hồ sơ giới thiệu trong game · Chưa gắn liên kết ngoài, SĐT, giá hay đánh giá.' : 'In-game community profile · No external links, phone, fees, or ratings.'}
+      </div>
+      <button id="v26-doc-checkin-btn" type="button" class="v26-kevin-btn is-primary">
+        ${isVi ? '🩺 Đăng Ký Khám Tại Lễ Tân →' : '🩺 Check In at Reception →'}
+      </button>
+    `
+    docCardEl.classList.remove('hidden')
+    document.body.classList.add('v26stg1-modal-open')
+    document.getElementById('v26-doc-close-btn')?.addEventListener('click', closeDedicatedDocCardStg1)
+    document.getElementById('v26-doc-checkin-btn')?.addEventListener('click', () => {
+      closeDedicatedDocCardStg1()
+      if (typeof window.approachAndOpenCtxV261F3 === 'function' && typeof RECEPTION_FRONT_POS !== 'undefined') {
+        window.approachAndOpenCtxV261F3(RECEPTION_FRONT_POS.x, RECEPTION_FRONT_POS.z, 'reception')
+      } else {
+        document.getElementById('btn-checkin-open')?.click()
+      }
+    })
+  }
+  window.openInGameDoctorProfileCard1F8 = openDedicatedDocProfileStg1
+
+  // Keep 2 open Lv.1 colleague doctors right in the 2 open 1F front clinics (1 verified exp + 1 unverified!)
+  let lv1DoctorIdsStg1 = new Set()
+  function syncLv1VisibleDoctorsStg1() {
+    const entries = window.__realDocEntries1F9 || []
+    if (!entries.length) return
+    if (lv1DoctorIdsStg1.size === 0) {
+      const f1Clinics = entries.filter((e) => e && e.floor === 1 && e.doc && e.doc.room !== 'surgery_room')
+      const verified = f1Clinics.find((e) => e.doc.exp) || f1Clinics[0]
+      const other = f1Clinics.find((e) => e !== verified && !e.doc.exp) || f1Clinics[1]
+      if (verified) {
+        verified.doc.verifiedExp = true
+        lv1DoctorIdsStg1.add(String(verified.doc.id))
+        if (verified.av?.group) verified.av.group.position.set(-6.5, 0, -11.5)
+      }
+      if (other) {
+        lv1DoctorIdsStg1.add(String(other.doc.id))
+        if (other.av?.group) other.av.group.position.set(6.5, 0, -11.5)
+      }
+    }
+    const eff = getEffectiveLevelStg1()
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i]
+      if (!e?.av?.group || !e.doc) continue
+      const isLv1Colleague = lv1DoctorIdsStg1.has(String(e.doc.id))
+      if (eff < 2) e.av.group.visible = isLv1Colleague && e.floor === 1
+      else if (eff < 3) e.av.group.visible = e.doc.room !== 'surgery_room' && e.floor === 1
+      else e.av.group.visible = true
+    }
+  }
+  setTimeout(syncLv1VisibleDoctorsStg1, 650)
+  setTimeout(syncLv1VisibleDoctorsStg1, 2100)
+
+  // -------------------------------------------------------------------------
+  // 2) DR. KEVIN 3D AVATAR IN MAIN LOBBY + 7-BEAT 60s INTRO DIALOGUE (EN & VI)
+  // -------------------------------------------------------------------------
+  let kevinAvStg1 = null
+  const KEVIN_POS_STG1 = { x: -4.2, z: -1.6 }
+
+  function bindDrKevinAvatarStg1() {
+    if (window.__kevinNpcStg1?.group) {
+      kevinAvStg1 = window.__kevinNpcStg1
+      try { kevinAvStg1.setLang(uiLang) } catch {}
+    }
+  }
+  setTimeout(bindDrKevinAvatarStg1, 250)
+  setTimeout(bindDrKevinAvatarStg1, 1400)
+
+  const KEVIN_BEATS_VI = [
+    'Chào bạn mới tới thị trấn! Mình là bác sĩ Kevin — mừng bạn ghé SunnyCare.',
+    'Sau nhiều năm dành dụm, mình quyết định mở nơi này: một bệnh viện nhỏ vui nhộn, khám chữa bệnh miễn phí cho cộng đồng.',
+    'Bất ngờ nhất là một người đồng nghiệp cũ trong thành phố đã đồng ý về chung tay mở phòng khám đầu tiên cùng mình.',
+    'Hiện tại SunnyCare vẫn còn nhỏ ấm cúng thôi. Những cánh cửa có biển gỗ là dự định mở rộng khi bệnh viện có thêm vốn đầu tư.',
+    'Ở đây bạn cứ thoải mái là một vị khách, một bệnh nhân mới — cần khám thì ghé Lễ Tân, bác sĩ sẽ nhắn qua máy báo bất cứ khi nào bạn đi dạo.',
+    'Y tá Mei cũng sẽ đồng hành và hỏi thăm sức khỏe bạn mỗi ngày. Còn đói bụng thì ghé Căn Tin nhận chén Súp Vàng nóng của Đầu bếp Sunny nhé!',
+    'Chúc bạn thấy nhẹ nhàng và khỏe lên từng ngày ở SunnyCare. Bạn muốn bắt đầu từ đâu trước nào?',
+  ]
+  const KEVIN_BEATS_EN = [
+    "Welcome to town, friend! I'm Dr. Kevin — so glad you found SunnyCare.",
+    'After saving up for years, I finally opened this place — a warm, playful little clinic offering free care for everyone.',
+    'Best surprise of all? An old colleague from town jumped in to help me run our very first exam rooms together.',
+    'SunnyCare is still small and cozy for now. Those wooden signs mark future wings I hope to expand once we get more support.',
+    'Right now, just relax as our guest and new patient. Need a check-up? Reception will get you set up with a pager while you roam.',
+    "Nurse Mei will check in on you each day to see how you're feeling. Hungry? Chef Sunny serves warm Golden Soup right in the Canteen!",
+    'I hope you feel right at home and healthier every day here. Where would you like to start first?',
+  ]
+
+  const kevinCardEl = document.getElementById('v26-kevin-intro-card')
+  let _kevinBeatIdx = 0
+
+  function markKevinIntroDoneStg1() {
+    try { localStorage.setItem('sunnycare_kevin_intro_v1', '1') } catch {}
+    if (kevinCardEl) kevinCardEl.classList.add('hidden')
+    document.body.classList.remove('v26stg1-modal-open')
+    if (session?.playerId) {
+      fetch('/api/kevin/intro-complete', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname }),
+      }).then((r) => r.ok ? r.json() : null).then((d) => {
+        if (d?.profile && typeof applyPlayerProfile === 'function') applyPlayerProfile(d.profile, false)
+      }).catch(() => {})
+    }
+    refreshRoleMissionPillStg1()
+  }
+
+  function renderKevinBeatStg1() {
+    if (!kevinCardEl) return
+    const isVi = uiLang === 'vi'
+    const beats = isVi ? KEVIN_BEATS_VI : KEVIN_BEATS_EN
+    const idx = Math.max(0, Math.min(beats.length - 1, _kevinBeatIdx))
+    const isLast = idx === beats.length - 1
+    kevinCardEl.innerHTML = `
+      <div class="v26-kevin-head">
+        <div class="v26-kevin-who">
+          <span>🩺 ${isVi ? 'BS. Kevin' : 'Dr. Kevin'}</span>
+          <span class="v26-kevin-step">${idx + 1}/${beats.length}</span>
+        </div>
+        <button id="v26-kevin-skip-btn" type="button" class="v26-kevin-skip">${isVi ? 'Bỏ qua' : 'Skip'}</button>
+      </div>
+      <div class="v26-kevin-text">${beats[idx]}</div>
+      <div class="v26-kevin-actions">
+        ${!isLast
+          ? `<button id="v26-kevin-next-btn" type="button" class="v26-kevin-btn is-primary">${isVi ? 'Tiếp →' : 'Next →'}</button>`
+          : `
+            <button id="v26-kevin-act-recep" type="button" class="v26-kevin-btn is-primary">${isVi ? '🩺 Đăng ký khám tại Lễ Tân' : '🩺 Check in at Reception'}</button>
+            <button id="v26-kevin-act-canteen" type="button" class="v26-kevin-btn">${isVi ? '🍲 Ghé Căn Tin gặp Đầu bếp Sunny' : '🍲 Visit Chef Sunny at the Canteen'}</button>
+            <button id="v26-kevin-act-stroll" type="button" class="v26-kevin-btn">${isVi ? '🚶 Tự do dạo Sảnh Chính' : '🚶 Stroll around the Main Lobby'}</button>
+          `
+        }
+      </div>
+    `
+    kevinCardEl.classList.remove('hidden')
+    document.body.classList.add('v26stg1-modal-open')
+    document.getElementById('v26-kevin-skip-btn')?.addEventListener('click', markKevinIntroDoneStg1)
+    document.getElementById('v26-kevin-next-btn')?.addEventListener('click', () => { _kevinBeatIdx += 1; renderKevinBeatStg1() })
+    document.getElementById('v26-kevin-act-recep')?.addEventListener('click', () => {
+      markKevinIntroDoneStg1()
+      if (typeof window.approachAndOpenCtxV261F3 === 'function' && typeof RECEPTION_FRONT_POS !== 'undefined') {
+        window.approachAndOpenCtxV261F3(RECEPTION_FRONT_POS.x, RECEPTION_FRONT_POS.z, 'reception')
+      }
+    })
+    document.getElementById('v26-kevin-act-canteen')?.addEventListener('click', () => {
+      markKevinIntroDoneStg1()
+      if (typeof window.walkCleanlyToChefSunny1F8 === 'function') window.walkCleanlyToChefSunny1F8()
+    })
+    document.getElementById('v26-kevin-act-stroll')?.addEventListener('click', markKevinIntroDoneStg1)
+  }
+
+  window.startKevinIntroDialogueStg1 = function (forceReplay = false) {
+    const already = localStorage.getItem('sunnycare_kevin_intro_v1') === '1' || Boolean(playerProfile?.kevinIntroSeen)
+    if (!forceReplay && already) { refreshRoleMissionPillStg1(); return }
+    if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+    closeDedicatedDocCardStg1()
+    _kevinBeatIdx = 0
+    renderKevinBeatStg1()
+  }
+
+  function openKevinNpcCardStg1() {
+    if (typeof window.openWorldCtxCardV261F3 !== 'function') { window.startKevinIntroDialogueStg1(true); return }
+    const isVi = uiLang === 'vi'
+    const xp = Number(playerProfile?.xp || 0)
+    window.openWorldCtxCardV261F3(
+      isVi ? '🩺 BS. Kevin · Người sáng lập' : '🩺 Dr. Kevin · Founder',
+      isVi ? `Tiến độ mở rộng Cấp 2: ${xp}/120 XP` : `Lv.2 Expansion Progress: ${xp}/120 XP`,
+      [
+        {
+          cls: 'is-primary',
+          label: isVi ? '📋 Mục tiêu hiện tại của bạn' : '📋 Your current goal',
+          run: () => { window.closeWorldCtxCardV261F3(); runPrimaryMissionGuideStg1() },
+        },
+        {
+          label: isVi ? '💬 Nghe lại câu chuyện SunnyCare' : '💬 Replay SunnyCare story',
+          run: () => { window.closeWorldCtxCardV261F3(); window.startKevinIntroDialogueStg1(true) },
+        },
+        {
+          label: isVi ? '🏗️ Kế hoạch mở rộng Cấp 2' : '🏗️ Lv.2 Expansion Plan',
+          run: () => {
+            window.closeWorldCtxCardV261F3()
+            showToast(isVi ? '🏗️ Đạt 120 XP (Cấp 2), Kevin nhận đầu tư mở Phòng Gym, Rạp Phim, Khu Trẻ Em & Nhà Nguyện!' : '🏗️ At 120 XP (Lv.2), Kevin receives funding to open Gym, Cinema, Kids Zone & Chapel!', 3400)
+          },
+        },
+      ]
+    )
+  }
+
+  // Click handler for BS. Kevin + Town Homes (Lv.4 lock story note)
+  const _stgRay = new THREE.Raycaster(), _stgPtr = new THREE.Vector2(), _stgWrap = document.getElementById('canvas-wrap')
+  let _stgDownX = 0, _stgDownY = 0
+  if (_stgWrap) {
+    _stgWrap.addEventListener('pointerdown', (e) => { _stgDownX = e.clientX; _stgDownY = e.clientY }, false)
+    _stgWrap.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - _stgDownX, e.clientY - _stgDownY) > 16 || !camera) return
+      if (!document.getElementById('consult-panel')?.classList.contains('hidden')) return
+      if (document.body.classList.contains('v26stg1-modal-open')) return
+      const rect = _stgWrap.getBoundingClientRect()
+      _stgPtr.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
+      _stgPtr.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
+      _stgRay.setFromCamera(_stgPtr, camera)
+      if (currentFloor === 1 && kevinAvStg1?.group) {
+        const kMeshes = []
+        kevinAvStg1.group.traverse((o) => { if (o && (o.isMesh || o.isSprite)) kMeshes.push(o) })
+        const kh = _stgRay.intersectObjects(kMeshes, false)
+        if (kh.length && kh[0].distance < 22) {
+          window.__lastNonDocInteractMs1F11 = performance.now()
+          setTimeout(() => { try { clickTarget = null } catch {} }, 0)
+          openKevinNpcCardStg1()
+          return
+        }
+      }
+      if (currentFloor === 1 && me?.group && (me.group.position.x > 16 || Math.abs(me.group.position.z) > 45)) {
+        const hMeshes = window.__sachseTownHomeMeshesStg1 || []
+        const hh = hMeshes.length ? _stgRay.intersectObjects(hMeshes, false) : []
+        if (hh.length && hh[0].distance < 34) {
+          const isVi = uiLang === 'vi'
+          showToast(isVi ? '🏡 Khu dân cư Meadowview — Mở mua & trang trí nhà ở Cấp 4 (Bác sĩ cộng đồng)!' : '🏡 Meadowview Neighborhood — Home buying & decorating unlocks at Lv.4 (Community Doctor)!', 3000)
+        }
+      }
+    }, false)
+  }
+
+  // -------------------------------------------------------------------------
+  // 3) NURSE MEI DAILY CARE ("Chăm sóc mỗi ngày" — 1 tap, 0 XP farm, symptom-aware!)
+  // -------------------------------------------------------------------------
+  function getTodayStrStg1() {
+    const d = new Date(Date.now() + qaSimDateOffsetDays * 86400000)
+    return d.toISOString().slice(0, 10)
+  }
+  function openMeiDailyCareCardStg1() {
+    if (typeof window.openWorldCtxCardV261F3 !== 'function') return
+    const isVi = uiLang === 'vi'
+    const dc = playerProfile?.meiDailyCare || {}
+    const today = getTodayStrStg1()
+    const lastSym = (ticketData?.symptoms || dc.lastSymptom || '').trim()
+    const doneToday = dc.lastDate === today
+    if (doneToday) {
+      window.openWorldCtxCardV261F3(
+        isVi ? '💛 Y Tá Mei · Đã hỏi thăm hôm nay' : '💛 Nurse Mei · Checked in today',
+        isVi ? `Chuỗi chăm sóc: ${dc.streak || 1} ngày · Hẹn gặp bạn ngày mai nhé!` : `Care streak: ${dc.streak || 1} day(s) · See you tomorrow!`,
+        [{ label: isVi ? '😊 Cảm ơn Mei!' : '😊 Thanks, Mei!', run: () => window.closeWorldCtxCardV261F3() }]
+      )
+      return
+    }
+    const q = lastSym
+      ? (isVi ? `Lần trước bạn nhắc tới "${lastSym.slice(0, 38)}". Hôm nay bạn thấy trong người thế nào rồi?` : `Last time you mentioned "${lastSym.slice(0, 38)}". How are you feeling today?`)
+      : (isVi ? 'Chào ngày mới! Hôm nay sức khỏe và giấc ngủ của bạn ổn chứ?' : 'Good to see you today! How are your energy and rest feeling?')
+
+    const submitCare = (mood, replyVi, replyEn) => {
+      window.closeWorldCtxCardV261F3()
+      fetch('/api/mei/daily-care', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: session.playerId, nickname: session.nickname, mood, symptom: lastSym, simDate: today }),
+      }).then((r) => r.ok ? r.json() : null).then((d) => {
+        if (d?.profile && typeof applyPlayerProfile === 'function') applyPlayerProfile(d.profile, false)
+        showToast(isVi ? replyVi : replyEn, 3000)
+        refreshRoleMissionPillStg1()
+      }).catch(() => {})
+    }
+    window.openWorldCtxCardV261F3(
+      isVi ? '💛 Y Tá Mei · Chăm sóc mỗi ngày' : '💛 Nurse Mei · Daily Care',
+      q,
+      [
+        { cls: 'is-primary', label: isVi ? '😊 Đỡ hơn nhiều rồi' : '😊 Feeling much better', run: () => submitCare('better', '💛 Mei đã ghi nhận sức khỏe bạn tiến triển tốt!', '💛 Mei noted you are feeling much better!') },
+        { label: isVi ? '😐 Vẫn hơi mệt / khó chịu' : '😐 Still a bit uncomfortable', run: () => submitCare('same', '💛 Nghỉ ngơi và uống nước ấm nhé — cần thì ghé Lễ Tân bất cứ lúc nào!', '💛 Rest & stay hydrated — visit Reception anytime if needed!') },
+        { label: isVi ? '🩺 Muốn đăng ký khám lại' : '🩺 I want a check-up', run: () => { submitCare('recheck', '🩺 Đang dẫn bạn tới Lễ Tân đăng ký khám...', '🩺 Guiding you to Reception...'); if (typeof window.approachAndOpenCtxV261F3 === 'function' && typeof RECEPTION_FRONT_POS !== 'undefined') window.approachAndOpenCtxV261F3(RECEPTION_FRONT_POS.x, RECEPTION_FRONT_POS.z, 'reception') } },
+      ]
+    )
+  }
+  window.openMeiDailyCareCardStg1 = openMeiDailyCareCardStg1
+
+  // Intercept openWorldCtxCardV261F3 to tailor Lv.1 cards cleanly (max 3 options!):
+  // - Chef Sunny at Lv.1: hide "Giao suất ER" staff job
+  // - Nurse Mei: include "💛 Chăm sóc mỗi ngày" as option 3
+  // - Reception at Lv.1: keep Check-in / Queue + 1-tap to Lv.1 Colleague Doctor & Canteen
+  if (typeof window.openWorldCtxCardV261F3 === 'function') {
+    const _rawOpenCtxStg1 = window.openWorldCtxCardV261F3
+    window.openWorldCtxCardV261F3 = function (title, sub, actions = []) {
+      const eff = getEffectiveLevelStg1()
+      const isVi = uiLang === 'vi'
+      let nextActs = Array.isArray(actions) ? actions.slice() : []
+      if (eff < 2 && /(Đầu Bếp Sunny|Chef Sunny)/i.test(String(title || ''))) {
+        nextActs = nextActs.filter((a) => !/(Giao suất ER|Deliver ER|ER Meal)/i.test(String(a?.label || '')))
+      }
+      if (/(Y Tá Mei|Nurse Mei)/i.test(String(title || ''))) {
+        const hasDaily = nextActs.some((a) => /(Chăm sóc mỗi ngày|Daily Care)/i.test(String(a?.label || '')))
+        if (!hasDaily) {
+          if (nextActs.length >= 3) nextActs = nextActs.slice(0, 2)
+          nextActs.push({ label: isVi ? '💛 Chăm sóc mỗi ngày' : '💛 Daily Care', run: openMeiDailyCareCardStg1 })
+        }
+      }
+      if (eff < 2 && /(Lễ Tân|Reception)/i.test(String(title || ''))) {
+        if (nextActs.length >= 3) nextActs = nextActs.slice(0, 2)
+        nextActs.push({
+          label: isVi ? '👨‍⚕️ Gặp Bác sĩ đồng nghiệp (1F)' : '👨‍⚕️ Meet Clinic Doctors (1F)',
+          run: () => {
+            window.closeWorldCtxCardV261F3()
+            if (typeof warpPlayerTo === 'function') warpPlayerTo(-4.0, -9.5, Math.PI)
+          },
+        })
+      }
+      if (eff < 2 && /(Thang Máy|Elevator)/i.test(String(title || ''))) {
+        window.__notifyStoryGateStaging('elevator', 2)
+        return
+      }
+      return _rawOpenCtxStg1(title, sub, nextActs.slice(0, 3))
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 4) 1-LINE ROLE & MAIN MISSION PILL (Clear Why / Where / Who / Step 1..3)
+  // -------------------------------------------------------------------------
+  const rolePillEl = document.getElementById('v26-role-mission-pill')
+  function getMissionStateStg1() {
+    const isVi = uiLang === 'vi'
+    const eff = getEffectiveLevelStg1()
+    const hasActiveTicket = Boolean(session?.ticketId && ticketData && ticketData.status !== 'completed')
+    const hasEverCheckedIn = Boolean(playerProfile?.hasCheckedIn || hasActiveTicket)
+    const meiDone = Boolean(playerProfile?.meiDailyCare?.lastDate)
+    if (eff >= 2) {
+      return {
+        text: isVi ? `⭐ Cấp ${eff} · Khám phá SunnyCare & Phố Meadowview →` : `⭐ Lv.${eff} · Explore SunnyCare & Meadowview Town →`,
+        run: () => document.getElementById('minimap-wrap')?.click(),
+      }
+    }
+    if (!hasEverCheckedIn) {
+      return {
+        text: isVi ? '🩺 Bệnh nhân mới · Bước 1/3: Gặp Lễ Tân đăng ký khám →' : '🩺 New Patient · Step 1/3: Check in at Reception →',
+        run: () => { if (typeof window.approachAndOpenCtxV261F3 === 'function' && typeof RECEPTION_FRONT_POS !== 'undefined') window.approachAndOpenCtxV261F3(RECEPTION_FRONT_POS.x, RECEPTION_FRONT_POS.z, 'reception') },
+      }
+    }
+    if (hasActiveTicket) {
+      return {
+        text: isVi ? '🍲 Bệnh nhân mới · Bước 2/3: Chờ bác sĩ — ghé Đầu bếp Sunny ăn Súp Vàng →' : '🍲 New Patient · Step 2/3: While waiting, grab Golden Soup at Canteen →',
+        run: () => { if (typeof window.walkCleanlyToChefSunny1F8 === 'function') window.walkCleanlyToChefSunny1F8() },
+      }
+    }
+    if (!meiDone) {
+      return {
+        text: isVi ? '💛 Bệnh nhân mới · Bước 3/3: Chạm Y tá Mei để hỏi thăm mỗi ngày →' : '💛 New Patient · Step 3/3: Tap Nurse Mei for Daily Care →',
+        run: openMeiDailyCareCardStg1,
+      }
+    }
+    const xp = Number(playerProfile?.xp || 0)
+    return {
+      text: isVi ? `🏡 Bệnh nhân mới (${xp}/120 XP) · Dạo phố Sachse & gặp BS. Kevin →` : `🏡 New Patient (${xp}/120 XP) · Stroll Sachse Town or visit Dr. Kevin →`,
+      run: () => { if (typeof warpPlayerTo === 'function') warpPlayerTo(26, -42, Math.PI) },
+    }
+  }
+  function runPrimaryMissionGuideStg1() { getMissionStateStg1().run() }
+  function refreshRoleMissionPillStg1() {
+    if (!rolePillEl) return
+    const st = getMissionStateStg1()
+    rolePillEl.textContent = st.text
+    rolePillEl.classList.remove('hidden')
+  }
+  if (rolePillEl) rolePillEl.onclick = () => runPrimaryMissionGuideStg1()
+  setInterval(refreshRoleMissionPillStg1, 1500)
+
+  // -------------------------------------------------------------------------
+  // 5) 2D SCREEN-SPACE NON-OVERLAPPING NAMEPLATE CULLING (ZERO OVERLAP, ZERO FLICKER!)
+  // -------------------------------------------------------------------------
+  const _npWorld = new THREE.Vector3(), _npProj = new THREE.Vector3()
+  const _npVisUntil = new WeakMap()
+  setInterval(() => {
+    if (!camera || !scene) return
+    const activeGroup = currentFloor === 1 ? world?.floor1Group : currentFloor === 2 ? world?.floor2Group : currentFloor === 3 ? world?.floor3Group : world?.floor4Group
+    if (!activeGroup) return
+    const w = window.innerWidth || 1280, h = window.innerHeight || 720
+    const isMobile = w <= 680
+    const maxLabels = isMobile ? 3 : 5
+    const boxHalfW = isMobile ? 64 : 74, boxHalfH = 18
+    const now = performance.now()
+
+    const cands = []
+    const pushAv = (av, prio) => {
+      if (!av?.group?.visible || !av?.nameTag?.sprite) return
+      const sp = av.nameTag.sprite
+      sp.getWorldPosition(_npWorld)
+      const dist = camera.position.distanceTo(_npWorld)
+      if (dist > (prio >= 2 ? 26 : 19)) { sp.visible = false; return }
+      _npProj.copy(_npWorld).project(camera)
+      if (_npProj.z > 1 || _npProj.z < -1 || Math.abs(_npProj.x) > 0.96 || _npProj.y > 0.72 || _npProj.y < -0.92) {
+        sp.visible = false; return
+      }
+      cands.push({ sp, prio, dist, sx: (_npProj.x * 0.5 + 0.5) * w, sy: (-_npProj.y * 0.5 + 0.5) * h })
+    }
+
+    if (currentFloor === 1) {
+      pushAv(kevinAvStg1, 3)
+      pushAv(world?.recepNpc, 3)
+      pushAv(world?.chefNpc, 3)
+      pushAv(companionNurse, 2)
+    }
+    ;(window.__realDocEntries1F9 || []).forEach((e) => { if (e && e.floor === currentFloor && e.av?.group?.visible) pushAv(e.av, 2) })
+    if (typeof otherPlayers !== 'undefined' && otherPlayers?.forEach) {
+      otherPlayers.forEach((op) => { if (op?.av && Number(op.floor || 1) === currentFloor) pushAv(op.av, 2) })
+    }
+
+    cands.sort((a, b) => (b.prio - a.prio) || (a.dist - b.dist))
+    const placed = []
+    for (let i = 0; i < cands.length; i++) {
+      const c = cands[i]
+      const overlaps = placed.some((p) => Math.abs(p.sx - c.sx) < boxHalfW * 2 && Math.abs(p.sy - c.sy) < boxHalfH * 2)
+      const keep = !overlaps && placed.length < maxLabels
+      if (keep) {
+        placed.push(c)
+        c.sp.visible = true
+        _npVisUntil.set(c.sp, now + 650)
+      } else {
+        const holdUntil = _npVisUntil.get(c.sp) || 0
+        if (overlaps || now > holdUntil) c.sp.visible = false
+      }
+    }
+  }, 140)
+
+  // -------------------------------------------------------------------------
+  // 6) SYNCHRONIZED NORTH-UP SACHSE / MEADOWVIEW MINIMAP & FULL MAP OVERRIDE
+  // -------------------------------------------------------------------------
+  function drawSachseNorthUpMapStg1(canvas, isFull) {
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    const W = canvas.width, H = canvas.height
+    ctx.clearRect(0, 0, W, H)
+    ctx.fillStyle = '#e8f4df'; ctx.fillRect(0, 0, W, H)
+
+    // World bounds X in [-106, 126], Z in [-108, 108] -> North (-Z) is UP!
+    const toX = (wx) => ((wx + 106) / 232) * W
+    const toY = (wz) => ((wz + 108) / 216) * H
+
+    // Park green patch (J.K. Sachse Park SW)
+    ctx.fillStyle = '#bbf7d0'
+    ctx.fillRect(toX(-62), toY(66), toX(-14) - toX(-62), toY(98) - toY(66))
+
+    // Streets (exact Google Map skeleton)
+    const drawRoad = (x1, z1, x2, z2, lw, col = '#64748b') => {
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'
+      ctx.beginPath(); ctx.moveTo(toX(x1), toY(z1)); ctx.lineTo(toX(x2), toY(z2)); ctx.stroke()
+    }
+    const rW = isFull ? 6 : 3
+    drawRoad(-80, -102, 82, -102, rW) // Canyon Crest Dr
+    drawRoad(-20, -80, 14, -82, rW * 0.85) // Harvest Bend Ln
+    drawRoad(14, -82, 42, -76, rW * 0.85)
+    drawRoad(-48, -102, -48, -58, rW * 0.85) // Forest Ridge Trl
+    drawRoad(-18, -80, -18, -58, rW * 0.85) // Fairmeadow Trl
+    drawRoad(-64, -58, 42, -58, rW * 1.05, '#475569') // Meadowview Ln
+    drawRoad(42, -102, 42, 58, rW * 1.05, '#475569') // Clearmeadow Ln
+    drawRoad(74, -102, 74, -8, rW * 0.85) // Graystone Dr
+    drawRoad(74, -10, 96, -34, rW * 0.85)
+    drawRoad(96, -34, 120, -92, rW * 0.95) // Cody Ln
+    drawRoad(-104, 58, 45, 58, rW * 1.45, '#334155') // Ranch Rd
+    drawRoad(44, 58, 122, 96, rW * 1.45, '#334155')
+
+    // Hospital footprint (South of Meadowview, West of Clearmeadow, North of Ranch)
+    ctx.fillStyle = '#0d9488'
+    ctx.fillRect(toX(-15), toY(-44), toX(15) - toX(-15), toY(44) - toY(-44))
+    // Parking & Drop-off between Meadowview Ln & Hospital
+    ctx.fillStyle = '#cbd5e1'
+    ctx.fillRect(toX(-10), toY(-54), toX(34) - toX(-10), toY(-44) - toY(-54))
+    // Red-Roof Church on East side of Clearmeadow Ln (facing West, ZERO house number!)
+    ctx.fillStyle = '#dc2626'
+    ctx.fillRect(toX(50), toY(7), toX(63) - toX(50), toY(21) - toY(7))
+    // Woodbridge Pool (NE)
+    ctx.fillStyle = '#06b6d4'
+    ctx.fillRect(toX(79), toY(-93), toX(97) - toX(79), toY(-79) - toY(-93))
+    // Montessori Academy (South across Ranch Rd)
+    ctx.fillStyle = '#f59e0b'
+    ctx.fillRect(toX(4), toY(71), toX(25) - toX(4), toY(84) - toY(71))
+
+    // Labels & North compass
+    ctx.fillStyle = '#0f172a'
+    ctx.font = isFull ? 'bold 11px -apple-system, sans-serif' : 'bold 8px -apple-system, sans-serif'
+    ctx.fillText('N ↑', W - (isFull ? 32 : 20), isFull ? 18 : 11)
+    if (isFull) {
+      ctx.fillText('Canyon Crest Dr', toX(-30), toY(-104))
+      ctx.fillText('Meadowview Ln', toX(-46), toY(-61))
+      ctx.fillText('Clearmeadow Ln', toX(45), toY(-30))
+      ctx.fillText('Ranch Rd', toX(-10), toY(54))
+      ctx.fillStyle = '#ffffff'; ctx.fillText('🏥 SunnyCare', toX(-13), toY(2))
+      ctx.fillStyle = '#991b1b'; ctx.fillText('⛪ Church', toX(48), toY(30))
+      ctx.fillStyle = '#0369a1'; ctx.fillText('🏊 Pool', toX(79), toY(-72))
+      ctx.fillStyle = '#166534'; ctx.fillText('🌳 J.K. Sachse Park', toX(-58), toY(85))
+      ctx.fillStyle = '#b45309'; ctx.fillText('🏫 Montessori', toX(2), toY(94))
+    }
+
+    // Live red player dot!
+    if (me?.group) {
+      const px = toX(Number(me.group.position.x || 0)), py = toY(Number(me.group.position.z || 0))
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(px, py, isFull ? 6 : 4, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke()
+    }
+  }
+
+  if (typeof renderFloorPlanOnCanvasV19 === 'function') {
+    const _prevMapRenderStg1 = renderFloorPlanOnCanvasV19
+    renderFloorPlanOnCanvasV19 = function (canvas, fl, isFull) {
+      if (Number(fl || 1) === 1) { drawSachseNorthUpMapStg1(canvas, Boolean(isFull)); return }
+      return _prevMapRenderStg1(canvas, fl, isFull)
+    }
+  }
+
+  // Add 1-tap "Stroll Sachse Town / Back to Lobby" button inside Full Map modal
+  const fullMapLeg = document.getElementById('full-map-legend')
+  if (fullMapLeg && !document.getElementById('v26-btn-stroll-town')) {
+    const wrap = document.createElement('div')
+    wrap.style.cssText = 'display:flex;gap:6px;margin-top:8px;'
+    wrap.innerHTML = `
+      <button id="v26-btn-stroll-town" type="button" class="btn btn-teal" style="flex:1;padding:7px;font-size:12px;">🏡 Dạo phố Meadowview / Sachse</button>
+      <button id="v26-btn-back-lobby-map" type="button" class="btn" style="flex:1;padding:7px;font-size:12px;">🏥 Về Sảnh Chính 1F</button>
+    `
+    fullMapLeg.after(wrap)
+    document.getElementById('v26-btn-stroll-town')?.addEventListener('click', () => {
+      document.getElementById('modal-full-map')?.classList.add('hidden')
+      if (currentFloor !== 1 && typeof switchHospitalFloor === 'function') switchHospitalFloor(1)
+      if (typeof warpPlayerTo === 'function') warpPlayerTo(34, 8, Math.PI * 0.5)
+    })
+    document.getElementById('v26-btn-back-lobby-map')?.addEventListener('click', () => {
+      document.getElementById('modal-full-map')?.classList.add('hidden')
+      if (currentFloor !== 1 && typeof switchHospitalFloor === 'function') switchHospitalFloor(1)
+      if (typeof warpPlayerTo === 'function') warpPlayerTo(0, 3.2, Math.PI)
+    })
+  }
+
+  // -------------------------------------------------------------------------
+  // 7) RELIABLE DOCTOR REPLY POLLING ALERT (fires even when chat minimized!)
+  // -------------------------------------------------------------------------
+  let _lastSeenDocMsgIdStg1 = ''
+  setInterval(() => {
+    const msgs = Array.isArray(ticketData?.messages) ? ticketData.messages : []
+    const lastDoc = [...msgs].reverse().find((m) => m && (m.role === 'doctor' || m.role === 'assistant'))
+    if (!lastDoc) return
+    const key = String(lastDoc.id || lastDoc.createdAt || lastDoc.text?.slice(0, 24) || '')
+    if (!key || key === _lastSeenDocMsgIdStg1) return
+    const wasEmpty = _lastSeenDocMsgIdStg1 === ''
+    _lastSeenDocMsgIdStg1 = key
+    const chatHidden = document.getElementById('consult-panel')?.classList.contains('hidden')
+    const alertBtn = document.getElementById('v261f17-doc-reply-alert')
+    if (!wasEmpty && chatHidden && alertBtn) {
+      alertBtn.textContent = uiLang === 'vi' ? '💬 Bác sĩ vừa nhắn! Chạm để mở chat →' : '💬 Your doctor replied! Tap to read →'
+      alertBtn.classList.remove('hidden')
+    }
+  }, 1100)
+
+  // -------------------------------------------------------------------------
+  // 8) LOCALHOST/LAN-ONLY ?qa_sim=1 HELPER BAR (auto-disabled on Render!)
+  // -------------------------------------------------------------------------
+  const qaBar = document.getElementById('v26-qa-sim-bar')
+  if (qaSimEnabled && qaBar) {
+    qaBar.innerHTML = `
+      <button type="button" data-qa="reply">QA: Sim Doc Reply</button>
+      <button type="button" data-qa="nextday">QA: Mei Next Day</button>
+      <button type="button" data-qa="unlock">QA: Lv1/Lv4 Toggle</button>
+      <button type="button" data-qa="church">QA: Church</button>
+      <button type="button" data-qa="pool">QA: Pool</button>
+      <button type="button" data-qa="park">QA: Park</button>
+      <button type="button" data-qa="kevin">QA: Kevin Intro</button>
+    `
+    qaBar.classList.remove('hidden')
+    qaBar.addEventListener('click', (e) => {
+      const act = e.target?.getAttribute?.('data-qa')
+      if (!act) return
+      if (act === 'reply') {
+        if (!session?.ticketId) { showToast('Check in first to test Doctor Reply!', 2500); return }
+        fetch('/api/qa/sim-doctor-reply', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ticketId: session.ticketId, lang: uiLang }),
+        }).then((r) => r.ok ? r.json() : null).then((d) => {
+          if (d?.ticket) { ticketData = d.ticket; if (typeof renderConsultHud === 'function') renderConsultHud() }
+          const ab = document.getElementById('v261f17-doc-reply-alert')
+          if (ab) { ab.textContent = uiLang === 'vi' ? '💬 Bác sĩ vừa nhắn! Chạm để mở chat →' : '💬 Your doctor replied! Tap to read →'; ab.classList.remove('hidden') }
+        }).catch(() => {})
+      } else if (act === 'nextday') {
+        qaSimDateOffsetDays += 1
+        showToast(`QA: Simulated date ${getTodayStrStg1()} — tap Nurse Mei!`, 2400)
+        openMeiDailyCareCardStg1()
+      } else if (act === 'unlock') {
+        qaUnlockOverride = !qaUnlockOverride
+        syncLevelAndGatesStg1()
+        showToast(qaUnlockOverride ? 'QA: Lv.4 All Floors & Wings Unlocked!' : 'QA: Back to Lv.1 Patient Mode', 2200)
+      } else if (act === 'church') { if (typeof warpPlayerTo === 'function') warpPlayerTo(42, 14, Math.PI * 0.5) }
+      else if (act === 'pool') { if (typeof warpPlayerTo === 'function') warpPlayerTo(86, -74, Math.PI) }
+      else if (act === 'park') { if (typeof warpPlayerTo === 'function') warpPlayerTo(-38, 66, 0) }
+      else if (act === 'kevin') { window.startKevinIntroDialogueStg1(true) }
+    })
+  }
+
+  // Sync on profile update, language switch & boot!
+  if (typeof applyPlayerProfile === 'function') {
+    const _prevProfStg1 = applyPlayerProfile
+    applyPlayerProfile = function (...args) {
+      const r = _prevProfStg1.apply(this, args)
+      syncLevelAndGatesStg1()
+      return r
+    }
+  }
+  const _prevLangStg1 = applyUiLanguage
+  applyUiLanguage = function (newLang) {
+    _prevLangStg1(newLang)
+    const isVi = newLang === 'vi'
+    if (typeof kevinAvStg1?.setLang === 'function') kevinAvStg1.setLang(newLang)
+    const stBtn = document.getElementById('v26-btn-stroll-town')
+    if (stBtn) stBtn.textContent = isVi ? '🏡 Dạo phố Meadowview / Sachse' : '🏡 Stroll Meadowview / Sachse'
+    const bkBtn = document.getElementById('v26-btn-back-lobby-map')
+    if (bkBtn) bkBtn.textContent = isVi ? '🏥 Về Sảnh Chính 1F' : '🏥 Back to 1F Lobby'
+    if (kevinCardEl && !kevinCardEl.classList.contains('hidden')) renderKevinBeatStg1()
+    syncLevelAndGatesStg1()
+  }
+  setTimeout(syncLevelAndGatesStg1, 600)
+})()
+
 
 
 
