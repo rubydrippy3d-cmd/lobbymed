@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f16'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f16'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f17'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f17'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f16'
+} from '/i18n.js?v=261f17'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f16'
+} from '/world.js?v=261f17'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -11866,8 +11866,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       }
     }
 
-    // C) 10Hz Overhead ER Ward Sign Auto-Fade (zero camera fight -> ZERO flicker & ZERO sign obstruction!)
-    if (nowMs - _lastSignFadeMs1F7 >= 100 && currentFloor === 1 && camera && me?.group && overheadSignMeshes1F7.length) {
+    // [V26_1F17_KILL_1F7_SIGN_FIGHT] Disabled competing 1F7 sign-fade loop (consolidated into single 1F9/1F17 hysteresis controller -> ZERO sign glitch!)
+    if (false && nowMs - _lastSignFadeMs1F7 >= 100 && currentFloor === 1 && camera && me?.group && overheadSignMeshes1F7.length) {
       _lastSignFadeMs1F7 = nowMs
       _signHead1F7.set(me.group.position.x, 1.55, me.group.position.z)
       _signDir1F7.subVectors(camera.position, _signHead1F7)
@@ -12342,6 +12342,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       } catch {}
     }
   }
+  // [V26_1F17_EXPOSE_DOC_TAGS]
+  window.applyAbbreviatedDoctorTags1F9 = applyAbbreviatedDoctorTags1F9
   setTimeout(applyAbbreviatedDoctorTags1F9, 250)
   setTimeout(applyAbbreviatedDoctorTags1F9, 1200)
   // [V26_1F11_KILL_1F9_TAG_FIGHT] Removed competing 550ms interval (1F4 hysteresis controller is now the ONLY visibility controller -> zero flicker!)
@@ -12352,16 +12354,17 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   if (_wrap1F9) {
     _wrap1F9.addEventListener('pointerdown', (e) => { _d1F9DownX = e.clientX; _d1F9DownY = e.clientY }, false)
     _wrap1F9.addEventListener('pointerup', (e) => {
-      if (Math.hypot(e.clientX - _d1F9DownX, e.clientY - _d1F9DownY) > 8 || !camera) return
+      // [V26_1F17_FIX_DOC_CLICK_RESTORE] Reliable desktop & mobile doctor click (16px tap drift, all child meshes + sprite, strict Canteen exclusion!)
+      if (Math.hypot(e.clientX - _d1F9DownX, e.clientY - _d1F9DownY) > 16 || !camera) return
+      if (performance.now() - Number(window.__lastNonDocInteractMs1F11 || 0) < 280) return
+      // Never open a doctor profile while player is inside Canteen interacting with Chef Sunny!
+      if (currentFloor === 1 && me?.group && me.group.position.z > 27.2 && Math.abs(me.group.position.x) < 14.5) return
       const meshes = window.__realDocMeshesByFloor1F9?.[currentFloor] || []
       if (!meshes.length) return
       const rect = _wrap1F9.getBoundingClientRect()
       _docPtr1F9.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
       _docPtr1F9.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       _docRay1F9.setFromCamera(_docPtr1F9, camera)
-      // [V26_1F11_GUARD_DOC_RAYCAST] Strict non-doc priority + proximity & distance guard (NEVER hijacks Chef Sunny / Reception / Mei through walls!)
-      if (performance.now() - Number(window.__lastNonDocInteractMs1F11 || 0) < 320) return
-      // Reject if ray hits Chef Sunny, Receptionist, Nurse Mei or Self closer than any doctor!
       const prioMeshes = []
       if (world?.chefNpc) [world.chefNpc.hitBox, world.chefNpc.body, world.chefNpc.head].forEach((m) => { if (m) prioMeshes.push(m) })
       if (world?.recepNpc) [world.recepNpc.hitBox, world.recepNpc.body, world.recepNpc.head].forEach((m) => { if (m) prioMeshes.push(m) })
@@ -12369,14 +12372,14 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       if (me) [me.hitBox, me.body, me.head].forEach((m) => { if (m) prioMeshes.push(m) })
       const prioHits = prioMeshes.length ? _docRay1F9.intersectObjects(prioMeshes, false) : []
       const hits = _docRay1F9.intersectObjects(meshes, false)
-      if (!hits.length || hits[0].distance > 16.5) return
-      if (prioHits.length && prioHits[0].distance <= hits[0].distance + 1.0) return
+      if (!hits.length || hits[0].distance > 32.0) return
+      if (prioHits.length && prioHits[0].distance <= hits[0].distance + 0.8) return
       const doc = window.__realDocMeshMap1F9?.get(hits[0].object)
       if (doc && typeof window.openInGameDoctorProfileCard1F8 === 'function') {
         const ent = (window.__realDocEntries1F9 || []).find((x) => x.doc?.id === doc.id)
         if (ent?.av?.group && me?.group) {
           const avatarDist = Math.hypot(me.group.position.x - ent.av.group.position.x, me.group.position.z - ent.av.group.position.z)
-          if (avatarDist > 12.5) return
+          if (avatarDist > 24.0) return
         }
         setTimeout(() => { try { clickTarget = null } catch {} }, 0)
         window.openInGameDoctorProfileCard1F8(doc)
@@ -12425,10 +12428,13 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     for (let i = 0; i < allOverheadSigns1F9.length; i++) {
       const s = allOverheadSigns1F9[i]
       if (!s.mesh?.visible) continue
-      const nearCam = camera.position.distanceTo(s.center) < 5.8
-      _sExpBox1F9.copy(s.box).expandByScalar(0.45)
+      // [V26_1F17_SIGN_HYSTERESIS] 1.8m deadband hysteresis (fade < 4.6m, restore > 6.4m) eliminates border sign glitching!
+      const dCamSign = camera.position.distanceTo(s.center)
+      _sExpBox1F9.copy(s.box).expandByScalar(0.35)
       const blocksView = hasRay && _sRay1F9.ray.intersectsBox(_sExpBox1F9)
-      const fade = nearCam || blocksView
+      const prevFaded = Boolean(s._faded1F17)
+      const fade = prevFaded ? (dCamSign < 6.4 || blocksView) : (dCamSign < 4.6 || blocksView)
+      s._faded1F17 = fade
       const mats = Array.isArray(s.mesh.material) ? s.mesh.material : [s.mesh.material]
       for (let j = 0; j < mats.length; j++) {
         const m = mats[j]; if (!m) continue
@@ -13334,6 +13340,261 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     window.__v261f16BoostOrigin = null
   }, true)
 })()
+
+// [V26_1F17_MOBILE_CHAT_AND_CLEANUP]
+;(function initV261F17MobileChatAndCleanup() {
+  // -------------------------------------------------------------------------
+  // 1) RELIABLY BIND ALL REAL-DOCTOR MESHES (INCLUDING CHILD MESHES + NAMETAG SPRITE)
+  // -------------------------------------------------------------------------
+  function enrichAllRealDoctorMeshes1F17() {
+    const entries = window.__realDocEntries1F9 || []
+    if (!entries.length) return
+    if (!window.__realDocMeshesByFloor1F9) window.__realDocMeshesByFloor1F9 = { 1: [], 2: [], 3: [], 4: [] }
+    if (!window.__realDocMeshMap1F9) window.__realDocMeshMap1F9 = new Map()
+    for (let i = 0; i < entries.length; i++) {
+      const { doc, av, floor } = entries[i]
+      if (!doc || !av?.group) continue
+      const arr = window.__realDocMeshesByFloor1F9[floor] || (window.__realDocMeshesByFloor1F9[floor] = [])
+      av.group.traverse((obj) => {
+        if (!obj || (!obj.isMesh && !obj.isSprite)) return
+        if (obj === av.emoteTag?.sprite) return
+        obj.userData = { ...(obj.userData || {}), realDoctorId: doc.id }
+        window.__realDocMeshMap1F9.set(obj, doc)
+        if (!arr.includes(obj)) arr.push(obj)
+      })
+    }
+    if (typeof window.applyAbbreviatedDoctorTags1F9 === 'function') {
+      try { window.applyAbbreviatedDoctorTags1F9() } catch {}
+    }
+  }
+  setTimeout(enrichAllRealDoctorMeshes1F17, 450)
+  setTimeout(enrichAllRealDoctorMeshes1F17, 1900)
+
+  // -------------------------------------------------------------------------
+  // 2) COZY GAME-LIKE DOCTOR CHAT: SYNC BODY CLASS, AUTO-SCROLL, PROMINENT "KEEP EXPLORING" & 1-BY-1 STEPPER
+  // -------------------------------------------------------------------------
+  const consultPanelEl = document.getElementById('consult-panel')
+  const chatBoxEl = document.getElementById('chat-box')
+  const quickAnsEl = document.getElementById('quick-ans-box')
+  const docReplyAlertEl = document.getElementById('v261f17-doc-reply-alert')
+
+  function scrollChatToBottom1F17() {
+    if (!chatBoxEl) return
+    try { chatBoxEl.scrollTop = chatBoxEl.scrollHeight + 400 } catch {}
+    setTimeout(() => { try { chatBoxEl.scrollTop = chatBoxEl.scrollHeight + 400 } catch {} }, 120)
+  }
+
+  function forceOpenDoctorChatAndScroll1F17() {
+    docReplyAlertEl?.classList.add('hidden')
+    if (typeof window.closeWorldCtxCardV261F3 === 'function') window.closeWorldCtxCardV261F3()
+    if (typeof window.openConsultChatAnywhereV261A === 'function') {
+      try { window.openConsultChatAnywhereV261A() } catch {}
+    }
+    try { window.__consultOpenAnywhereV261A = true } catch {}
+    try { consultMinimized = false } catch {}
+    consultPanelEl?.classList.remove('hidden')
+    document.body.classList.add('v261f17-chat-open')
+    syncChatLabels1F17()
+    scrollChatToBottom1F17()
+  }
+  window.forceOpenDoctorChatAndScroll1F17 = forceOpenDoctorChatAndScroll1F17
+
+  if (docReplyAlertEl) {
+    docReplyAlertEl.onclick = forceOpenDoctorChatAndScroll1F17
+  }
+
+  function syncChatLabels1F17() {
+    const isVi = uiLang === 'vi'
+    const minBtn = document.getElementById('btn-min-consult')
+    if (minBtn) minBtn.textContent = isVi ? '🚶 Đi dạo tiếp' : '🚶 Keep Exploring'
+    const endBtn = document.getElementById('btn-back-lobby')
+    if (endBtn) endBtn.textContent = isVi ? 'Kết thúc lượt khám' : 'End visit'
+    const urgBtn = document.getElementById('btn-consult-urgent-v261a')
+    if (urgBtn) urgBtn.textContent = isVi ? '🚨 Tôi thấy nặng hơn' : '🚨 Getting worse'
+    if (docReplyAlertEl && !docReplyAlertEl.classList.contains('hidden')) {
+      docReplyAlertEl.textContent = isVi ? '💬 Bác sĩ vừa nhắn! Chạm để mở chat →' : '💬 Your doctor replied! Tap to read →'
+    }
+  }
+
+  // Convert multi-question Quick Answers wall into clean 1-question-at-a-time stepper!
+  let _qaStepIdx1F17 = 0, _qaCollapsed1F17 = false
+  function applyQuickAnswersStepper1F17() {
+    if (!quickAnsEl || quickAnsEl.classList.contains('hidden')) return
+    const rows = Array.from(quickAnsEl.children).filter((ch) => {
+      if (!ch || ch.classList?.contains('v261f17-qa-head')) return false
+      return ch.querySelectorAll('button').length >= 2
+    })
+    if (rows.length <= 1) return
+    if (_qaStepIdx1F17 >= rows.length) _qaStepIdx1F17 = 0
+    const isVi = uiLang === 'vi'
+    let head = quickAnsEl.querySelector('.v261f17-qa-head')
+    if (!head) {
+      head = document.createElement('div')
+      head.className = 'v261f17-qa-head'
+      quickAnsEl.prepend(head)
+    }
+    // Hide any original static title div above rows
+    Array.from(quickAnsEl.children).forEach((ch) => {
+      if (ch !== head && !rows.includes(ch) && ch.querySelectorAll('button').length === 0) {
+        ch.classList.add('v261f17-qa-hidden-row')
+      }
+    })
+    head.innerHTML = `
+      <span>⚡ ${isVi ? `Gợi ý nhanh (${_qaStepIdx1F17 + 1}/${rows.length})` : `Quick Reply (${_qaStepIdx1F17 + 1}/${rows.length})`}</span>
+      <span style="display:flex;gap:4px;">
+        <button type="button" class="v261f17-qa-mini-btn" data-qa-act="next">${isVi ? 'Câu sau →' : 'Next →'}</button>
+        <button type="button" class="v261f17-qa-mini-btn" data-qa-act="toggle">${_qaCollapsed1F17 ? (isVi ? 'Mở' : 'Show') : (isVi ? 'Ẩn' : 'Hide')}</button>
+      </span>
+    `
+    head.querySelector('[data-qa-act="next"]')?.addEventListener('click', () => {
+      _qaCollapsed1F17 = false
+      _qaStepIdx1F17 = (_qaStepIdx1F17 + 1) % rows.length
+      applyQuickAnswersStepper1F17()
+    })
+    head.querySelector('[data-qa-act="toggle"]')?.addEventListener('click', () => {
+      _qaCollapsed1F17 = !_qaCollapsed1F17
+      applyQuickAnswersStepper1F17()
+    })
+    rows.forEach((row, idx) => {
+      row.classList.toggle('v261f17-qa-hidden-row', _qaCollapsed1F17 || idx !== _qaStepIdx1F17)
+      if (!row.dataset.v261f17Bound) {
+        row.dataset.v261f17Bound = '1'
+        row.addEventListener('click', (e) => {
+          if (e.target?.closest?.('button')) {
+            setTimeout(() => {
+              if (_qaStepIdx1F17 + 1 < rows.length) { _qaStepIdx1F17 += 1; applyQuickAnswersStepper1F17() }
+            }, 180)
+          }
+        })
+      }
+    })
+  }
+
+  // Auto-collapse quick answers when player focuses the chat input to type freely
+  if (consultPanelEl) {
+    consultPanelEl.addEventListener('focusin', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+        if (!_qaCollapsed1F17) { _qaCollapsed1F17 = true; applyQuickAnswersStepper1F17() }
+      }
+    })
+  }
+
+  // Track chat visibility & new doctor messages for clickable reply alert!
+  let _lastChatMsgCount1F17 = chatBoxEl ? chatBoxEl.children.length : 0
+  if (typeof MutationObserver !== 'undefined') {
+    if (consultPanelEl) {
+      new MutationObserver(() => {
+        const open = !consultPanelEl.classList.contains('hidden')
+        document.body.classList.toggle('v261f17-chat-open', open)
+        if (open) {
+          docReplyAlertEl?.classList.add('hidden')
+          syncChatLabels1F17()
+          scrollChatToBottom1F17()
+          setTimeout(applyQuickAnswersStepper1F17, 60)
+        }
+      }).observe(consultPanelEl, { attributes: true, attributeFilter: ['class'] })
+    }
+    if (chatBoxEl) {
+      new MutationObserver(() => {
+        const cnt = chatBoxEl.children.length
+        if (cnt > _lastChatMsgCount1F17) {
+          const lastEl = chatBoxEl.lastElementChild
+          const txt = (lastEl?.textContent || '').trim()
+          const isOpen = consultPanelEl && !consultPanelEl.classList.contains('hidden')
+          const isDocMsg = lastEl && !/(patient|self|user|mine)/i.test(lastEl.className || '') && txt.length > 4
+          if (isOpen) {
+            scrollChatToBottom1F17()
+          } else if (isDocMsg && session?.ticketId && docReplyAlertEl) {
+            const isVi = uiLang === 'vi'
+            docReplyAlertEl.textContent = isVi ? '💬 Bác sĩ vừa nhắn! Chạm để mở chat →' : '💬 Your doctor replied! Tap to read →'
+            docReplyAlertEl.classList.remove('hidden')
+          }
+        }
+        _lastChatMsgCount1F17 = cnt
+      }).observe(chatBoxEl, { childList: true })
+    }
+    if (quickAnsEl) {
+      new MutationObserver(() => {
+        _qaStepIdx1F17 = 0
+        setTimeout(applyQuickAnswersStepper1F17, 30)
+      }).observe(quickAnsEl, { childList: true, attributes: true, attributeFilter: ['class'] })
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 3) DETECT FLOATING PAGER BUTTON ("Mở Chat / Open Chat") -> COMPACT CORNER CHIP + RELIABLE OPEN
+  // -------------------------------------------------------------------------
+  function styleAndWireFloatingPager1F17() {
+    const candidates = document.querySelectorAll('button, [role="button"]')
+    candidates.forEach((el) => {
+      if (!el || el.id === 'v261f17-doc-reply-alert' || el.closest('#consult-panel, #v261f3-ctx-card, #manual-drawer, .modal-backdrop')) return
+      const txt = (el.textContent || '').trim()
+      if (/(Mở Chat|Open Chat|Bác sĩ đã nhắn|Doctor replied)/i.test(txt) && txt.length < 75) {
+        if (!el.classList.contains('v261f17-pager-chip')) el.classList.add('v261f17-pager-chip')
+        if (!el.dataset.v261f17PagerBound) {
+          el.dataset.v261f17PagerBound = '1'
+          el.addEventListener('click', () => setTimeout(forceOpenDoctorChatAndScroll1F17, 20))
+        }
+      }
+    })
+  }
+  setInterval(styleAndWireFloatingPager1F17, 450)
+
+  // -------------------------------------------------------------------------
+  // 4) SINGLE-TOAST REWARD CLEANUP (KILL LEGACY +6 XP SOUP & POPCORN FREE LEAK) + MEI WAITING RATE LIMIT
+  // -------------------------------------------------------------------------
+  const _prevToast1F17 = showToast
+  showToast = function (msg, ms = 2600) {
+    let s = String(msg || '')
+    // Suppress duplicate legacy +6 XP Special Soup toast completely!
+    if (/Súp Vàng Đặc Biệt|Chef Sunny Special Soup/i.test(s) && /\+6\s*XP/i.test(s)) return
+    // Strip legacy Free Cinema Popcorn voucher tail from wave toasts (also kills "Rạp Phim Free" EN leak!)
+    if (/Vẫy chào|waved at|Đã vẫy chào/i.test(s)) {
+      s = s.replace(/\s*[·•-]\s*(?:Nhận|Got|Earned)[^!]*?(?:Phiếu Bắp|Popcorn)[^!]*$/i, '').trim()
+    }
+    // If toast announces doctor replied, show clickable reply banner too!
+    if (/(Bác sĩ vừa nhắn|Bác sĩ đã trả lời|Doctor replied|Your doctor sent)/i.test(s) && consultPanelEl?.classList.contains('hidden') && docReplyAlertEl) {
+      docReplyAlertEl.textContent = uiLang === 'vi' ? '💬 Bác sĩ vừa nhắn! Chạm để mở chat →' : '💬 Your doctor replied! Tap to read →'
+      docReplyAlertEl.classList.remove('hidden')
+      return
+    }
+    const isUrg = /🚨|khẩn cấp|cấp cứu|emergency|15|112|911/i.test(s)
+    return _prevToast1F17(s, isUrg ? Math.max(ms, 4500) : Math.min(ms, 2600))
+  }
+
+  // Rate-limit Nurse Mei repetitive waiting shouts (ES-module safe: observes emoteTag without reassigning showAvatarShout!)
+  let _meiWaitCount1F17 = 0, _meiLastWaitMs1F17 = 0, _meiLastKey1F17 = '', _meiLastTicket1F17 = '', _meiSuppressKey1F17 = ''
+  setInterval(() => {
+    if (typeof companionNurse === 'undefined' || !companionNurse?.emoteTag?.sprite) return
+    const sp = companionNurse.emoteTag.sprite
+    if (!sp.visible) return
+    const key = String(companionNurse.emoteTag.lastKey || '')
+    if (!key) return
+    const isWaitingReminder = /(bác sĩ|chờ|lượt|hàng đợi|doctor|waiting|queue|pager|kiểm tra|nhắn)/i.test(key)
+    if (!isWaitingReminder) return
+    if (key === _meiSuppressKey1F17) { sp.visible = false; return }
+    const tId = String(session?.ticketId || '')
+    if (tId !== _meiLastTicket1F17) { _meiLastTicket1F17 = tId; _meiWaitCount1F17 = 0; _meiLastWaitMs1F17 = 0; _meiLastKey1F17 = ''; _meiSuppressKey1F17 = '' }
+    if (key !== _meiLastKey1F17) {
+      const busyUi = document.body.classList.contains('v261f17-chat-open') || document.body.classList.contains('v261f5-ctx-open')
+      const now = Date.now()
+      if (busyUi || _meiWaitCount1F17 >= 2 || (now - _meiLastWaitMs1F17) < 240000) {
+        _meiSuppressKey1F17 = key
+        sp.visible = false
+        return
+      }
+      _meiWaitCount1F17 += 1; _meiLastWaitMs1F17 = now; _meiLastKey1F17 = key
+    }
+  }, 260)
+
+  syncChatLabels1F17()
+  const _prevLang1F17 = applyUiLanguage
+  applyUiLanguage = function (newLang) {
+    _prevLang1F17(newLang)
+    setTimeout(() => { syncChatLabels1F17(); applyQuickAnswersStepper1F17() }, 40)
+  }
+})()
+
 
 
 

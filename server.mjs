@@ -2541,9 +2541,8 @@ const server = createServer(async (req, res) => {
         p.inventory.balloon_pack = Number(p.inventory.balloon_pack || 0) + 1
         lootDrop = { id: 'balloon_pack', qty: 1, labelVi: '🎈 1× Bóng Bay Chúc Mừng', labelEn: '🎈 1× Celebration Balloon' }
       } else if (kind === 'chef_soup') {
-        xpAdded = 6; coinsAdded = 0
-        p.inventory.recovery_soup = Number(p.inventory.recovery_soup || 0) + 1
-        lootDrop = { id: 'recovery_soup', qty: 1, labelVi: '🍲 1× Súp Vàng Đặc Biệt (Chef Sunny tặng!)', labelEn: '🍲 1× Chef Sunny Special Soup!' }
+        // [V26_1F17_DISABLE_LEGACY_SOUP_DROP] Replaced by full 5-step Golden Soup lifecycle (+15 XP & +15 Coins -> 1 reward, 1 toast!)
+        return sendJson(res, 200, { ok: true, kind, xpAdded: 0, coinsAdded: 0, lootDrop: null, alreadyClaimed: true, ...awardPlayerXp(store, pid, 0, body.nickname, 0) })
       } else if (kind === 'lost_visitor') { xpAdded = 8; coinsAdded = 15 }
       const r = awardPlayerXp(store, pid, xpAdded, body.nickname, coinsAdded)
       store.hospitalXp = Number(store.hospitalXp || 0) + 5

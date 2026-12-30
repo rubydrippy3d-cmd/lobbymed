@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SunnyCare Hospital 3D — Cozy Online Clinic</title>
-  <link rel="stylesheet" href="/styles.css?v=261f16" />
+  <link rel="stylesheet" href="/styles.css?v=261f17" />
   <script type="importmap">
   {
     "imports": {
@@ -459,6 +459,127 @@
     body.v261f5-ctx-open #join-toast-stack,
     body.v261f5-ctx-open #mobile-menu-pop,
     body.v261f5-ctx-open #shout-emotes-pop { display: none !important; }
+  </style>
+  <style id="v261f17-mobile-chat-css">
+    /* [V26_1F17_CSS] 1) Move #toast-banner to top-center (pointer-events:none) so it NEVER covers cards or dining pill! */
+    #toast-banner {
+      top: 48px !important; bottom: auto !important; left: 50% !important; right: auto !important;
+      transform: translateX(-50%) !important; pointer-events: none !important; z-index: 96 !important;
+      max-width: min(92vw, 370px) !important; padding: 7px 13px !important;
+      font-size: 12px !important; line-height: 1.35 !important; text-align: center !important;
+      border-radius: 14px !important; box-shadow: 0 6px 20px rgba(15,23,42,0.22) !important;
+    }
+
+    /* 2) Compact top-left Pager chip (NEVER overlaps Chef Sunny / Player / Dining cards at bottom!) */
+    .v261f17-pager-chip {
+      position: fixed !important; top: 82px !important; left: 8px !important;
+      bottom: auto !important; right: auto !important; transform: none !important;
+      z-index: 48 !important; max-width: 196px !important; padding: 5px 10px !important;
+      font-size: 11px !important; font-weight: 800 !important; line-height: 1.25 !important;
+      border-radius: 999px !important; white-space: nowrap !important;
+      overflow: hidden !important; text-overflow: ellipsis !important;
+      background: rgba(255,255,255,0.96) !important; color: #0f766e !important;
+      border: 1.5px solid #14b8a6 !important; box-shadow: 0 4px 12px rgba(15,118,110,0.18) !important;
+    }
+    body.v261f5-ctx-open .v261f17-pager-chip,
+    body.v261f5-card-open .v261f17-pager-chip,
+    body.v261f17-chat-open .v261f17-pager-chip { display: none !important; }
+
+    /* 3) Clickable Doctor Reply Alert Banner (opens chat + scrolls to latest message!) */
+    #v261f17-doc-reply-alert {
+      position: fixed; top: 50px; left: 50%; transform: translateX(-50%);
+      z-index: 105; display: inline-flex; align-items: center; gap: 7px;
+      padding: 8px 15px; border-radius: 999px; cursor: pointer;
+      background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+      color: #ffffff; border: 2px solid #99f6e4; font-size: 12.5px; font-weight: 800;
+      box-shadow: 0 8px 24px rgba(15,118,110,0.34); max-width: calc(100vw - 24px);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #v261f17-doc-reply-alert.hidden { display: none !important; }
+
+    /* 4) Hide ALL world HUD clutter while Doctor Chat is open (fixes Map covering "Tôi thấy nặng hơn" & joystick overlap!) */
+    body.v261f17-chat-open #btn-mobile-map-toggle-1f6,
+    body.v261f17-chat-open #btn-reset-cam-v261e,
+    body.v261f17-chat-open #zone-guide-pill,
+    body.v261f17-chat-open #v261f3-hint-pill,
+    body.v261f17-chat-open #minimap-card,
+    body.v261f17-chat-open #minimap-wrap,
+    body.v261f17-chat-open .minimap-card,
+    body.v261f17-chat-open #hud-minimap,
+    body.v261f17-chat-open #v261f4-meal-pill,
+    body.v261f17-chat-open #join-toast-stack,
+    body.v261f17-chat-open #mobile-controls,
+    body.v261f17-chat-open .mobile-controls,
+    body.v261f17-chat-open #joystick-zone,
+    body.v261f17-chat-open #joy-zone,
+    body.v261f17-chat-open #btn-jump-mobile,
+    body.v261f17-chat-open #btn-chat-mobile,
+    body.v261f17-chat-open #btn-interact-mobile,
+    body.v261f17-chat-open .touch-controls { display: none !important; }
+
+    /* 5) Cozy Game-Like Doctor Chat Panel Redesign (Desktop & Mobile 390px) */
+    #consult-panel:not(.hidden) {
+      display: flex !important; flex-direction: column !important; gap: 7px !important;
+      z-index: 120 !important; background: #fffdf9 !important;
+      border: 2px solid #99f6e4 !important; border-radius: 18px !important;
+      box-shadow: 0 14px 40px rgba(15,23,42,0.22) !important;
+      padding: 11px 12px !important;
+    }
+    /* Remove redundant middle roam bar & redundant status badge */
+    #consult-panel #btn-consult-pager-roam,
+    #consult-panel #room-badge { display: none !important; }
+    /* Make Hide Chat / Keep Exploring the prominent primary teal CTA! */
+    #consult-panel #btn-min-consult {
+      background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%) !important;
+      color: #ffffff !important; border: none !important; font-weight: 800 !important;
+      padding: 6px 12px !important; border-radius: 999px !important; font-size: 12px !important;
+      box-shadow: 0 3px 10px rgba(13,148,136,0.26) !important;
+    }
+    /* De-emphasize End Visit so players NEVER accidentally exit their consultation! */
+    #consult-panel #btn-back-lobby {
+      background: transparent !important; border: none !important; box-shadow: none !important;
+      color: #94a3b8 !important; font-size: 11.5px !important; font-weight: 600 !important;
+      padding: 2px 6px !important; align-self: flex-end !important; text-decoration: underline !important;
+      min-height: auto !important;
+    }
+    #consult-panel #btn-back-lobby:hover { color: #ef4444 !important; }
+    /* Generous roomy message area */
+    #consult-panel #chat-box {
+      flex: 1 1 auto !important; min-height: 210px !important; max-height: none !important;
+      overflow-y: auto !important; padding: 11px !important; font-size: 14.5px !important;
+      line-height: 1.5 !important; background: #f8fafc !important; border-radius: 14px !important;
+      border: 1px solid #e2e8f0 !important;
+    }
+    /* Compact 1-question-at-a-time Quick Answers stepper */
+    #consult-panel #quick-ans-box {
+      padding: 7px 9px !important; border-radius: 12px !important;
+      background: #f0fdfa !important; border: 1px solid #99f6e4 !important;
+      max-height: 122px !important; overflow-y: auto !important; flex-shrink: 0 !important;
+    }
+    .v261f17-qa-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11.5px; font-weight: 800; color: #0f766e; margin-bottom: 5px;
+    }
+    .v261f17-qa-mini-btn {
+      border: 1px solid #99f6e4; background: #ffffff; color: #0f766e;
+      border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .v261f17-qa-hidden-row { display: none !important; }
+
+    @media (max-width: 680px) {
+      #consult-panel:not(.hidden) {
+        top: 6px !important; bottom: 6px !important; left: 6px !important; right: 6px !important;
+        width: calc(100vw - 12px) !important; height: calc(100dvh - 12px) !important;
+        max-height: calc(100dvh - 12px) !important; padding: 10px 11px !important;
+      }
+      #consult-panel #chat-box { min-height: 44dvh !important; font-size: 14.5px !important; }
+      #consult-panel input[type="text"], #consult-panel textarea {
+        font-size: 15px !important; min-height: 42px !important; padding: 8px 12px !important;
+      }
+      /* Hide redundant mobile bottom interact/red pill when cards are open */
+      body.v261f5-ctx-open #v261f3-hint-pill,
+      body.v261f5-card-open #v261f3-hint-pill { display: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -1371,7 +1492,7 @@
     </div>
   </div>
 
-  <script type="module" src="/game.js?v=261f16"></script>
+  <script type="module" src="/game.js?v=261f17"></script>
 
   <!-- V16 SINGLE FLOATING QUICK-ACTION MENU BUTTON -->
   <button id="btn-quick-act-fab" type="button" class="quick-act-fab" title="Quick Actions (Nurse · Sit · Elevator)">✨</button>
@@ -1668,5 +1789,7 @@
   <div id="v261f4-meal-pill" class="hidden" role="button" tabindex="0"></div>
   <!-- [V26_1F6_MOBILE_MAP_BTN] Collapsible Minimap Toggle for Mobile 390px -->
   <button id="btn-mobile-map-toggle-1f6" type="button" aria-label="Toggle Map">🗺️ Map</button>
+  <!-- [V26_1F17_DOC_REPLY_ALERT] Clickable Doctor Reply Notification Banner -->
+  <button id="v261f17-doc-reply-alert" type="button" class="hidden"></button>
 </body>
 </html>
