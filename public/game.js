@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=26stg2c'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=26stg2c'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=26stg2d'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=26stg2d'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=26stg2c'
+} from '/i18n.js?v=26stg2d'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=26stg2c'
+} from '/world.js?v=26stg2d'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -6793,7 +6793,7 @@ handleInteract = function (kind, deptId = null, extra = {}) {
   if (kind === 'house_lot') {
     playDingDong([523, 659])
     showToast(t('housePreviewToast', {
-      addr: extra?.addr || '4150 Meadowview Ln',
+      addr: extra?.addr || 'Meadowview Ln',
       style: extra?.style || 'Texas Brick Home',
       price: extra?.price || 2800,
     }), 5200)
@@ -7074,7 +7074,7 @@ function detectCurrentZoneV23() {
   if (currentFloor === 2) return { icon: '🧪', name: isVi ? 'Tầng 2 · Xét Nghiệm' : '2F · Labs', hint: isVi ? 'X-Ray (+15 XP) · Blood/Siêu âm/Nhà thuốc (+12 XP) · Physio/Thư viện (+10 XP)' : 'X-Ray (+15 XP) · Blood/Ultrasound/Pharmacy (+12 XP) · Physio/Library (+10 XP)' }
   if (currentFloor === 3) return { icon: '🙏', name: isVi ? 'Tầng 3 · Nhà Nguyện' : '3F · Chapel', hint: isVi ? 'Viết lời cầu nguyện ẩn danh hoặc an ủi người khác (+10 XP) · Thắp nến' : 'Write an anonymous prayer or comfort someone (+10 XP) · Light candles' }
   if (currentFloor === 4) return { icon: '🐾', name: isVi ? 'Tầng 4 · Thú Cưng' : '4F · Pets', hint: isVi ? 'Vuốt ve (+3 XP) · Cho ăn Pate/Xương (+15 XP) · Nhận nuôi ở Lv.4' : 'Pet rescue animals (+3 XP) · Feed Pate/Bone (+15 XP) · Adopt at Lv.4' }
-  if (x > 43 || z > 44.5) return { icon: '🏡', name: 'Meadowview Ln · Ranch Rd', hint: isVi ? 'Chạm biển FOR SALE màu đỏ trước nhà (4150 Meadowview Ln) để xem lô đất!' : 'Tap any red FOR SALE yard sign (4150 Meadowview Ln) to preview homes!' }
+  if (x > 43 || z > 44.5) return { icon: '🏡', name: 'Meadowview Ln · Ranch Rd', hint: isVi ? 'Chạm biển FOR SALE màu đỏ trước nhà (Meadowview Ln) để xem lô đất!' : 'Tap any red FOR SALE yard sign (Meadowview Ln) to preview homes!' }
   if (x > 15) return { icon: '🌳', name: isVi ? 'Công Viên Ngoài Cổng' : 'SunnyCare Park', hint: isVi ? 'Đi vào cổng chính Đăng Ký Khám Lễ Tân hoặc đi tiếp ra phố Meadowview Ln!' : 'Walk inside to Check In at Reception, or stroll east to Meadowview Ln!' }
   // [V26_1B2_ZONE_PILL_VI]
   if (x < -49) return { icon: '🎤', name: isVi ? 'Phòng Karaoke' : 'Karaoke', hint: isVi ? 'Bấm lên Sân Khấu chọn bài hát & nhảy cùng bạn bè/NPC (+12 XP · +18 🪙)' : 'Tap the Stage to pick a song & dance with friends/NPCs (+12 XP · +18 🪙)' }

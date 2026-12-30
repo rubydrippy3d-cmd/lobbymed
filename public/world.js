@@ -1,7 +1,7 @@
 // [V26_1E_UNLOCK_ALL_GATES_WORLD]
 // [V26_1D_WORLD_SPRITE_OCCLUSION]
 import * as THREE from 'three'
-import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=26stg2c'
+import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=26stg2d'
 
 // --- CRISP CANVAS-TEXTURE SPRITES ---
 function disposeAndSetMap(sprite, canvas) {
@@ -5107,9 +5107,10 @@ export function buildHospitalWorld(rootScene) {
     const mCurb      = new THREE.MeshStandardMaterial({ color: '#d7d1c3', roughness: 0.84 })
     const mAsphalt   = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.88 })
     const mRanchRd   = new THREE.MeshStandardMaterial({ color: '#525f72', roughness: 0.88 })
-    const mStripe    = new THREE.MeshBasicMaterial({ color: '#f8fafc' })
-    const mYellow    = new THREE.MeshBasicMaterial({ color: '#fde047' })
-    const mJoint     = new THREE.MeshBasicMaterial({ color: '#cbc4b3' })
+    // [V26_STG2D_ANTI_SHIMMER_MATS] polygonOffset eliminates high-altitude depth shimmer on road lines & joints
+    const mStripe    = new THREE.MeshBasicMaterial({ color: '#f8fafc', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+    const mYellow    = new THREE.MeshBasicMaterial({ color: '#fde047', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+    const mJoint     = new THREE.MeshBasicMaterial({ color: '#cbc4b3', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
     const mTrail     = new THREE.MeshStandardMaterial({ color: '#d8c9ac', roughness: 0.90 })
     const mWoodFence = new THREE.MeshStandardMaterial({ color: '#8f5a38', roughness: 0.86 })
     const mFencePost = new THREE.MeshStandardMaterial({ color: '#6d4126', roughness: 0.90 })
@@ -5213,10 +5214,10 @@ export function buildHospitalWorld(rootScene) {
         b2.position.set(0, 2.58, 0); b2.rotation.y = Math.PI * 0.5; g.add(b2)
       }
       if (withStop) {
+        // [V26_STG2D_UPRIGHT_STOP] Crisp upright STOP sign plate (zero rotated/garbled text!)
         const stopMat = new THREE.MeshBasicMaterial({ map: makeSignTexture('STOP', '', '#dc2626', '#ffffff') })
-        const oct = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.08, 8), [mWhiteTrim, stopMat, stopMat])
-        oct.rotation.z = Math.PI * 0.5; oct.rotation.y = Math.PI * 0.5
-        oct.position.set(0, 1.92, 0.09); g.add(oct)
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.92, 0.08), [mWhiteTrim, mWhiteTrim, mWhiteTrim, mWhiteTrim, stopMat, stopMat])
+        plate.position.set(0, 1.92, 0.10); g.add(plate)
       }
       mvGrp.add(g)
     }
@@ -5301,15 +5302,14 @@ export function buildHospitalWorld(rootScene) {
     // LAYER 2 (yTop = 0.025): DARK ASPHALT HOSPITAL PARKING LOT & STRAIGHT DRIVE TO MEADOWVIEW!
     // Step straight out of Main Gate (15, 3) -> Fountain & Parking Lot -> Straight out to Meadowview Ln!
     // -------------------------------------------------------------------------
-    addSlab(18.0, 0.12, 34.0, 29.0, 0.025, 22.0, mAsphalt)       // Main Parking Lot right beside Main Gate (x=20..38, z=5..39)
+    // [V26_STG2D_ZERO_OVERLAP_ASPHALT] Strictly butt-jointed asphalt slabs (ZERO coplanar overlap -> ZERO shimmer!)
+    addSlab(18.0, 0.12, 34.0, 29.0, 0.025, 22.0, mAsphalt)       // Parking Lot: x=20..38, z=5..39
     for (let pz = 8; pz <= 36; pz += 3.5) {
-      addSlab(4.2, 0.012, 0.14, 22.8, 0.036, pz, mStripe)
-      addSlab(4.2, 0.012, 0.14, 35.2, 0.036, pz, mStripe)
+      addSlab(4.2, 0.016, 0.16, 22.8, 0.048, pz, mStripe)
+      addSlab(4.2, 0.016, 0.16, 35.2, 0.048, pz, mStripe)
     }
-    // Straight Asphalt Drive going out from Parking Lot -> straight East (+X) to Meadowview Ln curb (x = 61.5, z = 31.5)!
-    addSlab(25.5, 0.12, 7.0, 48.75, 0.025, 31.5, mAsphalt)
-    // Short South Drop-off spur from Parking Lot straight onto Clearmeadow Ln curb (z = 49)!
-    addSlab(6.8, 0.12, 12.0, 29.0, 0.025, 43.0, mAsphalt)
+    addSlab(23.5, 0.12, 7.0, 49.75, 0.025, 31.5, mAsphalt)       // Straight Drive: x=38..61.5 (starts cleanly at x=38!)
+    addSlab(6.8, 0.12, 10.0, 29.0, 0.025, 44.0, mAsphalt)        // South Spur: z=39..49 (starts cleanly at z=39!)
 
     // -------------------------------------------------------------------------
     // LAYER 3 (yTop = 0.045): SEGMENTED SIDEWALKS & CURBS (Never pierce road intersections!)
@@ -5486,7 +5486,8 @@ export function buildHospitalWorld(rootScene) {
 
     // F) CLEARMEADOW LN T-INTERSECTION (TO YOUR RIGHT +Z!) — EXACT MATCH TO STREET VIEW PHOTO!
     // Blue "Meadowview Ln / Clearmeadow Ln" + Red STOP sign sits right on the NEAR-RIGHT corner (60.2, 48.0)!
-    addBlueStreetSign(60.2, 47.8, 'Meadowview Ln', 'Clearmeadow Ln', true, Math.PI)
+    // [V26_STG2D_SWAP_CLEARMEADOW_SIGN] Clearmeadow Ln is the road crossing in front of player; Meadowview Ln is the road player walks on!
+    addBlueStreetSign(60.2, 47.8, 'Clearmeadow Ln', 'Meadowview Ln', true, Math.PI)
     addCozyTree(55.5, 44.5, 1.15, false, false)
     addCozyTree(48.0, 44.8, 1.05, false, true)
     // Passing silver SUV on Clearmeadow Ln (seen in Street View photo)
