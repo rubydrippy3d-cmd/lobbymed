@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=26stg1b'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=26stg1b'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=26stg2'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=26stg2'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=26stg1b'
+} from '/i18n.js?v=26stg2'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=26stg1b'
+} from '/world.js?v=26stg2'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -12438,9 +12438,15 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       _sExpBox1F9.copy(s.box).expandByScalar(0.35)
       const blocksView = hasRay && _sRay1F9.ray.intersectsBox(_sExpBox1F9)
       const _pSign = s.center.clone().project(camera)
-      const inTopHud = _pSign.z < 1 && _pSign.z > -1 && Math.abs(_pSign.x) < 1.05 && _pSign.y > (s._faded1F17 ? 0.48 : 0.60)
+      // [V26_STG2_STABLE_INDOOR_SIGNS] Gentle top-HUD band (0.78/0.64) + 900ms state hold stops Cấp Cứu sign flashing during camera rotation!
+      const nowSg = performance.now()
+      const inTopHud = _pSign.z < 1 && _pSign.z > -1 && Math.abs(_pSign.x) < 1.02 && _pSign.y > (s._faded1F17 ? 0.64 : 0.78)
       const prevFaded = Boolean(s._faded1F17)
-      const fade = prevFaded ? (dCamSign < 6.4 || blocksView || inTopHud) : (dCamSign < 4.6 || blocksView || inTopHud)
+      let fade = prevFaded ? (dCamSign < 5.6 || blocksView || inTopHud) : (dCamSign < 3.8 || blocksView || inTopHud)
+      if (fade !== prevFaded) {
+        if (nowSg - Number(s._lastFlipStg2 || 0) < 900) fade = prevFaded
+        else s._lastFlipStg2 = nowSg
+      }
       s._faded1F17 = fade
       const mats = Array.isArray(s.mesh.material) ? s.mesh.material : [s.mesh.material]
       for (let j = 0; j < mats.length; j++) {
@@ -14049,8 +14055,9 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     if (!activeGroup) return
     const w = window.innerWidth || 1280, h = window.innerHeight || 720
     const isMobile = w <= 680
-    const maxLabels = isMobile ? 3 : 5
-    const boxHalfW = isMobile ? 64 : 74, boxHalfH = 18
+    // [V26_STG2_STABLE_NAMEPLATES] Generous budget + tighter collision box prevents rotation blink-out
+    const maxLabels = isMobile ? 4 : 8
+    const boxHalfW = isMobile ? 54 : 62, boxHalfH = 15
     const now = performance.now()
 
     const cands = []
@@ -14087,7 +14094,7 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
       if (keep) {
         placed.push(c)
         c.sp.visible = true
-        _npVisUntil.set(c.sp, now + 650)
+        _npVisUntil.set(c.sp, now + 1250)
       } else {
         const holdUntil = _npVisUntil.get(c.sp) || 0
         if (overlaps || now > holdUntil) c.sp.visible = false
@@ -14292,6 +14299,133 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   }
   setTimeout(syncLevelAndGatesStg1, 600)
 })()
+
+// [V26_STG2_FULL_MAP_AND_ANTI_POPIN]
+;(function initV26Stg2FullMapAndRender() {
+  function enforceStg2RenderStability() {
+    try {
+      if (typeof camera !== 'undefined' && camera) {
+        let dirty = false
+        if (Number(camera.far || 0) < 1050) { camera.far = 1100; dirty = true }
+        if (Number(camera.near || 0) < 0.24) { camera.near = 0.25; dirty = true }
+        if (dirty && typeof camera.updateProjectionMatrix === 'function') camera.updateProjectionMatrix()
+      }
+      if (typeof scene !== 'undefined' && scene && scene.fog) {
+        if ('far' in scene.fog && Number(scene.fog.far || 0) < 950) {
+          scene.fog.near = Math.max(Number(scene.fog.near || 0), 320)
+          scene.fog.far = 1020
+        }
+        if ('density' in scene.fog && Number(scene.fog.density || 0) > 0.001) scene.fog.density = 0.0006
+      }
+      if (typeof world !== 'undefined' && world?.floor1Group) {
+        world.floor1Group.traverse((o) => { if (o && o.isMesh && !o.userData?.isAvatarPart) o.frustumCulled = false })
+      }
+    } catch {}
+  }
+  setTimeout(enforceStg2RenderStability, 120)
+  setTimeout(enforceStg2RenderStability, 1300)
+  setInterval(() => {
+    try {
+      if (typeof camera !== 'undefined' && camera && Number(camera.far || 0) < 1050) {
+        camera.far = 1100; camera.near = Math.max(Number(camera.near || 0.25), 0.25); camera.updateProjectionMatrix()
+      }
+    } catch {}
+  }, 1600)
+
+  function drawTrueNorthMeadowviewMapStg2(canvas, isFull) {
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    const W = canvas.width, H = canvas.height
+    ctx.clearRect(0, 0, W, H)
+    ctx.fillStyle = '#dff0d4'; ctx.fillRect(0, 0, W, H)
+
+    const toX = (wx) => ((wx + 106) / 236) * W
+    const toY = (wz) => ((wz + 132) / 246) * H
+
+    ctx.fillStyle = '#bbf7d0'
+    ctx.fillRect(toX(-66), toY(74), toX(-18) - toX(-66), toY(106) - toY(74))
+
+    ctx.fillStyle = '#f3efe4'
+    ctx.fillRect(toX(-86), toY(-71), toX(46) - toX(-86), toY(-61) - toY(-71))
+    ctx.fillRect(toX(46), toY(-116), toX(56) - toX(46), toY(61) - toY(-116))
+    ctx.fillRect(toX(-24), toY(-106), toX(-15) - toX(-24), toY(-71) - toY(-106))
+    ctx.fillRect(toX(-15), toY(-106), toX(46) - toX(-15), toY(-98) - toY(-106))
+    ctx.fillRect(toX(11.5), toY(-98), toX(17) - toX(11.5), toY(-71) - toY(-98))
+    ctx.fillRect(toX(-91), toY(-120), toX(99) - toX(-91), toY(-112) - toY(-120))
+    ctx.fillRect(toX(-60), toY(-112), toX(-52) - toX(-60), toY(-71) - toY(-112))
+    ctx.fillRect(toX(82), toY(-112), toX(90) - toX(82), toY(-10) - toY(-112))
+
+    ctx.strokeStyle = '#f3efe4'; ctx.lineWidth = isFull ? 5 : 2.5; ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(toX(86), toY(-10)); ctx.lineTo(toX(118), toY(-84)); ctx.stroke()
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = isFull ? 7 : 3.5
+    ctx.beginPath(); ctx.moveTo(toX(-106), toY(66)); ctx.lineTo(toX(56), toY(66)); ctx.lineTo(toX(130), toY(103)); ctx.stroke()
+
+    ctx.fillStyle = '#64748b'
+    ctx.fillRect(toX(20), toY(-39), toX(38) - toX(20), toY(-9) - toY(-39))
+    ctx.fillRect(toX(29.5), toY(-61), toX(36.5) - toX(29.5), toY(-38) - toY(-61))
+    ctx.fillRect(toX(21.5), toY(-10), toX(46) - toX(21.5), toY(6) - toY(-10))
+
+    ctx.fillStyle = '#0d9488'
+    ctx.fillRect(toX(-15), toY(-44), toX(15) - toX(-15), toY(44) - toY(-44))
+    ctx.fillStyle = '#38bdf8'
+    ctx.beginPath(); ctx.arc(toX(25), toY(3), isFull ? 5 : 2.5, 0, Math.PI * 2); ctx.fill()
+
+    ctx.fillStyle = '#844231'; ctx.fillRect(toX(-26), toY(-57), toX(-12) - toX(-26), toY(-47) - toY(-57))
+    ctx.fillStyle = '#e6dec9'; ctx.fillRect(toX(-7.5), toY(-57), toX(7.5) - toX(-7.5), toY(-47) - toY(-57))
+    ctx.fillStyle = '#ab6047'; ctx.fillRect(toX(12), toY(-57), toX(26) - toX(12), toY(-47) - toY(-57))
+    ctx.fillStyle = '#9c523c'; ctx.fillRect(toX(-8), toY(-89), toX(8) - toX(-8), toY(-78) - toY(-89))
+    ctx.fillRect(toX(-43), toY(-90), toX(-28) - toX(-43), toY(-79) - toY(-90))
+
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(toX(60), toY(-17), toX(73) - toX(60), toY(-3) - toY(-17))
+    ctx.fillStyle = '#06b6d4'; ctx.fillRect(toX(87), toY(-102), toX(109) - toX(87), toY(-86) - toY(-102))
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(toX(5), toY(80), toX(27) - toX(5), toY(92) - toY(80))
+
+    ctx.fillStyle = '#0f172a'
+    ctx.font = isFull ? 'bold 11px -apple-system, sans-serif' : 'bold 8px -apple-system, sans-serif'
+    ctx.fillText('N ↑', W - (isFull ? 32 : 20), isFull ? 18 : 11)
+    if (isFull) {
+      ctx.fillText('Canyon Crest Dr', toX(-28), toY(-122))
+      ctx.fillText('Harvest Bend Ln', toX(-38), toY(-108))
+      ctx.fillText('Meadowview Ln', toX(-54), toY(-63))
+      ctx.fillText('Clearmeadow Ln', toX(57), toY(-66))
+      ctx.fillText('Ranch Rd', toX(-12), toY(62))
+      ctx.fillStyle = '#ffffff'; ctx.fillText('🏥 SunnyCare', toX(-13), toY(4))
+      ctx.fillStyle = '#991b1b'; ctx.fillText('⛪ Chapel', toX(60), toY(6))
+      ctx.fillStyle = '#0369a1'; ctx.fillText('🏊 Pool', toX(87), toY(-76))
+      ctx.fillStyle = '#166534'; ctx.fillText('🌳 J.K. Sachse Park', toX(-62), toY(92))
+      ctx.fillStyle = '#b45309'; ctx.fillText('🏫 Montessori', toX(4), toY(102))
+    }
+
+    if (typeof me !== 'undefined' && me?.group) {
+      const px = toX(Number(me.group.position.x || 0)), py = toY(Number(me.group.position.z || 0))
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(px, py, isFull ? 6 : 4, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke()
+    }
+  }
+
+  try {
+    if (typeof renderFloorPlanOnCanvasV19 === 'function') {
+      const _prevMapStg2 = renderFloorPlanOnCanvasV19
+      renderFloorPlanOnCanvasV19 = function (canvas, fl, isFull) {
+        if (Number(fl || 1) === 1) { drawTrueNorthMeadowviewMapStg2(canvas, Boolean(isFull)); return }
+        return _prevMapStg2(canvas, fl, isFull)
+      }
+    }
+  } catch {}
+
+  const strollBtn = document.getElementById('v26-btn-stroll-town')
+  if (strollBtn) {
+    const clone = strollBtn.cloneNode(true)
+    strollBtn.replaceWith(clone)
+    clone.addEventListener('click', () => {
+      document.getElementById('modal-full-map')?.classList.add('hidden')
+      if (typeof currentFloor !== 'undefined' && currentFloor !== 1 && typeof switchHospitalFloor === 'function') switchHospitalFloor(1)
+      if (typeof warpPlayerTo === 'function') warpPlayerTo(-2.0, -64.5, 0)
+    })
+  }
+})()
+
 
 
 
