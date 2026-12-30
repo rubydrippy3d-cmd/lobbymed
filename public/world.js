@@ -1,7 +1,7 @@
 // [V26_1E_UNLOCK_ALL_GATES_WORLD]
 // [V26_1D_WORLD_SPRITE_OCCLUSION]
 import * as THREE from 'three'
-import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=261f11'
+import { DEPARTMENTS_5, FLOOR2_TASKS_6, GYM_MACHINES_10, ROOFTOP_PETS_8 } from '/i18n.js?v=261f12'
 
 // --- CRISP CANVAS-TEXTURE SPRITES ---
 function disposeAndSetMap(sprite, canvas) {
@@ -741,13 +741,24 @@ export function createOrbitCameraController(domElement, { initialYaw = 0, initia
 
     let desiredX = state.lookX + Math.sin(state.yaw) * horiz
     let desiredZ = state.lookZ + Math.cos(state.yaw) * horiz
+    // [V26_1F12_UPPER_FLOOR_CAM_NO_HEAD_SLAM] Enforce minimum isometric clearance so wall clipping NEVER glues camera to avatar head on 2F/3F/4F!
+    let _wallLiftedY1F12 = 0
     if (!isOutdoors && !isAerial) {
       const finalCol = clipCameraSegment(state.lookX, state.lookZ, desiredX, desiredZ, floor)
-      desiredX = finalCol.x
-      desiredZ = finalCol.z
+      const clipDistXZ = Math.hypot(finalCol.x - state.lookX, finalCol.z - state.lookZ)
+      const minClearXZ = floor >= 2 ? 6.4 : 4.2
+      if (clipDistXZ < minClearXZ) {
+        const ang = Math.atan2(desiredX - state.lookX, desiredZ - state.lookZ)
+        desiredX = state.lookX + Math.sin(ang) * minClearXZ
+        desiredZ = state.lookZ + Math.cos(ang) * minClearXZ
+        _wallLiftedY1F12 = floor >= 2 ? 1.8 : 0.8
+      } else {
+        desiredX = finalCol.x
+        desiredZ = finalCol.z
+      }
     }
-    const maxCamY = isAerial ? 118.0 : 12.5
-    const desiredY = Math.max(2.0, Math.min(maxCamY, targetY + vert))
+    const maxCamY = isAerial ? 118.0 : 13.5
+    const desiredY = Math.max(floor >= 2 ? 4.6 : 2.0, Math.min(maxCamY, targetY + vert + _wallLiftedY1F12))
 
     const kPos = (!isOutdoors && col.clipped) ? Math.min(1, dt * 14) : k
     camera.position.x += (desiredX - camera.position.x) * kPos
@@ -1480,7 +1491,9 @@ function makeTvTexture({ header = '☀️ SUNNYCARE HOSPITAL', callingCode = 'Q1
   ctx.fillText(sub, 239, 212)
   ctx.fillStyle = '#1b262c'; ctx.beginPath(); ctx.roundRect(474, 72, 270, 160, 16); ctx.fill()
   ctx.fillStyle = '#90e0ef'; ctx.font = 'bold 20px -apple-system, sans-serif'; ctx.textAlign = 'left'
-  ctx.fillText('NEXT IN QUEUE:', 494, 104)
+  // [V26_1F12_QUEUE_TV_VI] Localize 3D Queue Board canvas header in VI
+  const _isViQ1F12 = (typeof localStorage !== 'undefined' && (localStorage.getItem('sunnycare_v26_lang') || localStorage.getItem('sunnycare_lang_v1')) === 'vi')
+  ctx.fillText(_isViQ1F12 ? 'SẮP TỚI LƯỢT:' : 'NEXT IN QUEUE:', 494, 104)
   ctx.fillStyle = '#ffffff'; ctx.font = '700 28px ui-monospace, monospace'
   ;(nextList || []).slice(0, 3).forEach((code, idx) => ctx.fillText(`• #${code}`, 498, 144 + idx * 36))
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace

@@ -1,5 +1,5 @@
-import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f11'
-import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f11'
+import { DOCTOR_NPC_ROSTER_V2, DOCTOR_ROOM_PLANS_V2 } from '/doctor_roster.js?v=261f12'
+import { pickNurseContextLine, pickTsundereLine, pickTsundereExtraV17 } from '/nurse_lines.js?v=261f12'
 import * as THREE from 'three'
 import {
   DEPARTMENTS_5,
@@ -13,7 +13,7 @@ import {
   getLocalizedNpcLines,
   getSavedLang,
   saveLang,
-} from '/i18n.js?v=261f11'
+} from '/i18n.js?v=261f12'
 import {
   AI_DOCTOR_DESK_POS,
   DEPT_LIST,
@@ -59,7 +59,7 @@ import {
   showAvatarShout,
   showLiveShoutCard,
   updateSpriteText,
-} from '/world.js?v=261f11'
+} from '/world.js?v=261f12'
 
 // --- LANGUAGE & I18N ---
 let uiLang = getSavedLang() // Global English-First! Only Vietnamese when player chooses Tiếng Việt!
@@ -1706,8 +1706,9 @@ function updateMissionHud() {
     ledEl.textContent = t('hudCooldownShort', { hrs: Math.floor(rm / 60), mins: rm % 60 })
     myTktEl.textContent = ''
     myTktEl.classList.add('hidden')
+  // [V26_1F12_HUD_LED_VI] Localize "NOW #" -> "ĐANG GỌI #" in VI
   } else if (ticketData && ['called', 'in_consult'].includes(ticketData.status)) {
-    ledEl.textContent = `NOW #${ticketData.ticketCode}`
+    ledEl.textContent = `${uiLang === 'vi' ? 'ĐANG GỌI' : 'NOW'} #${ticketData.ticketCode}`
     myTktEl.textContent = `#${ticketData.ticketCode}`
     myTktEl.classList.toggle('hidden', ledEl.textContent.includes(session.ticketCode))
   } else if (ticketData && ticketData.status === 'waiting') {
@@ -1715,7 +1716,7 @@ function updateMissionHud() {
     myTktEl.textContent = `#${ticketData.ticketCode}`
     myTktEl.classList.toggle('hidden', ledEl.textContent.includes(session.ticketCode))
   } else if (lastNowServing && lastNowServing !== 'A000') {
-    ledEl.textContent = `NOW #${lastNowServing}`
+    ledEl.textContent = `${uiLang === 'vi' ? 'ĐANG GỌI' : 'NOW'} #${lastNowServing}`
     myTktEl.textContent = ''
     myTktEl.classList.add('hidden')
   } else {
@@ -12858,15 +12859,13 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
     switchHospitalFloor = function (tf) {
       const res = _prevSwitch1F11(tf)
       const f = Number(currentFloor || tf || 1)
-      if (f >= 2 && me?.group && typeof ELEVATOR_POS !== 'undefined') {
-        // Step cleanly out into the open 2F/3F/4F hall away from elevator shaft wall!
-        me.group.position.set(Number(ELEVATOR_POS.x || 0) + 4.4, 0, Number(ELEVATOR_POS.z || 0) + 0.6)
-        me.group.rotation.y = Math.PI * 0.5
-        _floorCamTarget1F11 = { yaw: 0.45, pitch: 0.54, dist: 9.4 }
-        _floorCamLockUntil1F11 = performance.now() + 900
-        enforceSpaciousUpperFloorCam1F11()
-        setTimeout(enforceSpaciousUpperFloorCam1F11, 120)
-        setTimeout(enforceSpaciousUpperFloorCam1F11, 320)
+      // [V26_1F12_INWARD_UPPER_FLOOR_SPAWN] Place avatar cleanly in open interior (-6.8, 4.2) with camera in open center (yaw 2.35 rad)!
+      if (f >= 2 && me?.group) {
+        me.group.position.set(-6.8, 0, 4.2)
+        me.group.rotation.y = Math.PI * 0.72
+        _floorCamTarget1F11 = { yaw: 2.35, pitch: 0.50, dist: 8.6 }
+        _floorCamLockUntil1F11 = 0
+        if (typeof camCtrl?.snapCamera === 'function' && camera) camCtrl.snapCamera(-6.8, 0, 4.2, 2.35, 0.50, 8.6, camera)
       }
       return res
     }
@@ -12876,10 +12875,11 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   if (typeof window.resetCameraStandardV261E === 'function') {
     const _prevReset1F11 = window.resetCameraStandardV261E
     window.resetCameraStandardV261E = function () {
-      if (currentFloor >= 2) {
-        _floorCamTarget1F11 = { yaw: 0.45, pitch: 0.54, dist: 9.4 }
-        _floorCamLockUntil1F11 = performance.now() + 500
-        enforceSpaciousUpperFloorCam1F11()
+      // [V26_1F12_INWARD_RESET_VIEW_UPPER] Reset View on 2F/3F/4F points camera toward open room center (0, 0)
+      if (currentFloor >= 2 && me?.group && typeof camCtrl?.snapCamera === 'function' && camera) {
+        const px = Number(me.group.position.x || 0), pz = Number(me.group.position.z || 0)
+        const inwardYaw = Math.atan2(0 - px, 0 - pz)
+        camCtrl.snapCamera(px, 0, pz, inwardYaw, 0.50, 8.6, camera)
         return
       }
       return _prevReset1F11()
@@ -12888,7 +12888,8 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
 
   // Lightweight 60fps post-frame safety net on 2F/3F/4F: NEVER allow camera inside avatar head (< 4.8m)!
   const _ufHead1F11 = new THREE.Vector3(), _ufDir1F11 = new THREE.Vector3()
-  function tickUpperFloorCamGuard1F11(nowMs) {
+  // [V26_1F12_NO_COMPETING_CAM_RAF] Handled cleanly inside world.js applyFollowCamera() -> zero rAF fighting!
+  function tickUpperFloorCamGuard1F11(nowMs) { return;
     if (currentFloor >= 2 && me?.group && camera && !camCtrl?.state?.povMode && !(typeof cityViewActiveV22 !== 'undefined' && cityViewActiveV22)) {
       if (nowMs < _floorCamLockUntil1F11) {
         enforceSpaciousUpperFloorCam1F11()
@@ -13020,11 +13021,16 @@ setTimeout(() => { renderFun3CardV26(); updateDoctorPagerV26() }, 1200)
   setInterval(syncExactUiLocale1F11, 500)
   setTimeout(syncExactUiLocale1F11, 150)
 
+  // [V26_1F12_REFRESH_QUEUE_TV_ON_LANG] Re-render 3D Queue Board canvas immediately on language switch & boot!
+  setTimeout(() => { try { if (typeof refreshQueueTv3D === 'function') refreshQueueTv3D() } catch {} }, 320)
   const _prevLang1F11 = applyUiLanguage
   applyUiLanguage = function (newLang) {
     _prevLang1F11(newLang)
     _lastZoneRes1F11 = null
-    setTimeout(syncExactUiLocale1F11, 20)
+    setTimeout(() => {
+      syncExactUiLocale1F11()
+      try { if (typeof refreshQueueTv3D === 'function') refreshQueueTv3D() } catch {}
+    }, 20)
   }
 })()
 
